@@ -10,6 +10,7 @@ import styleCss from '../styles.css?url'
 import { getLocale } from '../paraglide/runtime.js'
 import { m } from '../paraglide/messages.js'
 import { getTheme } from '../lib/theme'
+import { MousePosition } from '../components/MousePosition'
 
 export const Route = createRootRoute({
   loader: () => getTheme(),
@@ -51,6 +52,7 @@ function RootDocument({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body>
+        <MousePosition />
         {children}
         <TanStackRouterDevtools />
         <Scripts />
