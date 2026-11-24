@@ -1,0 +1,11 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "title": "My Portfolio",
+  "theme_label": "Theme",
+  "theme_light": "Light",
+  "theme_dark": "Dark",
+  "theme_system": "System",
+  "language_label": "Language",
+  "not_found_title": "Page not found",
+  "back_home": "Back to home"
+}
