@@ -7,5 +7,22 @@
   "theme_system": "Système",
   "language_label": "Langue",
   "not_found_title": "Page introuvable",
-  "back_home": "Retour à l'accueil"
+  "back_home": "Retour à l'accueil",
+  "weather_clear": "Dégagé",
+  "weather_partly_cloudy": "Partiellement nuageux",
+  "weather_cloudy": "Nuageux",
+  "weather_fog": "Brouillard",
+  "weather_drizzle": "Bruine",
+  "weather_rain": "Pluie",
+  "weather_snow": "Neige",
+  "weather_thunderstorm": "Orage",
+  "weather_unavailable": "Indisponible",
+  "canvas_reset": "Réinitialiser",
+  "widget_weather": "Météo",
+  "widget_clock": "Horloge",
+  "widget_links": "Liens",
+  "settings_label": "Paramètres",
+  "accent_label": "Accent",
+  "intro_enter": "appuyer pour entrer",
+  "intro_play_aria": "Lire et entrer"
 }

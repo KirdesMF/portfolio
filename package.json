@@ -20,13 +20,15 @@
     "@ui-sdk/react": "^0.1.0-beta.16",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "tailwindcss": "^4.1.18"
+    "tailwindcss": "^4.1.18",
+    "typegpu": "^0.12.11"
   },
   "devDependencies": {
     "@tanstack/devtools-vite": "0.8.7",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "@webgpu/types": "^0.1.74",
     "typescript": "^6.0.2",
     "vite": "^8.0.0"
   },

@@ -3,7 +3,7 @@
 
 :root {
   --white: oklch(1 0 0);
-  --black: oklch(0 0 0);
+  --black: oklch(0.22 0 0);
 
   color-scheme: light dark;
   --background: light-dark(var(--white), var(--black));
@@ -16,6 +16,45 @@ html[data-theme='light'] {
 
 html[data-theme='dark'] {
   color-scheme: dark;
+}
+
+html[data-palette='phosphor'] {
+  --background: light-dark(oklch(0.97 0.014 148), oklch(0.17 0.024 148));
+  --foreground: light-dark(oklch(0.32 0.095 148), oklch(0.84 0.165 148));
+}
+
+html[data-palette='amber'] {
+  --background: light-dark(oklch(0.97 0.016 80), oklch(0.18 0.022 65));
+  --foreground: light-dark(oklch(0.36 0.09 65), oklch(0.84 0.145 78));
+}
+
+html[data-palette='cobalt'] {
+  --background: light-dark(oklch(0.96 0.015 250), oklch(0.17 0.035 255));
+  --foreground: light-dark(oklch(0.32 0.13 258), oklch(0.8 0.125 245));
+}
+
+html[data-palette='crimson'] {
+  --background: light-dark(oklch(0.97 0.014 20), oklch(0.17 0.026 20));
+  --foreground: light-dark(oklch(0.36 0.125 22), oklch(0.76 0.16 22));
+}
+
+html[data-palette='violet'] {
+  --background: light-dark(oklch(0.97 0.014 300), oklch(0.17 0.03 295));
+  --foreground: light-dark(oklch(0.34 0.12 295), oklch(0.82 0.135 298));
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
 }
 
 @theme inline {
@@ -37,6 +76,233 @@ html[data-theme='dark'] {
 
   body {
     margin: 0;
-    @apply bg-background text-foreground antialiased;
+    @apply bg-background font-mono text-foreground antialiased;
+  }
+
+  @supports not (view-transition-name: none) {
+    body {
+      transition:
+        background-color 280ms ease,
+        color 280ms ease;
+    }
+  }
+
+  a:focus-visible,
+  button:focus-visible {
+    outline: none;
+  }
+}
+
+.bg-grain {
+  background-image: url('./assets/grain.png');
+  background-repeat: repeat;
+  background-size: 128px 128px;
+  opacity: 0.04;
+}
+
+@keyframes boil {
+  0%,
+  100% {
+    filter: url(#boil-1);
+  }
+  25% {
+    filter: url(#boil-2);
+  }
+  50% {
+    filter: url(#boil-3);
+  }
+  75% {
+    filter: url(#boil-4);
+  }
+}
+
+@utility text-boil {
+  animation: boil 0.48s steps(1, end) infinite;
+}
+
+@keyframes vhs-hover-glitch {
+  0% {
+    filter: url(#vhs-hover-1);
+    transform: translate3d(-2px, 0, 0) skewX(-8deg);
+    text-shadow:
+      2px 0 0 oklch(0.68 0.2 210 / 0.75),
+      -2px 0 0 oklch(0.65 0.22 25 / 0.75);
+  }
+  30% {
+    filter: url(#vhs-hover-2);
+    transform: translate3d(2.5px, 0, 0) skewX(6deg);
+    text-shadow:
+      -2.5px 0 0 oklch(0.75 0.2 145 / 0.7),
+      2px 0 0 oklch(0.66 0.22 350 / 0.7);
+  }
+  60% {
+    filter: url(#vhs-hover-1);
+    transform: translate3d(-1px, 0, 0) skewX(-3deg);
+    text-shadow:
+      1.5px 0 0 oklch(0.68 0.2 210 / 0.5),
+      -1.5px 0 0 oklch(0.65 0.22 25 / 0.5);
+  }
+  100% {
+    filter: none;
+    transform: translate3d(0, 0, 0) skewX(0deg);
+  }
+}
+
+@utility hover-vhs {
+  position: relative;
+  display: inline-block;
+
+  &::after {
+    content: '';
+    position: absolute;
+    left: -3px;
+    right: -3px;
+    top: 50%;
+    height: 8px;
+    pointer-events: none;
+    background-color: currentColor;
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 12' preserveAspectRatio='none'%3E%3Cpath d='M1 5.65 L115.5 3.6 A2.4 2.4 0 0 1 115.5 8.4 L1 6.35 Z' fill='black'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 12' preserveAspectRatio='none'%3E%3Cpath d='M1 5.65 L115.5 3.6 A2.4 2.4 0 0 1 115.5 8.4 L1 6.35 Z' fill='black'/%3E%3C/svg%3E");
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    transform: translateY(-50%);
+    clip-path: inset(0 100% 0 0);
+    opacity: 0;
+    transition:
+      clip-path 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 120ms ease;
+  }
+
+  &:hover,
+  &:focus-visible {
+    animation: vhs-hover-glitch 0.22s steps(1, end) 1;
+  }
+
+  &:hover::after,
+  &:focus-visible::after,
+  &[data-selected='true']::after {
+    clip-path: inset(0 0% 0 0);
+    opacity: 0.9;
+  }
+}
+
+@utility hover-vhs-plain {
+  &:hover,
+  &:focus-visible {
+    animation: vhs-hover-glitch 0.22s steps(1, end) 1;
+  }
+}
+
+.vhs-glitch-pop {
+  animation: vhs-hover-glitch 0.22s steps(1, end) 1;
+}
+
+/* Subtle always-on retro CRT / VHS texture */
+.vhs-scanlines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 2px,
+    color-mix(in oklch, var(--foreground) 2.8%, transparent) 2px,
+    color-mix(in oklch, var(--foreground) 2.8%, transparent) 3px
+  );
+  animation: vhs-scanline-drift 0.45s linear infinite;
+  will-change: transform;
+}
+
+.vhs-vignette {
+  background: radial-gradient(
+    ellipse at center,
+    transparent 60%,
+    light-dark(oklch(0 0 0 / 0.06), oklch(0 0 0 / 0.32)) 100%
+  );
+}
+
+.vhs-content {
+  text-shadow:
+    0 0 6px color-mix(in oklch, var(--foreground) 18%, transparent),
+    0.75px 0 0 oklch(0.68 0.16 220 / 0.2),
+    -0.75px 0 0 oklch(0.66 0.18 25 / 0.16);
+}
+
+@keyframes vhs-scanline-drift {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 3px, 0);
+  }
+}
+
+/* VHS intro gate exit + hard-cut reveal */
+.vhs-intro-exit {
+  animation: vhs-title-exit 0.22s steps(1, end) forwards;
+}
+
+.vhs-cut-in {
+  animation: vhs-hard-cut-in 0.24s steps(1, end) both;
+}
+
+@keyframes vhs-title-exit {
+  0% {
+    opacity: 1;
+    filter: url(#vhs-hover-2);
+    transform: translate3d(-5px, 0, 0) skewX(-8deg);
+    text-shadow:
+      3px 0 0 oklch(0.68 0.2 210 / 0.85),
+      -3px 0 0 oklch(0.65 0.22 25 / 0.85);
+  }
+  50% {
+    opacity: 0.45;
+    filter: url(#vhs-hover-1);
+    transform: translate3d(4px, 0, 0) skewX(6deg);
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+    filter: none;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes vhs-hard-cut-in {
+  0% {
+    opacity: 0;
+    filter: url(#vhs-hover-2);
+    transform: translate3d(4px, 0, 0);
+  }
+  45% {
+    opacity: 0.85;
+    filter: url(#vhs-hover-1);
+    transform: translate3d(-2px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    filter: none;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+html[data-vhs='paused'] .text-boil,
+html[data-vhs='paused'] .vhs-scanlines {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .text-boil,
+  .vhs-scanlines,
+  .vhs-intro-exit,
+  .vhs-cut-in,
+  .hover-vhs:hover,
+  .hover-vhs:focus-visible,
+  .hover-vhs-plain:hover,
+  .hover-vhs-plain:focus-visible {
+    animation: none;
+  }
+
+  .hover-vhs::after {
+    transition: none;
   }
 }

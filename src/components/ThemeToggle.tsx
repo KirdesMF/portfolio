@@ -4,7 +4,7 @@ import { setTheme, type Theme } from '../lib/theme'
 import { m } from '../paraglide/messages.js'
 
 export function ThemeToggle() {
-  const initialTheme = useLoaderData({ from: '__root__' })
+  const { theme: initialTheme } = useLoaderData({ from: '__root__' })
   const router = useRouter()
   const [activeTheme, setActiveTheme] = useState<Theme>(initialTheme)
 
@@ -35,7 +35,7 @@ export function ThemeToggle() {
     <div
       role="group"
       aria-label={m.theme_label()}
-      className="inline-flex items-center gap-1 rounded-md border border-foreground/20 p-1"
+      className="flex flex-wrap items-center gap-3 text-xs uppercase tracking-wider"
     >
       {themes.map(({ value, label }) => {
         const isActive = activeTheme === value
@@ -44,11 +44,12 @@ export function ThemeToggle() {
             key={value}
             type="button"
             aria-pressed={isActive}
+            data-selected={isActive || undefined}
             onClick={() => void handleSelect(value)}
             className={
               isActive
-                ? 'cursor-pointer rounded px-2.5 py-1 text-sm font-medium bg-foreground text-background'
-                : 'cursor-pointer rounded px-2.5 py-1 text-sm font-medium text-foreground/70 hover:text-foreground'
+                ? 'hover-vhs cursor-pointer uppercase text-foreground'
+                : 'hover-vhs cursor-pointer uppercase text-foreground/45 transition-colors hover:text-foreground'
             }
           >
             {label}

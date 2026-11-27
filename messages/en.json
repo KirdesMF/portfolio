@@ -7,5 +7,22 @@
   "theme_system": "System",
   "language_label": "Language",
   "not_found_title": "Page not found",
-  "back_home": "Back to home"
+  "back_home": "Back to home",
+  "weather_clear": "Clear",
+  "weather_partly_cloudy": "Partly cloudy",
+  "weather_cloudy": "Cloudy",
+  "weather_fog": "Fog",
+  "weather_drizzle": "Drizzle",
+  "weather_rain": "Rain",
+  "weather_snow": "Snow",
+  "weather_thunderstorm": "Thunderstorm",
+  "weather_unavailable": "Unavailable",
+  "canvas_reset": "Reset",
+  "widget_weather": "Weather",
+  "widget_clock": "Clock",
+  "widget_links": "Links",
+  "settings_label": "Settings",
+  "accent_label": "Accent",
+  "intro_enter": "press play to enter",
+  "intro_play_aria": "Play and enter"
 }
