@@ -120,6 +120,10 @@ html[data-palette='violet'] {
   animation: boil 0.48s steps(1, end) infinite;
 }
 
+@utility text-boil-live {
+  animation: boil 0.48s steps(1, end) infinite;
+}
+
 @keyframes vhs-hover-glitch {
   0% {
     filter: url(#vhs-hover-1);
@@ -285,14 +289,31 @@ html[data-palette='violet'] {
   }
 }
 
+@keyframes vhs-rec-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.18;
+  }
+}
+
+.vhs-rec-pulse {
+  animation: vhs-rec-pulse 1.4s ease-in-out infinite;
+}
+
 html[data-vhs='paused'] .text-boil,
-html[data-vhs='paused'] .vhs-scanlines {
+html[data-vhs='paused'] .vhs-scanlines,
+html[data-vhs='paused'] .vhs-rec-pulse {
   animation-play-state: paused;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .text-boil,
+  .text-boil-live,
   .vhs-scanlines,
+  .vhs-rec-pulse,
   .vhs-intro-exit,
   .vhs-cut-in,
   .hover-vhs:hover,

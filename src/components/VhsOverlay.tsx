@@ -99,7 +99,7 @@ export function VhsOverlay() {
     window.addEventListener('vhs:burst', triggerBurst)
 
     const frame = (now: number) => {
-      if (paused) {
+      if (paused || document.hidden) {
         rafId = 0
         return
       }
@@ -170,6 +170,12 @@ export function VhsOverlay() {
       }
     }
 
+    const onVisibility = () => {
+      if (!document.hidden && !paused && !rafId) {
+        rafId = window.requestAnimationFrame(frame)
+      }
+    }
+
     const observer = new MutationObserver(refreshState)
     observer.observe(document.documentElement, {
       attributes: true,
@@ -177,6 +183,7 @@ export function VhsOverlay() {
     })
     const darkMedia = window.matchMedia('(prefers-color-scheme: dark)')
     darkMedia.addEventListener('change', refreshState)
+    document.addEventListener('visibilitychange', onVisibility)
     window.addEventListener('resize', resize, { passive: true })
 
     if (paused) {
@@ -188,6 +195,7 @@ export function VhsOverlay() {
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId)
       window.removeEventListener('vhs:burst', triggerBurst)
+      document.removeEventListener('visibilitychange', onVisibility)
       observer.disconnect()
       darkMedia.removeEventListener('change', refreshState)
       window.removeEventListener('resize', resize)

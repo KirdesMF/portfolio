@@ -66,7 +66,7 @@ function RootDocument({ children }: { children: ReactNode }) {
                 <feTurbulence
                   type="fractalNoise"
                   baseFrequency="0.032"
-                  numOctaves="2"
+                  numOctaves="1"
                   seed={seed}
                   result="noise"
                 />

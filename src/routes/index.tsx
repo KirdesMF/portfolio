@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { CenterArtifact } from '../components/CenterArtifact'
 import { CopyrightScramble } from '../components/CopyrightScramble'
+import { ElasticBarcode } from '../components/ElasticBarcode'
 import { GpuBackdrop } from '../components/GpuBackdrop'
 import { LocaleToggle } from '../components/LocaleToggle'
 import { MousePosition } from '../components/MousePosition'
@@ -13,9 +14,10 @@ import { getWeather, type WeatherCondition } from '../lib/weather'
 import { m } from '../paraglide/messages.js'
 
 const SOCIAL_LINKS = [
-  { href: '/github', label: 'GITHUB' },
-  { href: '/x', label: 'X' },
-  { href: '/linkedin', label: 'LINKEDIN' },
+  { href: '/github', label: 'GITHUB', newTab: true },
+  { href: '/x', label: 'X', newTab: true },
+  { href: '/linkedin', label: 'LINKEDIN', newTab: true },
+  { href: 'mailto:hello@kirdes.me', label: 'EMAIL', newTab: false },
 ] as const
 
 const COORDINATES = '48.0199° N, 3.5130° E'
@@ -149,7 +151,7 @@ function Home() {
     const scheduleNext = () => {
       const delay = 3500 + Math.random() * 7500
       scheduleId = window.setTimeout(() => {
-        setGlitchSlot(Math.floor(Math.random() * 5))
+        setGlitchSlot(Math.floor(Math.random() * 6))
         clearId = window.setTimeout(() => {
           setGlitchSlot(null)
           scheduleNext()
@@ -230,14 +232,9 @@ function Home() {
   return (
     <main className="relative flex min-h-screen flex-col justify-between p-6 sm:p-8">
       <GpuBackdrop />
-      <MousePosition />
+      <MousePosition glitching={glitchSlot === 5} />
 
-      {/* Centered interactive SMIL wireframe artifact */}
-      <div className="vhs-cut-in pointer-events-none fixed inset-0 z-10 flex items-center justify-center">
-        <CenterArtifact externalGlitch={glitchSlot === 4} />
-      </div>
-
-      {/* Top row: title + socials left, VCR play/pause + counter right */}
+      {/* Top row: title + socials left, VCR play/pause + counter + artifact right */}
       <header className="vhs-cut-in relative z-10 flex items-start justify-between">
         <div className={glitchSlot === 0 ? 'vhs-glitch-pop' : undefined}>
           <div className="text-boil flex flex-col items-start gap-3 text-left">
@@ -248,12 +245,12 @@ function Home() {
               aria-label="Social"
               className="flex flex-col items-start gap-1 text-xs uppercase tracking-wider"
             >
-              {SOCIAL_LINKS.map(({ href, label }) => (
+              {SOCIAL_LINKS.map(({ href, label, newTab }) => (
                 <a
                   key={href}
                   href={href}
-                  target="_blank"
-                  rel="noreferrer"
+                  target={newTab ? '_blank' : undefined}
+                  rel={newTab ? 'noreferrer' : undefined}
                   className="group hover-vhs text-foreground/55 transition-colors hover:text-foreground"
                 >
                   {label}{' '}
@@ -270,27 +267,34 @@ function Home() {
           </div>
         </div>
 
-        <div className={glitchSlot === 1 ? 'vhs-glitch-pop' : undefined}>
-          <div className="text-boil flex flex-col items-end gap-1 text-right">
-            <div className="flex items-center gap-2">
-              <VhsReels />
-              <button
-                type="button"
-                aria-pressed={paused}
-                onClick={() => setPaused((p) => !p)}
-                className="hover-vhs cursor-pointer text-xs uppercase tracking-widest text-foreground/75 transition-colors hover:text-foreground"
+        <div className="flex flex-col items-end gap-2">
+          <div className={glitchSlot === 1 ? 'vhs-glitch-pop' : undefined}>
+            <div className="text-boil flex flex-col items-end gap-1 text-right">
+              <div className="flex items-center gap-2">
+                <VhsReels />
+                <button
+                  type="button"
+                  aria-pressed={paused}
+                  onClick={() => setPaused((p) => !p)}
+                  className="hover-vhs cursor-pointer text-xs uppercase tracking-widest text-foreground/75 transition-colors hover:text-foreground"
+                >
+                  {paused ? 'PAUSE ❚❚' : 'PLAY ▶'}{' '}
+                  <span className="ml-1.5 text-foreground/45">SP</span>
+                </button>
+              </div>
+              <div
+                aria-hidden="true"
+                className="flex select-none items-center gap-2 text-xs tabular-nums tracking-widest text-foreground/45"
               >
-                {paused ? 'PAUSE ❚❚' : 'PLAY ▶'}{' '}
-                <span className="ml-1.5 text-foreground/45">SP</span>
-              </button>
+                <span className="flex items-center gap-1.5 text-foreground/65">
+                  <span className="vhs-rec-pulse inline-block h-1.5 w-1.5 rounded-full bg-current" />
+                  <span>REC</span>
+                </span>
+                <span>{formatTapeCounter(elapsed)}</span>
+              </div>
             </div>
-            <span
-              aria-hidden="true"
-              className="select-none text-xs tabular-nums tracking-widest text-foreground/45"
-            >
-              {formatTapeCounter(elapsed)}
-            </span>
           </div>
+          <CenterArtifact externalGlitch={glitchSlot === 4} />
         </div>
       </header>
 
@@ -317,6 +321,7 @@ function Home() {
               <RadarReticle />
               <span>{COORDINATES}</span>
             </span>
+            <ElasticBarcode />
           </div>
         </div>
       </footer>

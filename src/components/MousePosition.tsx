@@ -4,7 +4,7 @@ function formatCoord(value: number) {
   return String(Math.max(0, Math.round(value))).padStart(4, '0')
 }
 
-export function MousePosition() {
+export function MousePosition({ glitching = false }: { glitching?: boolean }) {
   const [enabled, setEnabled] = useState(false)
 
   const containerRef = useRef<HTMLDivElement>(null)
@@ -145,37 +145,45 @@ export function MousePosition() {
     >
       <div
         ref={leftRef}
-        className="absolute top-0 left-2 flex items-center gap-1.5 will-change-transform"
+        className="absolute top-0 left-2 flex items-center will-change-transform"
       >
-        <span ref={xValueRef} className="tabular-nums">
-          0000
+        <span className={glitching ? 'vhs-glitch-pop' : undefined}>
+          <span className="text-boil-live flex items-center gap-1.5">
+            <span ref={xValueRef} className="tabular-nums">
+              0000
+            </span>
+            <span>X</span>
+            <span className="flex items-center">
+              <span className="h-2 w-px bg-foreground/30" />
+              <span ref={leftCapRef} className="h-px w-2.5 bg-foreground/30" />
+            </span>
+          </span>
         </span>
-        <span>X</span>
-        <span className="flex items-center">
-          <span className="h-2 w-px bg-foreground/30" />
-          <span ref={leftCapRef} className="h-px w-2.5 bg-foreground/30" />
-          <span
-            ref={leftLineRef}
-            className="h-px bg-gradient-to-r from-foreground/15 via-foreground/5 to-transparent"
-          />
-        </span>
+        <span
+          ref={leftLineRef}
+          className="h-px bg-gradient-to-r from-foreground/15 via-foreground/5 to-transparent"
+        />
       </div>
 
       <div
         ref={rightRef}
-        className="absolute top-0 right-2 flex items-center gap-1.5 will-change-transform"
+        className="absolute top-0 right-2 flex items-center will-change-transform"
       >
-        <span className="flex items-center">
-          <span
-            ref={rightLineRef}
-            className="h-px bg-gradient-to-l from-foreground/15 via-foreground/5 to-transparent"
-          />
-          <span ref={rightCapRef} className="h-px w-2.5 bg-foreground/30" />
-          <span className="h-2 w-px bg-foreground/30" />
-        </span>
-        <span>Y</span>
-        <span ref={yValueRef} className="tabular-nums">
-          0000
+        <span
+          ref={rightLineRef}
+          className="h-px bg-gradient-to-l from-foreground/15 via-foreground/5 to-transparent"
+        />
+        <span className={glitching ? 'vhs-glitch-pop' : undefined}>
+          <span className="text-boil-live flex items-center gap-1.5">
+            <span className="flex items-center">
+              <span ref={rightCapRef} className="h-px w-2.5 bg-foreground/30" />
+              <span className="h-2 w-px bg-foreground/30" />
+            </span>
+            <span>Y</span>
+            <span ref={yValueRef} className="tabular-nums">
+              0000
+            </span>
+          </span>
         </span>
       </div>
 
@@ -183,8 +191,12 @@ export function MousePosition() {
         ref={topRef}
         className="absolute top-2 left-0 flex flex-col items-center will-change-transform"
       >
-        <span className="h-px w-2 bg-foreground/30" />
-        <span ref={topCapRef} className="h-2.5 w-px bg-foreground/30" />
+        <span className={glitching ? 'vhs-glitch-pop' : undefined}>
+          <span className="text-boil-live flex flex-col items-center">
+            <span className="h-px w-2 bg-foreground/30" />
+            <span ref={topCapRef} className="h-2.5 w-px bg-foreground/30" />
+          </span>
+        </span>
         <span
           ref={topLineRef}
           className="w-px bg-gradient-to-b from-foreground/15 via-foreground/5 to-transparent"
@@ -199,8 +211,12 @@ export function MousePosition() {
           ref={bottomLineRef}
           className="w-px bg-gradient-to-t from-foreground/15 via-foreground/5 to-transparent"
         />
-        <span ref={bottomCapRef} className="h-2.5 w-px bg-foreground/30" />
-        <span className="h-px w-2 bg-foreground/30" />
+        <span className={glitching ? 'vhs-glitch-pop' : undefined}>
+          <span className="text-boil-live flex flex-col items-center">
+            <span ref={bottomCapRef} className="h-2.5 w-px bg-foreground/30" />
+            <span className="h-px w-2 bg-foreground/30" />
+          </span>
+        </span>
       </div>
     </div>
   )
