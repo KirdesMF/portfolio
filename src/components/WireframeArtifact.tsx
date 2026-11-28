@@ -145,8 +145,10 @@ const AUTO_CYCLE_MS = 7500
 
 export function WireframeArtifact({
   externalGlitch = false,
+  speed = 1,
 }: {
   externalGlitch?: boolean
+  speed?: number
 }) {
   const svgRef = useRef<SVGSVGElement>(null)
   const glitchTimeoutRef = useRef<number | null>(null)
@@ -189,7 +191,7 @@ export function WireframeArtifact({
       observer.disconnect()
       reducedMotion.removeEventListener('change', syncPause)
     }
-  }, [index])
+  }, [index, speed])
 
   // Auto-cycle through artifacts in a loop (resets after manual clicks, pauses on PAUSE)
   useEffect(() => {
@@ -207,12 +209,12 @@ export function WireframeArtifact({
         setGlitching(false)
         glitchTimeoutRef.current = null
       }, 240)
-    }, AUTO_CYCLE_MS)
+    }, AUTO_CYCLE_MS / speed)
 
     return () => {
       window.clearInterval(id)
     }
-  }, [index])
+  }, [index, speed])
 
   useEffect(() => {
     return () => {
@@ -236,6 +238,11 @@ export function WireframeArtifact({
   }
 
   const mode = ARTIFACT_NAMES[index]
+  const scaleDur = (seconds: number) => `${(seconds / speed).toFixed(2)}s`
+  const scaleBegin = (begin: string) => {
+    if (begin === '0s') return '0s'
+    return `${(Number.parseFloat(begin) / speed).toFixed(2)}s`
+  }
 
   return (
     <button
@@ -247,7 +254,7 @@ export function WireframeArtifact({
       <div className={glitching || externalGlitch ? 'vhs-glitch-pop' : undefined}>
         <svg
           ref={svgRef}
-          key={mode}
+          key={`${mode}-${speed}`}
           width="76"
           height="52"
           viewBox="0 0 128 88"
@@ -272,15 +279,15 @@ export function WireframeArtifact({
                   <animate
                     attributeName="d"
                     values={MERIDIAN_VALUES}
-                    dur={`${DURATION_S}s`}
-                    begin={begin}
+                    dur={scaleDur(DURATION_S)}
+                    begin={scaleBegin(begin)}
                     repeatCount="indefinite"
                   />
                   <animate
                     attributeName="stroke-opacity"
                     values={OPACITY_VALUES}
-                    dur={`${DURATION_S}s`}
-                    begin={begin}
+                    dur={scaleDur(DURATION_S)}
+                    begin={scaleBegin(begin)}
                     repeatCount="indefinite"
                   />
                 </path>
@@ -314,15 +321,15 @@ export function WireframeArtifact({
                   <animate
                     attributeName="d"
                     values={GEM_VALUES}
-                    dur="7s"
-                    begin={begin}
+                    dur={scaleDur(7)}
+                    begin={scaleBegin(begin)}
                     repeatCount="indefinite"
                   />
                   <animate
                     attributeName="stroke-opacity"
                     values={OPACITY_VALUES}
-                    dur="7s"
-                    begin={begin}
+                    dur={scaleDur(7)}
+                    begin={scaleBegin(begin)}
                     repeatCount="indefinite"
                   />
                 </path>
@@ -348,15 +355,15 @@ export function WireframeArtifact({
                   <animate
                     attributeName="d"
                     values={OCTA_VALUES}
-                    dur="6s"
-                    begin={begin}
+                    dur={scaleDur(6)}
+                    begin={scaleBegin(begin)}
                     repeatCount="indefinite"
                   />
                   <animate
                     attributeName="stroke-opacity"
                     values={OPACITY_VALUES}
-                    dur="6s"
-                    begin={begin}
+                    dur={scaleDur(6)}
+                    begin={scaleBegin(begin)}
                     repeatCount="indefinite"
                   />
                 </path>
@@ -383,15 +390,15 @@ export function WireframeArtifact({
                   <animate
                     attributeName="d"
                     values={PYRAMID_VALUES}
-                    dur="6.5s"
-                    begin={begin}
+                    dur={scaleDur(6.5)}
+                    begin={scaleBegin(begin)}
                     repeatCount="indefinite"
                   />
                   <animate
                     attributeName="stroke-opacity"
                     values={OPACITY_VALUES}
-                    dur="6.5s"
-                    begin={begin}
+                    dur={scaleDur(6.5)}
+                    begin={scaleBegin(begin)}
                     repeatCount="indefinite"
                   />
                 </path>
@@ -441,15 +448,15 @@ export function WireframeArtifact({
                   <animate
                     attributeName="d"
                     values={CYLINDER_VALUES}
-                    dur="7s"
-                    begin={begin}
+                    dur={scaleDur(7)}
+                    begin={scaleBegin(begin)}
                     repeatCount="indefinite"
                   />
                   <animate
                     attributeName="stroke-opacity"
                     values={OPACITY_VALUES}
-                    dur="7s"
-                    begin={begin}
+                    dur={scaleDur(7)}
+                    begin={scaleBegin(begin)}
                     repeatCount="indefinite"
                   />
                 </path>

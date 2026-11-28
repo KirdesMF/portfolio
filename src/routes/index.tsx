@@ -1,15 +1,20 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useHotkey } from '@tanstack/react-hotkeys'
 import { createFileRoute } from '@tanstack/react-router'
 import { CopyrightScramble } from '../components/CopyrightScramble'
-import { ElasticBarcode } from '../components/ElasticBarcode'
 import { GpuBackdrop } from '../components/GpuBackdrop'
 import { LocaleToggle } from '../components/LocaleToggle'
 import { MousePosition } from '../components/MousePosition'
+import {
+  OscilloscopeWidget,
+  type PlaybackSpeed,
+} from '../components/OscilloscopeWidget'
 import { PaletteToggle } from '../components/PaletteToggle'
+import { SineWaveButton } from '../components/SineWaveButton'
 import { ThemeToggle } from '../components/ThemeToggle'
-import { VhsReels } from '../components/VhsReels'
 import { ViewportStats } from '../components/ViewportStats'
 import { WireframeArtifact } from '../components/WireframeArtifact'
+import { clearVhsSignal } from '../lib/vhs-signal'
 import { getWeather, type WeatherCondition } from '../lib/weather'
 import { m } from '../paraglide/messages.js'
 import { getLocale } from '../paraglide/runtime.js'
@@ -22,8 +27,7 @@ const SOCIAL_LINKS = [
 ] as const
 
 const COORDINATES = '48.0199° N, 3.5130° E'
-
-type Stage = 'intro' | 'entering' | 'entered'
+const SCRAMBLE_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ/:·-'
 
 function formatTapeCounter(totalSeconds: number) {
   const hrs = Math.floor(totalSeconds / 3600)
@@ -86,41 +90,64 @@ export const Route = createFileRoute('/')({
 function Home() {
   const weather = Route.useLoaderData()
   const locale = getLocale()
-  const [stage, setStage] = useState<Stage>('intro')
   const [dateStr, setDateStr] = useState('--.--.--')
   const [time, setTime] = useState('--:--:--')
   const [elapsed, setElapsed] = useState(0)
   const [paused, setPaused] = useState(false)
+  const [speed, setSpeed] = useState<PlaybackSpeed>(1)
   const [glitchSlot, setGlitchSlot] = useState<number | null>(null)
+  const [scopeOpen, setScopeOpen] = useState(false)
 
-  const handleEnter = useCallback(() => {
-    if (stage !== 'intro') return
+  const targetPlayWord = paused ? 'PAUSE' : speed > 1 ? 'FF' : 'PLAY'
+  const [playWord, setPlayWord] = useState(targetPlayWord)
+  const playWordRef = useRef(targetPlayWord)
 
-    window.dispatchEvent(new Event('vhs:burst'))
+  useEffect(() => {
+    if (playWordRef.current === targetPlayWord) return
 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setStage('entered')
+      playWordRef.current = targetPlayWord
+      setPlayWord(targetPlayWord)
       return
     }
 
-    setStage('entering')
-    window.setTimeout(() => {
-      setStage('entered')
-    }, 220)
-  }, [stage])
+    const startLen = playWordRef.current.length
+    const endLen = targetPlayWord.length
+    const totalTicks = Math.max(startLen, endLen) + 5
+    let tick = 0
 
-  // Allow Enter or Space to press Play on the intro screen
-  useEffect(() => {
-    if (stage !== 'intro') return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault()
-        handleEnter()
+    const id = window.setInterval(() => {
+      tick += 1
+      const progress = Math.min(1, tick / totalTicks)
+      const resolvedCount = Math.floor(progress * endLen)
+      const currentLen = Math.round(startLen + (endLen - startLen) * progress)
+
+      let next = ''
+      for (let i = 0; i < currentLen; i++) {
+        if (i < resolvedCount && i < endLen) {
+          next += targetPlayWord[i]
+        } else {
+          next +=
+            SCRAMBLE_CHARS[Math.floor(Math.random() * SCRAMBLE_CHARS.length)]
+        }
       }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [stage, handleEnter])
+
+      playWordRef.current = next
+      setPlayWord(next)
+
+      if (tick >= totalTicks) {
+        window.clearInterval(id)
+        playWordRef.current = targetPlayWord
+        setPlayWord(targetPlayWord)
+      }
+    }, 28)
+
+    return () => window.clearInterval(id)
+  }, [targetPlayWord])
+
+  useHotkey('S', () => {
+    setScopeOpen((prev) => !prev)
+  })
 
   // Live Europe/Paris date & clock
   useEffect(() => {
@@ -134,10 +161,14 @@ function Home() {
     return () => window.clearInterval(id)
   }, [locale])
 
-  // Tape counter starts once entered and freezes while paused
+  // Sync playback speed to DOM for CSS & WebGPU/Canvas animations
   useEffect(() => {
-    if (stage !== 'entered') return
+    document.documentElement.dataset.vhsSpeed = String(speed)
+    document.documentElement.style.setProperty('--vhs-speed', String(speed))
+  }, [speed])
 
+  // Tape counter runs while playing and freezes while paused
+  useEffect(() => {
     if (paused) {
       document.documentElement.dataset.vhs = 'paused'
       return
@@ -146,20 +177,23 @@ function Home() {
     delete document.documentElement.dataset.vhs
     const id = window.setInterval(() => {
       setElapsed((s) => s + 1)
-    }, 1000)
+    }, 1000 / speed)
 
     return () => window.clearInterval(id)
-  }, [stage, paused])
+  }, [paused, speed])
 
   useEffect(() => {
     return () => {
       delete document.documentElement.dataset.vhs
+      delete document.documentElement.dataset.vhsSpeed
+      document.documentElement.style.removeProperty('--vhs-speed')
+      clearVhsSignal()
     }
   }, [])
 
   // Random occasional VHS glitch pop on one of the 4 corners or center artifact while playing
   useEffect(() => {
-    if (stage !== 'entered' || paused) {
+    if (paused) {
       setGlitchSlot(null)
       return
     }
@@ -185,74 +219,20 @@ function Home() {
       window.clearTimeout(scheduleId)
       window.clearTimeout(clearId)
     }
-  }, [stage, paused])
+  }, [paused])
 
   const conditionLabel = getConditionLabel(weather?.condition ?? null)
-
-  if (stage !== 'entered') {
-    return (
-      <main className="relative flex min-h-screen items-center justify-center p-6">
-        <div
-          className={
-            stage === 'entering'
-              ? 'vhs-intro-exit flex flex-col items-center'
-              : 'flex flex-col items-center'
-          }
-        >
-          <h1 className="text-boil select-none text-xl font-bold uppercase tracking-[0.24em] sm:text-2xl">
-            KIRDES.ME
-          </h1>
-
-          <div className="relative mt-7 flex items-center justify-center">
-            <button
-              type="button"
-              onClick={handleEnter}
-              aria-label={m.intro_play_aria()}
-              className="hover-vhs text-boil flex h-10 w-10 cursor-pointer items-center justify-center text-foreground/80 transition-colors hover:text-foreground focus-visible:outline-none"
-            >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 16 16"
-                fill="currentColor"
-                aria-hidden="true"
-              >
-                <polygon points="3,2 14,8 3,14" />
-              </svg>
-            </button>
-
-            <div
-              aria-hidden="true"
-              className="text-boil pointer-events-none absolute top-4 left-full ml-1 flex items-end gap-1.5 select-none text-foreground/45"
-            >
-              <svg
-                width="42"
-                height="28"
-                viewBox="0 0 42 28"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="shrink-0"
-              >
-                <path d="M 38 22 C 24 24, 12 18, 4 7" />
-                <path d="M 3.5 13.5 L 4 6.5 L 10.5 9" />
-              </svg>
-              <span className="pb-0.5 whitespace-nowrap text-[11px] leading-none tracking-wider">
-                {m.intro_enter()}
-              </span>
-            </div>
-          </div>
-        </div>
-      </main>
-    )
-  }
 
   return (
     <main className="relative flex min-h-screen flex-col justify-between p-6 sm:p-8">
       <GpuBackdrop />
       <MousePosition glitching={glitchSlot === 5} />
+      <OscilloscopeWidget
+        open={scopeOpen}
+        speed={speed}
+        onSpeedChange={setSpeed}
+        onClose={() => setScopeOpen(false)}
+      />
 
       {/* Top row: title + socials left, VCR play/pause + counter + artifact right */}
       <header className="vhs-cut-in relative z-10 flex items-start justify-between">
@@ -293,17 +273,22 @@ function Home() {
         <div className="flex flex-col items-end gap-2">
           <div className={glitchSlot === 1 ? 'vhs-glitch-pop' : undefined}>
             <div className="text-boil flex flex-col items-end gap-1 text-right">
-              <div className="flex items-center gap-2">
-                <VhsReels />
+              <div className="flex items-center gap-2.5">
                 <button
                   type="button"
                   aria-pressed={paused}
                   onClick={() => setPaused((p) => !p)}
-                  className="hover-vhs cursor-pointer text-xs uppercase tracking-widest text-foreground/75 transition-colors hover:text-foreground"
+                  className="hover-vhs cursor-pointer text-xs uppercase tabular-nums tracking-widest text-foreground/75 transition-colors hover:text-foreground"
                 >
-                  {paused ? 'PAUSE ❚❚' : 'PLAY ▶'}{' '}
-                  <span className="ml-1.5 text-foreground/45">SP</span>
+                  {playWord} {paused ? '❚❚' : speed > 1 ? '▶▶' : '▶'}{' '}
+                  <span className="ml-1.5 text-foreground/45">
+                    {speed === 1 ? 'SP' : `x${speed}`}
+                  </span>
                 </button>
+                <SineWaveButton
+                  open={scopeOpen}
+                  onToggle={() => setScopeOpen((prev) => !prev)}
+                />
               </div>
               <div
                 aria-hidden="true"
@@ -318,7 +303,7 @@ function Home() {
               <ViewportStats />
             </div>
           </div>
-          <WireframeArtifact externalGlitch={glitchSlot === 4} />
+          <WireframeArtifact externalGlitch={glitchSlot === 4} speed={speed} />
         </div>
       </header>
 
@@ -346,7 +331,6 @@ function Home() {
             <span className="tabular-nums text-foreground/45">
               {COORDINATES}
             </span>
-            <ElasticBarcode />
           </div>
         </div>
       </footer>

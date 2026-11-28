@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-export function VhsReels() {
+export function VhsReels({ speed = 1 }: { speed?: number }) {
   const svgRef = useRef<SVGSVGElement>(null)
 
   useEffect(() => {
@@ -20,6 +20,12 @@ export function VhsReels() {
       }
     }
 
+    if (
+      !reducedMotion.matches &&
+      document.documentElement.dataset.vhs !== 'paused'
+    ) {
+      svg.setCurrentTime(0)
+    }
     syncPause()
 
     const observer = new MutationObserver(syncPause)
@@ -33,12 +39,13 @@ export function VhsReels() {
       observer.disconnect()
       reducedMotion.removeEventListener('change', syncPause)
     }
-  }, [])
+  }, [speed])
 
-  const dur = '2.8s'
+  const dur = `${(2.8 / speed).toFixed(2)}s`
 
   return (
     <svg
+      key={speed}
       ref={svgRef}
       width="28"
       height="12"

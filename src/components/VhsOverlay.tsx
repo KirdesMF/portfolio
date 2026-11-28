@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { readVhsSignal } from '../lib/vhs-signal'
 
 const FPS = 14
 const FRAME_MS = 1000 / FPS
@@ -38,6 +39,8 @@ export function VhsOverlay() {
     let height = window.innerHeight
     let fg = readForegroundRgb()
     let paused = document.documentElement.dataset.vhs === 'paused'
+    let speed = Number(document.documentElement.dataset.vhsSpeed) || 1
+    let noiseLevel = readVhsSignal().noise
 
     const drawDash = (
       x: number,
@@ -96,7 +99,11 @@ export function VhsOverlay() {
     const triggerBurst = () => {
       burstUntil = performance.now() + 380
     }
+    const onSignal = () => {
+      noiseLevel = readVhsSignal().noise
+    }
     window.addEventListener('vhs:burst', triggerBurst)
+    window.addEventListener('vhs:signal', onSignal)
 
     const frame = (now: number) => {
       if (paused || document.hidden) {
@@ -104,7 +111,7 @@ export function VhsOverlay() {
         return
       }
       rafId = window.requestAnimationFrame(frame)
-      if (now - lastDraw < FRAME_MS) return
+      if (now - lastDraw < FRAME_MS / speed) return
       lastDraw = now
 
       ctx.clearRect(0, 0, width, height)
@@ -114,8 +121,10 @@ export function VhsOverlay() {
       const syncBoost = isSyncing ? Math.min(1, remaining / 380) : 0
 
       // 1. Subtle scattered 1px horizontal VHS tape dropout flecks
-      const fleckCount =
-        14 + Math.floor(Math.random() * 14) + Math.round(syncBoost * 28)
+      const noiseScale = 0.35 + noiseLevel * 3.8
+      const fleckCount = Math.round(
+        (14 + Math.floor(Math.random() * 14)) * noiseScale + syncBoost * 28,
+      )
       for (let i = 0; i < fleckCount; i++) {
         const x = Math.random() * width
         const y = Math.random() * height
@@ -124,9 +133,9 @@ export function VhsOverlay() {
         drawDash(x, y, len, alpha, 0.16 + syncBoost * 0.12)
       }
 
-      // 2. Broken 1px horizontal tracking lines (denser during initial signal lock)
+      // 2. Broken 1px horizontal tracking lines (denser during initial signal lock or high noise)
       const roll = Math.random()
-      const lineChance = isSyncing ? 0.85 : 0.16
+      const lineChance = isSyncing ? 0.85 : Math.min(0.75, 0.08 + noiseLevel * 0.55)
       if (roll < lineChance) {
         const lineCount = isSyncing
           ? 2 + Math.floor(Math.random() * 2)
@@ -157,6 +166,7 @@ export function VhsOverlay() {
 
     const refreshState = () => {
       fg = readForegroundRgb()
+      speed = Number(document.documentElement.dataset.vhsSpeed) || 1
       const nextPaused = document.documentElement.dataset.vhs === 'paused'
       paused = nextPaused
       if (paused) {
@@ -179,7 +189,7 @@ export function VhsOverlay() {
     const observer = new MutationObserver(refreshState)
     observer.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['data-theme', 'data-palette', 'data-vhs'],
+      attributeFilter: ['data-theme', 'data-palette', 'data-vhs', 'data-vhs-speed'],
     })
     const darkMedia = window.matchMedia('(prefers-color-scheme: dark)')
     darkMedia.addEventListener('change', refreshState)
@@ -195,6 +205,7 @@ export function VhsOverlay() {
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId)
       window.removeEventListener('vhs:burst', triggerBurst)
+      window.removeEventListener('vhs:signal', onSignal)
       document.removeEventListener('visibilitychange', onVisibility)
       observer.disconnect()
       darkMedia.removeEventListener('change', refreshState)

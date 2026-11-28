@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import tgpu from 'typegpu'
 import * as d from 'typegpu/data'
+import { readVhsSignal } from '../lib/vhs-signal'
 
 const TARGET_FPS = 30
 const FRAME_MS = 1000 / TARGET_FPS
@@ -21,6 +22,7 @@ const BackdropUniforms = d.struct({
   cursor: d.vec4f, // normX, normY, wakeStrength (0..1), celestialSeed
   glitch: d.vec4f, // strength (0..1), band1Y, band2Y, seed
   opts: d.vec4f, // isPrism (0 or 1), moonPhase (0..1), themeWave (0..1), 0
+  signal: d.vec4f, // freq, amp, noise, 0
 })
 
 const SHADER_WGSL = /* wgsl */ `
@@ -30,6 +32,7 @@ struct BackdropUniforms {
   cursor: vec4f,
   glitch: vec4f,
   opts: vec4f,
+  signal: vec4f,
 };
 
 @group(0) @binding(0) var<uniform> u: BackdropUniforms;
@@ -94,23 +97,23 @@ fn bayer4(pix: vec2f) -> f32 {
   return (m[idx] + 0.5) / 16.0;
 }
 
-fn sampleGlyph5x5(glyphIdx: u32, local: vec2u) -> f32 {
-  if (local.x >= 5u || local.y >= 5u) {
+fn sampleGlyph3x3(glyphIdx: u32, local: vec2u) -> f32 {
+  if (local.x >= 3u || local.y >= 3u) {
     return 0.0;
   }
-  // 5x5 bitmap glyphs packed into 25-bit masks: +, x, :, /, =, #, 0, 1
+  // Compact 3x3 bitmap glyphs packed into 9-bit masks: +, x, :, /, =, o, -, |
   var glyphs = array<u32, 8>(
-    4357252u,
-    18157905u,
-    131200u,
-    1118480u,
-    1016800u,
-    11512810u,
-    15255086u,
-    14815428u
+    186u,
+    341u,
+    130u,
+    84u,
+    455u,
+    495u,
+    56u,
+    146u
   );
   let mask = glyphs[glyphIdx % 8u];
-  let bitIdx = local.y * 5u + local.x;
+  let bitIdx = local.y * 3u + local.x;
   return f32((mask >> bitIdx) & 1u);
 }
 
@@ -167,7 +170,7 @@ fn sampleSmoke(basePos: vec2f, cursorCentered: vec2f, time: f32) -> vec2f {
     let slicePos = basePos - cursorCentered * (0.01 + z * 0.055);
     let r = length(slicePos);
 
-    let perspScale = mix(4.0, 0.75, z);
+    let perspScale = mix(4.0, 0.75, z) * mix(0.65, 1.55, clamp((u.signal.x - 0.25) / 2.75, 0.0, 1.0));
     let drift = vec2f(fi * 3.7 + time * 0.025, fi * 2.3 - time * 0.02);
     let sp = slicePos * perspScale + drift;
 
@@ -175,7 +178,7 @@ fn sampleSmoke(basePos: vec2f, cursorCentered: vec2f, time: f32) -> vec2f {
       fbm(sp + vec2f(1.7, 9.2)),
       fbm(sp + vec2f(8.3, 2.8))
     );
-    let cloud = fbm(sp + warp * 1.45);
+    let cloud = fbm(sp + warp * (1.1 + u.signal.x * 0.35));
     let cloudMask = clamp((cloud - 0.26) * 1.65, 0.0, 1.0);
 
     let innerOpen = smoothstep(0.08 + z * 0.04, 0.3 + z * 0.14, r);
@@ -204,9 +207,10 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
   var centered = vec2f((in.uv.x - 0.5) * aspect, in.uv.y - 0.5);
 
   // VHS horizontal tear bands & dither breakup (canvas runs at 0.5x CSS px = 2x2 dither blocks)
-  let gStrength = u.glitch.x;
-  let band1 = smoothstep(0.065, 0.0, abs(in.uv.y - u.glitch.y));
-  let band2 = smoothstep(0.04, 0.0, abs(in.uv.y - u.glitch.z));
+  let sigNoise = max(0.0, u.signal.z - 0.15) * 1.18;
+  let gStrength = max(u.glitch.x, sigNoise * 0.48);
+  let band1 = smoothstep(0.065 + sigNoise * 0.06, 0.0, abs(in.uv.y - u.glitch.y));
+  let band2 = smoothstep(0.04 + sigNoise * 0.05, 0.0, abs(in.uv.y - u.glitch.z));
   let bandMask = max(band1, band2) * gStrength;
 
   if (bandMask > 0.01) {
@@ -214,6 +218,14 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
     let rowRand = hash21(vec2f(scanRow, floor(time * 24.0) + u.glitch.w));
     let tear = (rowRand - 0.5) * 0.18 * bandMask;
     centered.x += tear;
+  }
+
+  if (sigNoise > 0.08) {
+    let jitterRow = floor(in.pos.y / 2.0);
+    let jRand = hash21(vec2f(jitterRow, floor(time * 20.0) + 11.7));
+    if (jRand > 0.86 - sigNoise * 0.22) {
+      centered.x += (jRand - 0.5) * 0.045 * sigNoise;
+    }
   }
 
   // Cursor wake: gently parts & curls mist locally
@@ -247,22 +259,31 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
   let rBase = length(basePos + cursorCentered * 0.018);
   // Atmospheric moonlight/sunlight scatter brightening the inner smoke walls
   let scatter = exp(-rBase * rBase * 12.0) * mix(0.5, 0.24, isLight);
-  let smokeWithScatter = smokePair.x * (1.0 + scatter) + smokePair.y * 0.35 + waveMask * 0.34;
+  let smokeWithScatter = (smokePair.x * (1.0 + scatter) + smokePair.y * 0.35) * u.signal.y + waveMask * 0.34;
   let luminance = clamp(smokeWithScatter * wakeAtten, 0.0, 1.0);
   var bit = step(dither, luminance);
 
-  // ASCII glyph breakup visible only inside active VHS glitch bands
+  // ASCII glyph breakup inside VHS glitch bands + organic scattered ASCII patches ("taches") from NOISE/glitches
   var asciiBoost = 1.0;
-  if (bandMask > 0.12 && luminance > 0.16) {
+  var inAsciiPatch = false;
+  let patchStrength = max(sigNoise, u.glitch.x * 0.72);
+  if (patchStrength > 0.08 && luminance > 0.15) {
+    let patchTick = floor(time * 3.2 + u.glitch.w * 0.3);
+    let patchField = noise2(basePos * 4.4 + vec2f(patchTick * 2.31, -patchTick * 1.73));
+    let patchThresh = mix(0.86, 0.44, clamp(patchStrength, 0.0, 1.0));
+    inAsciiPatch = patchField > patchThresh;
+  }
+
+  if ((bandMask > 0.12 || inAsciiPatch) && luminance > 0.15) {
     let pxGrid = floor(in.pos.xy);
-    let cellId = floor(pxGrid / 6.0);
-    let localPx = vec2u(pxGrid - cellId * 6.0);
+    let cellId = floor(pxGrid / 4.0);
+    let localPx = vec2u(pxGrid - cellId * 4.0);
     let cellChance = hash21(cellId + vec2f(3.1, u.glitch.w));
-    if (cellChance > 0.25) {
-      let stepTick = floor(time * 18.0 + u.glitch.w);
+    if (cellChance > 0.22) {
+      let stepTick = floor(time * 16.0 + u.glitch.w);
       let gIdx = u32(floor(hash21(cellId + vec2f(stepTick * 1.37, 19.4)) * 8.0));
-      bit = sampleGlyph5x5(gIdx, localPx);
-      asciiBoost = 1.35;
+      bit = sampleGlyph3x3(gIdx, localPx);
+      asciiBoost = select(1.25, 1.35, bandMask > 0.12);
     }
   }
 
@@ -323,13 +344,13 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
   let celLum = sampleCelestial(celPos, time, isLight, celLightDir) * fgOcclusion;
   var celBit = step(celDither, celLum);
 
-  // During celestial glitch, break torn strips into 5x5 ASCII glyphs
+  // During celestial glitch, break torn strips into compact 3x3 ASCII glyphs
   if (celGlitch > 0.08 && celLum > 0.14 && abs(celSliceTear) > 0.008) {
     let pxGrid = floor(in.pos.xy);
-    let cellId = floor(pxGrid / 6.0);
-    let localPx = vec2u(pxGrid - cellId * 6.0);
+    let cellId = floor(pxGrid / 4.0);
+    let localPx = vec2u(pxGrid - cellId * 4.0);
     let gIdx = u32(floor(hash21(cellId + vec2f(floor(time * 22.0), celSeed)) * 8.0));
-    celBit = sampleGlyph5x5(gIdx, localPx);
+    celBit = sampleGlyph3x3(gIdx, localPx);
   }
 
   let celBaseAlpha = celBit * mix(
@@ -480,6 +501,8 @@ export function GpuBackdrop() {
 
         let fg = readForegroundRgb()
         let paused = document.documentElement.dataset.vhs === 'paused'
+        let speed = Number(document.documentElement.dataset.vhsSpeed) || 1
+        let signal = readVhsSignal()
         const darkMedia = window.matchMedia('(prefers-color-scheme: dark)')
         const reducedMotion = window.matchMedia(
           '(prefers-reduced-motion: reduce)',
@@ -532,6 +555,7 @@ export function GpuBackdrop() {
               glitchSeed,
             ),
             opts: d.vec4f(isPrism, getMoonPhase(), themeWave, 0),
+            signal: d.vec4f(signal.freq, signal.amp, signal.noise, 0),
           })
 
           const encoder = device.createCommandEncoder()
@@ -575,7 +599,7 @@ export function GpuBackdrop() {
           const dt = Math.min(0.06, Math.max(0.001, (now - lastNow) / 1000))
           lastNow = now
 
-          simTime += dt
+          simTime += dt * speed
           cursorX += (targetCursorX - cursorX) * Math.min(1, dt * 8)
           cursorY += (targetCursorY - cursorY) * Math.min(1, dt * 8)
           wakeStrength = Math.max(0, wakeStrength - dt * 2.1)
@@ -620,6 +644,7 @@ export function GpuBackdrop() {
         const refreshState = () => {
           fg = readForegroundRgb()
           paused = document.documentElement.dataset.vhs === 'paused'
+          speed = Number(document.documentElement.dataset.vhsSpeed) || 1
           isLight = readIsLight()
           isPrism = document.documentElement.dataset.palette === 'prism' ? 1 : 0
           syncLoop(true)
@@ -628,7 +653,7 @@ export function GpuBackdrop() {
         const observer = new MutationObserver(refreshState)
         observer.observe(document.documentElement, {
           attributes: true,
-          attributeFilter: ['data-theme', 'data-palette', 'data-vhs'],
+          attributeFilter: ['data-theme', 'data-palette', 'data-vhs', 'data-vhs-speed'],
         })
         darkMedia.addEventListener('change', refreshState)
         reducedMotion.addEventListener('change', refreshState)
@@ -685,8 +710,13 @@ export function GpuBackdrop() {
           themeWave = 0.02
           if (!paused) drawOnce()
         }
+        const onSignal = () => {
+          signal = readVhsSignal()
+          drawOnce()
+        }
         window.addEventListener('vhs:burst', onBurst)
         window.addEventListener('vhs:theme-wave', onThemeWave)
+        window.addEventListener('vhs:signal', onSignal)
 
         cleanup = () => {
           stopLoop()
@@ -694,6 +724,7 @@ export function GpuBackdrop() {
           window.clearTimeout(celGlitchTimer)
           window.removeEventListener('vhs:burst', onBurst)
           window.removeEventListener('vhs:theme-wave', onThemeWave)
+          window.removeEventListener('vhs:signal', onSignal)
           document.removeEventListener('visibilitychange', onVisibility)
           observer.disconnect()
           darkMedia.removeEventListener('change', refreshState)

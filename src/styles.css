@@ -8,6 +8,7 @@
   color-scheme: light dark;
   --background: light-dark(var(--white), var(--black));
   --foreground: light-dark(var(--black), var(--white));
+  --vhs-speed: 1;
 }
 
 html[data-theme='light'] {
@@ -64,7 +65,7 @@ html[data-palette='prism'] {
     oklch(0.28 0.055 var(--prism-hue)),
     oklch(0.92 0.055 var(--prism-hue))
   );
-  animation: prism-cycle 14s linear infinite;
+  animation: prism-cycle calc(14s / var(--vhs-speed, 1)) linear infinite;
 }
 
 ::view-transition-old(root),
@@ -141,7 +142,7 @@ html[data-palette='prism'] {
 }
 
 @utility text-boil {
-  animation: boil 0.48s steps(1, end) infinite;
+  animation: boil calc(0.48s / var(--vhs-speed, 1)) steps(1, end) infinite;
 }
 
 @utility text-boil-live {
@@ -251,7 +252,8 @@ html[data-palette='prism'] {
   }
 
   .group:hover &::after,
-  .group:focus-visible &::after {
+  .group:focus-visible &::after,
+  &[data-selected='true']::after {
     clip-path: inset(0 0% 0 0);
     opacity: 0.9;
   }
@@ -270,7 +272,7 @@ html[data-palette='prism'] {
     color-mix(in oklch, var(--foreground) 2.8%, transparent) 2px,
     color-mix(in oklch, var(--foreground) 2.8%, transparent) 3px
   );
-  animation: vhs-scanline-drift 0.45s linear infinite;
+  animation: vhs-scanline-drift calc(0.45s / var(--vhs-speed, 1)) linear infinite;
   will-change: transform;
 }
 
@@ -358,7 +360,43 @@ html[data-palette='prism'] {
 }
 
 .vhs-rec-pulse {
-  animation: vhs-rec-pulse 1.4s ease-in-out infinite;
+  animation: vhs-rec-pulse calc(1.4s / var(--vhs-speed, 1)) ease-in-out infinite;
+}
+
+.vhs-slider {
+  appearance: none;
+  width: 100%;
+  height: 12px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.vhs-slider::-webkit-slider-runnable-track {
+  height: 1px;
+  background: color-mix(in oklch, var(--foreground) 30%, transparent);
+}
+
+.vhs-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 7px;
+  height: 11px;
+  margin-top: -5px;
+  background: var(--foreground);
+  border: none;
+  border-radius: 0;
+}
+
+.vhs-slider::-moz-range-track {
+  height: 1px;
+  background: color-mix(in oklch, var(--foreground) 30%, transparent);
+}
+
+.vhs-slider::-moz-range-thumb {
+  width: 7px;
+  height: 11px;
+  background: var(--foreground);
+  border: none;
+  border-radius: 0;
 }
 
 html[data-vhs='paused'],
@@ -376,6 +414,7 @@ html[data-vhs='paused'] .vhs-rec-pulse {
   .vhs-rec-pulse,
   .vhs-intro-exit,
   .vhs-cut-in,
+  .vhs-glitch-pop,
   .hover-vhs:hover,
   .hover-vhs:focus-visible,
   .hover-vhs-plain:hover,
