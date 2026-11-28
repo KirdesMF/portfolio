@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useHotkey } from '@tanstack/react-hotkeys'
 import { createFileRoute } from '@tanstack/react-router'
+import { AboutWidget } from '../components/AboutWidget'
 import { CopyrightScramble } from '../components/CopyrightScramble'
 import { CopyEmailButton } from '../components/CopyEmailButton'
+import { DisabledMenuItem } from '../components/DisabledMenuItem'
+import { GlitchGraffiti } from '../components/GlitchGraffiti'
 import { GpuBackdrop } from '../components/GpuBackdrop'
 import { LocaleToggle } from '../components/LocaleToggle'
 import { MousePosition } from '../components/MousePosition'
@@ -98,6 +101,42 @@ function Home() {
   const [speed, setSpeed] = useState<PlaybackSpeed>(1)
   const [glitchSlot, setGlitchSlot] = useState<number | null>(null)
   const [scopeOpen, setScopeOpen] = useState(false)
+  const [bioOpen, setBioOpen] = useState(true)
+  const [focusedWidget, setFocusedWidget] = useState<'bio' | 'osc'>('bio')
+  const [hoveredWidget, setHoveredWidget] = useState<'bio' | 'osc' | null>(null)
+
+  const toggleScope = () => {
+    setScopeOpen((prev) => {
+      if (!prev) setFocusedWidget('osc')
+      return !prev
+    })
+  }
+
+  const toggleBio = () => {
+    setBioOpen((prev) => {
+      if (!prev) setFocusedWidget('bio')
+      return !prev
+    })
+  }
+
+  useHotkey('S', toggleScope)
+  useHotkey(
+    'Escape',
+    () => {
+      if (focusedWidget === 'osc' && scopeOpen) {
+        setScopeOpen(false)
+        if (bioOpen) setFocusedWidget('bio')
+      } else if (focusedWidget === 'bio' && bioOpen) {
+        setBioOpen(false)
+        if (scopeOpen) setFocusedWidget('osc')
+      } else if (scopeOpen) {
+        setScopeOpen(false)
+      } else if (bioOpen) {
+        setBioOpen(false)
+      }
+    },
+    { enabled: scopeOpen || bioOpen },
+  )
 
   const targetPlayWord = paused ? 'PAUSE' : speed > 1 ? 'FF' : 'PLAY'
   const [playWord, setPlayWord] = useState(targetPlayWord)
@@ -145,10 +184,6 @@ function Home() {
 
     return () => window.clearInterval(id)
   }, [targetPlayWord])
-
-  useHotkey('S', () => {
-    setScopeOpen((prev) => !prev)
-  })
 
   // Live Europe/Paris date & clock
   useEffect(() => {
@@ -227,12 +262,25 @@ function Home() {
   return (
     <main className="relative flex min-h-screen flex-col justify-between p-6 sm:p-8">
       <GpuBackdrop />
+      <GlitchGraffiti />
       <MousePosition glitching={glitchSlot === 5} />
       <OscilloscopeWidget
         open={scopeOpen}
+        focused={focusedWidget === 'osc'}
+        dimmed={hoveredWidget !== null && hoveredWidget !== 'osc'}
+        highlighted={hoveredWidget === 'osc'}
         speed={speed}
+        onFocus={() => setFocusedWidget('osc')}
         onSpeedChange={setSpeed}
         onClose={() => setScopeOpen(false)}
+      />
+      <AboutWidget
+        open={bioOpen}
+        focused={focusedWidget === 'bio'}
+        dimmed={hoveredWidget !== null && hoveredWidget !== 'bio'}
+        highlighted={hoveredWidget === 'bio'}
+        onFocus={() => setFocusedWidget('bio')}
+        onClose={() => setBioOpen(false)}
       />
 
       {/* Top row: title + socials left, VCR play/pause + counter + artifact right */}
@@ -272,6 +320,35 @@ function Home() {
               ))}
               <CopyEmailButton />
             </nav>
+
+            <nav
+              aria-label="Menu"
+              className="mt-3 flex flex-col items-start gap-1 text-xs uppercase tracking-wider"
+            >
+              <button
+                type="button"
+                aria-expanded={bioOpen}
+                onClick={toggleBio}
+                onMouseEnter={() => setHoveredWidget('bio')}
+                onMouseLeave={() => setHoveredWidget(null)}
+                onFocus={() => setHoveredWidget('bio')}
+                onBlur={() => setHoveredWidget(null)}
+                className={
+                  bioOpen
+                    ? 'group hover-vhs-plain cursor-pointer uppercase text-foreground'
+                    : 'group hover-vhs-plain cursor-pointer uppercase text-foreground/55 transition-colors hover:text-foreground'
+                }
+              >
+                <span
+                  data-selected={bioOpen || undefined}
+                  className="vhs-strike"
+                >
+                  BIO
+                </span>
+              </button>
+              <DisabledMenuItem label="LAB" />
+              <DisabledMenuItem label="WORK" />
+            </nav>
           </div>
         </div>
 
@@ -292,7 +369,10 @@ function Home() {
                 </button>
                 <SineWaveButton
                   open={scopeOpen}
-                  onToggle={() => setScopeOpen((prev) => !prev)}
+                  onToggle={toggleScope}
+                  onHoverChange={(hovered) =>
+                    setHoveredWidget(hovered ? 'osc' : null)
+                  }
                 />
               </div>
               <div

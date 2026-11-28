@@ -4,6 +4,7 @@ import { readVhsSignal } from '../lib/vhs-signal'
 interface SineWaveButtonProps {
   open: boolean
   onToggle: () => void
+  onHoverChange?: (hovered: boolean) => void
 }
 
 const W = 28
@@ -25,7 +26,11 @@ function buildWavePath(phase: number, amplitude: number, cycles: number) {
   return d
 }
 
-export function SineWaveButton({ open, onToggle }: SineWaveButtonProps) {
+export function SineWaveButton({
+  open,
+  onToggle,
+  onHoverChange,
+}: SineWaveButtonProps) {
   const pathRef = useRef<SVGPathElement>(null)
 
   useEffect(() => {
@@ -140,6 +145,10 @@ export function SineWaveButton({ open, onToggle }: SineWaveButtonProps) {
     <button
       type="button"
       onClick={onToggle}
+      onMouseEnter={() => onHoverChange?.(true)}
+      onMouseLeave={() => onHoverChange?.(false)}
+      onFocus={() => onHoverChange?.(true)}
+      onBlur={() => onHoverChange?.(false)}
       aria-label="Oscilloscope"
       aria-expanded={open}
       aria-keyshortcuts="s"

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { useHotkey } from '@tanstack/react-hotkeys'
 import { CrtGauge } from './CrtGauge'
 import {
   DEFAULT_VHS_SIGNAL,
@@ -13,7 +12,11 @@ export type PlaybackSpeed = (typeof PLAYBACK_SPEEDS)[number]
 
 interface OscilloscopeWidgetProps {
   open: boolean
+  focused: boolean
+  dimmed?: boolean
+  highlighted?: boolean
   speed: PlaybackSpeed
+  onFocus: () => void
   onSpeedChange: (speed: PlaybackSpeed) => void
   onClose: () => void
 }
@@ -35,7 +38,11 @@ function readForegroundColor(): string {
 
 export function OscilloscopeWidget({
   open,
+  focused,
+  dimmed = false,
+  highlighted = false,
   speed,
+  onFocus,
   onSpeedChange,
   onClose,
 }: OscilloscopeWidgetProps) {
@@ -55,13 +62,24 @@ export function OscilloscopeWidget({
 
   signalRef.current = signal
 
-  useHotkey('Escape', onClose, { enabled: open })
-
-  // Set default position neatly near top-right VCR controls when first opened
+  // Place cleanly to the right of the center moon on first open
   useEffect(() => {
     if (!open || pos !== null) return
-    const x = Math.max(PANEL_PADDING, window.innerWidth - PANEL_WIDTH - 28)
-    const y = 132
+    const moonOffsetX = Math.round(Math.min(window.innerHeight * 0.11, 96))
+    const x = Math.max(
+      PANEL_PADDING,
+      Math.min(
+        window.innerWidth - PANEL_WIDTH - PANEL_PADDING,
+        Math.round(window.innerWidth * 0.5 + moonOffsetX),
+      ),
+    )
+    const y = Math.max(
+      72,
+      Math.min(
+        window.innerHeight - 300,
+        Math.round(window.innerHeight * 0.5 - 140),
+      ),
+    )
     setPos({ x, y })
   }, [open, pos])
 
@@ -376,12 +394,22 @@ export function OscilloscopeWidget({
       ref={panelRef}
       role="dialog"
       aria-label="Oscilloscope"
+      onPointerDown={onFocus}
       style={{
         width: PANEL_WIDTH,
         left: pos?.x ?? 116,
         top: pos?.y ?? 180,
       }}
-      className="vhs-cut-in fixed z-30 border border-foreground/25 bg-background/85 backdrop-blur-[3px]"
+      className={[
+        'vhs-cut-in fixed border bg-background/85 backdrop-blur-[3px] transition-[opacity,border-color] duration-150 motion-reduce:transition-none',
+        focused ? 'z-30' : 'z-20',
+        highlighted
+          ? 'border-foreground/60'
+          : focused
+            ? 'border-foreground/30'
+            : 'border-foreground/20',
+        dimmed ? 'opacity-25' : 'opacity-100',
+      ].join(' ')}
     >
       <div className="text-boil flex flex-col gap-2.5 p-3 text-[11px] uppercase tracking-wider">
         {/* Draggable titlebar */}
@@ -396,7 +424,7 @@ export function OscilloscopeWidget({
             <span aria-hidden="true" className="text-foreground/35">
               ⋮⋮
             </span>
-            <span>OSC // 01</span>
+            <span>OSC</span>
           </span>
 
           <div className="flex items-center gap-2 text-foreground/50">

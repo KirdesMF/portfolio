@@ -259,8 +259,82 @@ html[data-palette='prism'] {
   }
 }
 
+@utility vhs-cross {
+  position: relative;
+  display: inline-block;
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    left: -4px;
+    right: -4px;
+    top: 50%;
+    height: 7px;
+    pointer-events: none;
+    background-color: currentColor;
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 12' preserveAspectRatio='none'%3E%3Cpath d='M1 5.65 L115.5 3.6 A2.4 2.4 0 0 1 115.5 8.4 L1 6.35 Z' fill='black'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 12' preserveAspectRatio='none'%3E%3Cpath d='M1 5.65 L115.5 3.6 A2.4 2.4 0 0 1 115.5 8.4 L1 6.35 Z' fill='black'/%3E%3C/svg%3E");
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    opacity: 0.75;
+  }
+
+  &::before {
+    transform: translateY(-50%) rotate(-18deg);
+  }
+
+  &::after {
+    transform: translateY(-50%) rotate(18deg);
+  }
+}
+
 .vhs-glitch-pop {
   animation: vhs-hover-glitch 0.22s steps(1, end) 1;
+}
+
+@keyframes vhs-graffiti-flash {
+  0% {
+    opacity: 0;
+    filter: url(#vhs-hover-1);
+    transform: translate3d(3px, 0, 0);
+  }
+  12% {
+    opacity: 1;
+    filter: none;
+    transform: translate3d(0, 0, 0);
+  }
+  62% {
+    opacity: 1;
+    filter: none;
+    transform: translate3d(0, 0, 0);
+  }
+  70% {
+    opacity: 0.95;
+    filter: url(#vhs-hover-2);
+    transform: translate3d(-4px, 0, 0) skewX(-9deg);
+  }
+  78% {
+    opacity: 0.75;
+    filter: url(#vhs-hover-1);
+    transform: translate3d(3px, 0, 0) skewX(7deg);
+  }
+  86% {
+    opacity: 0.35;
+    filter: url(#vhs-hover-2);
+    transform: translate3d(-2px, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    filter: none;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.vhs-graffiti-flash {
+  animation: vhs-graffiti-flash 0.58s steps(1, end) forwards;
 }
 
 /* Subtle always-on retro CRT / VHS texture */
@@ -379,6 +453,7 @@ html[data-vhs='paused'] .vhs-rec-pulse {
   .vhs-intro-exit,
   .vhs-cut-in,
   .vhs-glitch-pop,
+  .vhs-graffiti-flash,
   .hover-vhs:hover,
   .hover-vhs:focus-visible,
   .hover-vhs-plain:hover,
