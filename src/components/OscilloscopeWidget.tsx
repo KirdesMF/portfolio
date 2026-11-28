@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useHotkey } from '@tanstack/react-hotkeys'
+import { CrtGauge } from './CrtGauge'
 import {
   DEFAULT_VHS_SIGNAL,
   emitVhsSignal,
@@ -439,60 +440,36 @@ export function OscilloscopeWidget({
 
         {/* Signal modulator controls */}
         {!minimized && (
-          <div className="flex flex-col gap-2 pt-0.5 text-[10px] tracking-widest">
-            <label className="flex flex-col gap-1">
-              <span className="flex items-center justify-between text-foreground/60">
-                <span>FREQ</span>
-                <span className="tabular-nums text-foreground/85">
-                  {signal.freq.toFixed(2)} HZ
-                </span>
-              </span>
-              <input
-                type="range"
-                min={0.25}
-                max={3}
-                step={0.05}
-                value={signal.freq}
-                onChange={(e) => updateSignal({ freq: Number(e.target.value) })}
-                className="vhs-slider"
-              />
-            </label>
+          <div className="flex flex-col gap-2.5 pt-0.5 text-[10px] tracking-widest">
+            <CrtGauge
+              label="FREQ"
+              valueDisplay={`${signal.freq.toFixed(2)} HZ`}
+              value={signal.freq}
+              min={0.25}
+              max={3}
+              step={0.05}
+              onChange={(freq) => updateSignal({ freq })}
+            />
 
-            <label className="flex flex-col gap-1">
-              <span className="flex items-center justify-between text-foreground/60">
-                <span>AMP</span>
-                <span className="tabular-nums text-foreground/85">
-                  {signal.amp.toFixed(2)} V
-                </span>
-              </span>
-              <input
-                type="range"
-                min={0.2}
-                max={2}
-                step={0.05}
-                value={signal.amp}
-                onChange={(e) => updateSignal({ amp: Number(e.target.value) })}
-                className="vhs-slider"
-              />
-            </label>
+            <CrtGauge
+              label="AMP"
+              valueDisplay={`${signal.amp.toFixed(2)} V`}
+              value={signal.amp}
+              min={0.2}
+              max={2}
+              step={0.05}
+              onChange={(amp) => updateSignal({ amp })}
+            />
 
-            <label className="flex flex-col gap-1">
-              <span className="flex items-center justify-between text-foreground/60">
-                <span>NOISE</span>
-                <span className="tabular-nums text-foreground/85">
-                  {Math.round(signal.noise * 100)}%
-                </span>
-              </span>
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.05}
-                value={signal.noise}
-                onChange={(e) => updateSignal({ noise: Number(e.target.value) })}
-                className="vhs-slider"
-              />
-            </label>
+            <CrtGauge
+              label="NOISE"
+              valueDisplay={`${Math.round(signal.noise * 100)}%`}
+              value={signal.noise}
+              min={0}
+              max={1}
+              step={0.05}
+              onChange={(noise) => updateSignal({ noise })}
+            />
 
             <div className="flex items-center justify-between border-t border-foreground/15 pt-2">
               <span className="text-foreground/60">SPEED</span>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useHotkey } from '@tanstack/react-hotkeys'
 import { createFileRoute } from '@tanstack/react-router'
 import { CopyrightScramble } from '../components/CopyrightScramble'
+import { CopyEmailButton } from '../components/CopyEmailButton'
 import { GpuBackdrop } from '../components/GpuBackdrop'
 import { LocaleToggle } from '../components/LocaleToggle'
 import { MousePosition } from '../components/MousePosition'
@@ -10,6 +11,7 @@ import {
   type PlaybackSpeed,
 } from '../components/OscilloscopeWidget'
 import { PaletteToggle } from '../components/PaletteToggle'
+import { RoleScramble } from '../components/RoleScramble'
 import { SineWaveButton } from '../components/SineWaveButton'
 import { ThemeToggle } from '../components/ThemeToggle'
 import { ViewportStats } from '../components/ViewportStats'
@@ -20,10 +22,9 @@ import { m } from '../paraglide/messages.js'
 import { getLocale } from '../paraglide/runtime.js'
 
 const SOCIAL_LINKS = [
-  { href: '/github', label: 'GITHUB', newTab: true },
-  { href: '/x', label: 'X', newTab: true },
-  { href: '/linkedin', label: 'LINKEDIN', newTab: true },
-  { href: 'mailto:hello@kirdes.me', label: 'EMAIL', newTab: false },
+  { href: '/github', label: 'GITHUB' },
+  { href: '/x', label: 'X' },
+  { href: '/linkedin', label: 'LINKEDIN' },
 ] as const
 
 const COORDINATES = '48.0199° N, 3.5130° E'
@@ -238,19 +239,22 @@ function Home() {
       <header className="vhs-cut-in relative z-10 flex items-start justify-between">
         <div className={glitchSlot === 0 ? 'vhs-glitch-pop' : undefined}>
           <div className="text-boil flex flex-col items-start gap-3 text-left">
-            <h1 className="text-sm font-medium uppercase tracking-widest">
-              KIRDES.ME
-            </h1>
+            <div className="flex flex-wrap items-baseline gap-2">
+              <h1 className="text-sm font-medium uppercase tracking-widest">
+                KIRDES.ME
+              </h1>
+              <RoleScramble />
+            </div>
             <nav
               aria-label="Social"
               className="flex flex-col items-start gap-1 text-xs uppercase tracking-wider"
             >
-              {SOCIAL_LINKS.map(({ href, label, newTab }) => (
+              {SOCIAL_LINKS.map(({ href, label }) => (
                 <a
                   key={href}
                   href={href}
-                  target={newTab ? '_blank' : undefined}
-                  rel={newTab ? 'noreferrer' : undefined}
+                  target="_blank"
+                  rel="noreferrer"
                   className="group hover-vhs-plain text-foreground/55 transition-colors hover:text-foreground"
                 >
                   <span className="vhs-strike">{label}</span>{' '}
@@ -266,6 +270,7 @@ function Home() {
                   </span>
                 </a>
               ))}
+              <CopyEmailButton />
             </nav>
           </div>
         </div>

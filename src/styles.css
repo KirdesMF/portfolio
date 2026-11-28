@@ -363,42 +363,6 @@ html[data-palette='prism'] {
   animation: vhs-rec-pulse calc(1.4s / var(--vhs-speed, 1)) ease-in-out infinite;
 }
 
-.vhs-slider {
-  appearance: none;
-  width: 100%;
-  height: 12px;
-  background: transparent;
-  cursor: pointer;
-}
-
-.vhs-slider::-webkit-slider-runnable-track {
-  height: 1px;
-  background: color-mix(in oklch, var(--foreground) 30%, transparent);
-}
-
-.vhs-slider::-webkit-slider-thumb {
-  appearance: none;
-  width: 7px;
-  height: 11px;
-  margin-top: -5px;
-  background: var(--foreground);
-  border: none;
-  border-radius: 0;
-}
-
-.vhs-slider::-moz-range-track {
-  height: 1px;
-  background: color-mix(in oklch, var(--foreground) 30%, transparent);
-}
-
-.vhs-slider::-moz-range-thumb {
-  width: 7px;
-  height: 11px;
-  background: var(--foreground);
-  border: none;
-  border-radius: 0;
-}
-
 html[data-vhs='paused'],
 html[data-vhs='paused'] .text-boil,
 html[data-vhs='paused'] .vhs-scanlines,

@@ -295,9 +295,9 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
 
   // Optical prism silver-lining & cursor refraction highlights on clouds
   if (isPrism > 0.5 && bit > 0.5) {
-    let cloudAngle = atan2(basePos.y, basePos.x);
-    let cursorAngle = atan2(cursorCentered.y, cursorCentered.x);
-    let beamPhase = cloudAngle * 0.48 - cursorAngle * 0.22 - time * 0.08 + rBase * 0.85;
+    let cloudTurns = atan2(basePos.y, basePos.x) * 0.15915494;
+    let cursorShift = cursorCentered.x * 0.55 - cursorCentered.y * 0.45;
+    let beamPhase = cloudTurns * 3.0 + cursorShift - time * 0.08 + rBase * 0.85;
     let spectral = prismRgb(beamPhase, isLight);
     let innerEdge = exp(-rBase * rBase * 6.5);
     let cursorLens = exp(-cursorDist * cursorDist * 8.5) * 0.75;
@@ -382,7 +382,7 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
         } else if (bBit > rBit) {
           celRgb = coolCol;
         } else {
-          celRgb = prismRgb(atan2(celPos.y, celPos.x) * 0.16 + time * 0.1, isLight);
+          celRgb = prismRgb(atan2(celPos.y, celPos.x) * 0.15915494 + time * 0.1, isLight);
         }
       }
 
