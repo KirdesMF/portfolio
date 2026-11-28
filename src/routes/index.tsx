@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
-import { CenterArtifact } from '../components/CenterArtifact'
 import { CopyrightScramble } from '../components/CopyrightScramble'
 import { ElasticBarcode } from '../components/ElasticBarcode'
 import { GpuBackdrop } from '../components/GpuBackdrop'
 import { LocaleToggle } from '../components/LocaleToggle'
 import { MousePosition } from '../components/MousePosition'
 import { PaletteToggle } from '../components/PaletteToggle'
-import { RadarReticle } from '../components/RadarReticle'
 import { ThemeToggle } from '../components/ThemeToggle'
 import { VhsReels } from '../components/VhsReels'
+import { ViewportStats } from '../components/ViewportStats'
+import { WireframeArtifact } from '../components/WireframeArtifact'
 import { getWeather, type WeatherCondition } from '../lib/weather'
 import { m } from '../paraglide/messages.js'
+import { getLocale } from '../paraglide/runtime.js'
 
 const SOCIAL_LINKS = [
   { href: '/github', label: 'GITHUB', newTab: true },
@@ -29,6 +30,19 @@ function formatTapeCounter(totalSeconds: number) {
   const mins = Math.floor((totalSeconds % 3600) / 60)
   const secs = totalSeconds % 60
   return [hrs, mins, secs].map((n) => String(n).padStart(2, '0')).join(':')
+}
+
+function formatParisDate(date: Date, locale: string) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Paris',
+    day: '2-digit',
+    month: '2-digit',
+    year: '2-digit',
+  }).formatToParts(date)
+  const day = parts.find((p) => p.type === 'day')?.value ?? '--'
+  const month = parts.find((p) => p.type === 'month')?.value ?? '--'
+  const year = parts.find((p) => p.type === 'year')?.value ?? '--'
+  return locale === 'fr' ? `${day}.${month}.${year}` : `${month}.${day}.${year}`
 }
 
 function formatParisTime(date: Date) {
@@ -71,7 +85,9 @@ export const Route = createFileRoute('/')({
 
 function Home() {
   const weather = Route.useLoaderData()
+  const locale = getLocale()
   const [stage, setStage] = useState<Stage>('intro')
+  const [dateStr, setDateStr] = useState('--.--.--')
   const [time, setTime] = useState('--:--:--')
   const [elapsed, setElapsed] = useState(0)
   const [paused, setPaused] = useState(false)
@@ -106,13 +122,17 @@ function Home() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [stage, handleEnter])
 
-  // Live Europe/Paris clock
+  // Live Europe/Paris date & clock
   useEffect(() => {
-    const update = () => setTime(formatParisTime(new Date()))
+    const update = () => {
+      const now = new Date()
+      setDateStr(formatParisDate(now, locale))
+      setTime(formatParisTime(now))
+    }
     update()
     const id = window.setInterval(update, 1000)
     return () => window.clearInterval(id)
-  }, [])
+  }, [locale])
 
   // Tape counter starts once entered and freezes while paused
   useEffect(() => {
@@ -251,12 +271,15 @@ function Home() {
                   href={href}
                   target={newTab ? '_blank' : undefined}
                   rel={newTab ? 'noreferrer' : undefined}
-                  className="group hover-vhs text-foreground/55 transition-colors hover:text-foreground"
+                  className="group hover-vhs-plain text-foreground/55 transition-colors hover:text-foreground"
                 >
-                  {label}{' '}
-                  <span aria-hidden="true" className="text-foreground/40">
+                  <span className="vhs-strike">{label}</span>{' '}
+                  <span
+                    aria-hidden="true"
+                    className="text-foreground/40 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none"
+                  >
                     [
-                    <span className="inline-block transition-transform duration-150 group-hover:translate-x-px group-hover:-translate-y-px">
+                    <span className="inline-block transition-transform duration-150 group-hover:translate-x-px group-hover:-translate-y-px motion-reduce:transition-none">
                       ↗
                     </span>
                     ]
@@ -292,9 +315,10 @@ function Home() {
                 </span>
                 <span>{formatTapeCounter(elapsed)}</span>
               </div>
+              <ViewportStats />
             </div>
           </div>
-          <CenterArtifact externalGlitch={glitchSlot === 4} />
+          <WireframeArtifact externalGlitch={glitchSlot === 4} />
         </div>
       </header>
 
@@ -316,10 +340,11 @@ function Home() {
               {conditionLabel} ·{' '}
               {weather ? `${weather.temperature}°C` : '--°C'}
             </span>
-            <span className="tabular-nums text-foreground/70">{time}</span>
-            <span className="flex items-center gap-1.5 tabular-nums text-foreground/45">
-              <RadarReticle />
-              <span>{COORDINATES}</span>
+            <span className="tabular-nums text-foreground/70">
+              D{dateStr} / T{time}
+            </span>
+            <span className="tabular-nums text-foreground/45">
+              {COORDINATES}
             </span>
             <ElasticBarcode />
           </div>

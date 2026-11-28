@@ -14,6 +14,7 @@ export const PALETTES = [
   'cobalt',
   'crimson',
   'violet',
+  'prism',
 ] as const
 
 export type Palette = (typeof PALETTES)[number]

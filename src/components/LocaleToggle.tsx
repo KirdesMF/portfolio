@@ -1,3 +1,4 @@
+import { useHotkey } from '@tanstack/react-hotkeys'
 import { getLocale, setLocale } from '../paraglide/runtime.js'
 import { m } from '../paraglide/messages.js'
 
@@ -6,11 +7,16 @@ const ORDERED_LOCALES = ['fr', 'en'] as const
 export function LocaleToggle() {
   const currentLocale = getLocale()
 
+  useHotkey('L', () => {
+    void setLocale(currentLocale === 'fr' ? 'en' : 'fr')
+  })
+
   return (
     <div
       role="group"
       aria-label={m.language_label()}
-      className="flex items-center gap-3 text-xs uppercase tracking-wider"
+      aria-keyshortcuts="l"
+      className="group flex items-center gap-3 text-xs uppercase tracking-wider"
     >
       {ORDERED_LOCALES.map((locale) => {
         const isActive = currentLocale === locale
@@ -31,6 +37,12 @@ export function LocaleToggle() {
           </button>
         )
       })}
+      <kbd
+        aria-hidden="true"
+        className="pointer-events-none select-none font-mono text-foreground/40 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none"
+      >
+        [L]
+      </kbd>
     </div>
   )
 }

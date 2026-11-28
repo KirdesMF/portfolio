@@ -4,12 +4,23 @@ import * as d from 'typegpu/data'
 
 const TARGET_FPS = 30
 const FRAME_MS = 1000 / TARGET_FPS
+const REF_NEW_MOON_MS = Date.UTC(2000, 0, 6, 18, 14, 0)
+const SYNODIC_MONTH_MS = 29.530588853 * 86400000
+
+// Returns real lunar phase in [0, 1): 0 = new, 0.25 = first quarter, 0.5 = full, 0.75 = last quarter
+function getMoonPhase(now = Date.now()): number {
+  const mod =
+    (((now - REF_NEW_MOON_MS) % SYNODIC_MONTH_MS) + SYNODIC_MONTH_MS) %
+    SYNODIC_MONTH_MS
+  return mod / SYNODIC_MONTH_MS
+}
 
 const BackdropUniforms = d.struct({
   res: d.vec4f, // width, height, simTime, isLight
   fgColor: d.vec4f, // r, g, b, celestialGlitch (0..1)
   cursor: d.vec4f, // normX, normY, wakeStrength (0..1), celestialSeed
   glitch: d.vec4f, // strength (0..1), band1Y, band2Y, seed
+  opts: d.vec4f, // isPrism (0 or 1), moonPhase (0..1), themeWave (0..1), 0
 })
 
 const SHADER_WGSL = /* wgsl */ `
@@ -18,6 +29,7 @@ struct BackdropUniforms {
   fgColor: vec4f,
   cursor: vec4f,
   glitch: vec4f,
+  opts: vec4f,
 };
 
 @group(0) @binding(0) var<uniform> u: BackdropUniforms;
@@ -102,7 +114,12 @@ fn sampleGlyph5x5(glyphIdx: u32, local: vec2u) -> f32 {
   return f32((mask >> bitIdx) & 1u);
 }
 
-fn sampleCelestial(p: vec2f, time: f32, isLight: f32) -> f32 {
+fn prismRgb(t: f32, isLight: f32) -> vec3f {
+  let c = 0.5 + 0.5 * cos(6.2831853 * (t + vec3f(0.0, 0.33, 0.67)));
+  return mix(0.22 + c * 0.78, 0.12 + c * 0.66, isLight);
+}
+
+fn sampleCelestial(p: vec2f, time: f32, isLight: f32, lightDir: vec3f) -> f32 {
   let r = length(p);
   let radius = 0.082;
 
@@ -115,11 +132,10 @@ fn sampleCelestial(p: vec2f, time: f32, isLight: f32) -> f32 {
     let nx = p.x / radius;
     let ny = p.y / radius;
     let nz = sqrt(max(0.0, 1.0 - nx * nx - ny * ny));
-    let lightDir = normalize(vec3f(-0.78, -0.26, 0.57));
     let diffuse = max(0.0, dot(vec3f(nx, ny, nz), lightDir));
     let terminator = pow(diffuse, 0.85);
-    let rim = pow(1.0 - nz, 3.0) * (0.14 + 0.55 * diffuse);
-    let shade = 0.04 + terminator * 0.88 + rim * 0.28;
+    let rim = pow(1.0 - nz, 3.0) * (0.28 + 0.45 * diffuse);
+    let shade = 0.03 + terminator * 0.89 + rim * 0.3;
 
     let edge = 1.0 - smoothstep(radius * 0.9, radius, r);
     return max(halo, clamp(shade, 0.04, 0.98) * edge);
@@ -208,9 +224,22 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
   let wakeFalloff = exp(-cursorDist * cursorDist * 16.0) * wake;
   let wakeDir = toCursor / max(cursorDist, 0.001);
   let wakeSwirl = vec2f(-wakeDir.y, wakeDir.x);
-  let basePos = centered + (wakeDir * 0.045 + wakeSwirl * 0.03) * wakeFalloff;
+  // Center-origin radial wave during theme/palette transitions (moves smoke + scales dither)
+  let themeWave = u.opts.z;
+  let rCenter = length(centered);
+  var waveMask = 0.0;
+  var wavePush = vec2f(0.0, 0.0);
+  if (themeWave > 0.001) {
+    let waveRadius = themeWave * 0.95;
+    let ringDist = abs(rCenter - waveRadius);
+    waveMask = exp(-ringDist * ringDist * 65.0) * (1.0 - smoothstep(0.65, 1.0, themeWave));
+    let radialDir = centered / max(rCenter, 0.001);
+    wavePush = radialDir * (waveMask * 0.075);
+  }
 
-  let ditherScale = select(1.0, 2.0, bandMask > 0.28);
+  let basePos = centered + (wakeDir * 0.045 + wakeSwirl * 0.03) * wakeFalloff - wavePush;
+
+  let ditherScale = select(1.0, 2.0, bandMask > 0.28 || waveMask > 0.28);
   let dither = bayer4(floor(in.pos.xy / ditherScale));
 
   let wakeAtten = 1.0 - wakeFalloff * 0.55;
@@ -218,7 +247,7 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
   let rBase = length(basePos + cursorCentered * 0.018);
   // Atmospheric moonlight/sunlight scatter brightening the inner smoke walls
   let scatter = exp(-rBase * rBase * 12.0) * mix(0.5, 0.24, isLight);
-  let smokeWithScatter = smokePair.x * (1.0 + scatter) + smokePair.y * 0.35;
+  let smokeWithScatter = smokePair.x * (1.0 + scatter) + smokePair.y * 0.35 + waveMask * 0.34;
   let luminance = clamp(smokeWithScatter * wakeAtten, 0.0, 1.0);
   var bit = step(dither, luminance);
 
@@ -240,7 +269,21 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
   let darkAlpha = clamp(0.06 + luminance * 0.26, 0.0, 0.32);
   let lightAlpha = clamp(0.065 + luminance * 0.24, 0.0, 0.30);
   var alpha = bit * min(0.42, mix(darkAlpha, lightAlpha, isLight) * asciiBoost);
+  let isPrism = u.opts.x;
   var rgb = u.fgColor.rgb;
+
+  // Optical prism silver-lining & cursor refraction highlights on clouds
+  if (isPrism > 0.5 && bit > 0.5) {
+    let cloudAngle = atan2(basePos.y, basePos.x);
+    let cursorAngle = atan2(cursorCentered.y, cursorCentered.x);
+    let beamPhase = cloudAngle * 0.48 - cursorAngle * 0.22 - time * 0.08 + rBase * 0.85;
+    let spectral = prismRgb(beamPhase, isLight);
+    let innerEdge = exp(-rBase * rBase * 6.5);
+    let cursorLens = exp(-cursorDist * cursorDist * 8.5) * 0.75;
+    let prismMix = clamp(innerEdge * 0.92 + cursorLens + luminance * 0.25, 0.0, 0.95);
+    rgb = mix(u.fgColor.rgb, spectral, prismMix);
+    alpha = min(0.44, alpha * (1.0 + innerEdge * 0.28 + cursorLens * 0.25));
+  }
 
   // Lightweight VHS chroma tint on torn band pixels
   if (bandMask > 0.15 && bit > 0.5) {
@@ -270,7 +313,14 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
 
   let celDither = bayer4(floor(in.pos.xy));
   let fgOcclusion = 1.0 - clamp(smokePair.y * 1.45, 0.0, 0.72);
-  let celLum = sampleCelestial(celPos, time, isLight) * fgOcclusion;
+  let phaseAngle = u.opts.y * 6.2831853;
+  let realMoonDir = normalize(vec3f(sin(phaseAngle), -0.14, -cos(phaseAngle)));
+  let celLightDir = select(
+    realMoonDir,
+    normalize(realMoonDir + vec3f(cursorCentered.x * 0.5, cursorCentered.y * 0.5, 0.0)),
+    isPrism > 0.5
+  );
+  let celLum = sampleCelestial(celPos, time, isLight, celLightDir) * fgOcclusion;
   var celBit = step(celDither, celLum);
 
   // During celestial glitch, break torn strips into 5x5 ASCII glyphs
@@ -288,7 +338,45 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
     isLight
   );
 
-  if (celBaseAlpha > alpha) {
+  if (isPrism > 0.5) {
+    // Optical prism dispersion: luminous pearl core + warm/cool spectral split on rim & halo
+    let dispDir = normalize(cursorCentered + vec2f(0.18, -0.12));
+    let disp = dispDir * 0.015;
+    let rLum = sampleCelestial(celPos + disp, time, isLight, celLightDir) * fgOcclusion;
+    let bLum = sampleCelestial(celPos - disp, time, isLight, celLightDir) * fgOcclusion;
+    let rBit = step(celDither, rLum);
+    let bBit = step(celDither, bLum);
+    let prismHit = max(celBit, max(rBit, bBit));
+
+    if (prismHit > 0.5) {
+      let coreMask = celBit * rBit * bBit;
+      let warmCol = mix(vec3f(1.0, 0.58, 0.32), vec3f(0.86, 0.34, 0.18), isLight);
+      let coolCol = mix(vec3f(0.28, 0.84, 1.0), vec3f(0.16, 0.44, 0.88), isLight);
+      let pearlCol = mix(vec3f(0.96, 0.97, 1.0), vec3f(0.24, 0.24, 0.28), isLight);
+
+      var celRgb = pearlCol;
+      if (coreMask < 0.5) {
+        if (rBit > bBit) {
+          celRgb = warmCol;
+        } else if (bBit > rBit) {
+          celRgb = coolCol;
+        } else {
+          celRgb = prismRgb(atan2(celPos.y, celPos.x) * 0.16 + time * 0.1, isLight);
+        }
+      }
+
+      let maxLum = max(celLum, max(rLum, bLum));
+      let prismAlpha = mix(
+        clamp(0.12 + maxLum * 0.32, 0.0, 0.42),
+        clamp(0.06 + maxLum * 0.22, 0.0, 0.26),
+        isLight
+      );
+      if (prismAlpha > alpha) {
+        alpha = prismAlpha;
+        rgb = celRgb;
+      }
+    }
+  } else if (celBaseAlpha > alpha) {
     alpha = celBaseAlpha;
     rgb = u.fgColor.rgb;
   }
@@ -296,8 +384,8 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
   // Obvious cyan/magenta RGB chromatic split on the moon/sun while glitching
   if (celGlitch > 0.05) {
     let split = 0.024 * celGlitch;
-    let celCyan = sampleCelestial(celPos + vec2f(split, 0.0), time, isLight);
-    let celMag = sampleCelestial(celPos - vec2f(split, 0.0), time, isLight);
+    let celCyan = sampleCelestial(celPos + vec2f(split, 0.0), time, isLight, celLightDir);
+    let celMag = sampleCelestial(celPos - vec2f(split, 0.0), time, isLight, celLightDir);
     let cyanBit = max(0.0, step(celDither, celCyan) - celBit);
     let magBit = max(0.0, step(celDither, celMag) - celBit);
 
@@ -405,6 +493,7 @@ export function GpuBackdrop() {
         }
 
         let isLight = readIsLight()
+        let isPrism = document.documentElement.dataset.palette === 'prism' ? 1 : 0
 
         let width = window.innerWidth
         let height = window.innerHeight
@@ -424,6 +513,7 @@ export function GpuBackdrop() {
         let celGlitchStrength = 0
         let celGlitchSeed = 0
         let celGlitchTimer = 0
+        let themeWave = 0
 
         let simTime = 0
         let lastNow = performance.now()
@@ -441,6 +531,7 @@ export function GpuBackdrop() {
               glitchBand2,
               glitchSeed,
             ),
+            opts: d.vec4f(isPrism, getMoonPhase(), themeWave, 0),
           })
 
           const encoder = device.createCommandEncoder()
@@ -494,6 +585,10 @@ export function GpuBackdrop() {
           if (celGlitchStrength > 0) {
             celGlitchStrength = Math.max(0, celGlitchStrength - dt * 3.1)
           }
+          if (themeWave > 0) {
+            themeWave += dt * 1.45
+            if (themeWave >= 1) themeWave = 0
+          }
 
           drawOnce()
         }
@@ -526,6 +621,7 @@ export function GpuBackdrop() {
           fg = readForegroundRgb()
           paused = document.documentElement.dataset.vhs === 'paused'
           isLight = readIsLight()
+          isPrism = document.documentElement.dataset.palette === 'prism' ? 1 : 0
           syncLoop(true)
         }
 
@@ -584,13 +680,20 @@ export function GpuBackdrop() {
           triggerGlitch()
           triggerCelGlitch()
         }
+        const onThemeWave = () => {
+          if (reducedMotion.matches) return
+          themeWave = 0.02
+          if (!paused) drawOnce()
+        }
         window.addEventListener('vhs:burst', onBurst)
+        window.addEventListener('vhs:theme-wave', onThemeWave)
 
         cleanup = () => {
           stopLoop()
           window.clearTimeout(glitchTimer)
           window.clearTimeout(celGlitchTimer)
           window.removeEventListener('vhs:burst', onBurst)
+          window.removeEventListener('vhs:theme-wave', onThemeWave)
           document.removeEventListener('visibilitychange', onVisibility)
           observer.disconnect()
           darkMedia.removeEventListener('change', refreshState)

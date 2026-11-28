@@ -5,7 +5,6 @@ import {
   Scripts,
   createRootRoute,
 } from '@tanstack/react-router'
-import { TanStackRouterDevtools } from '@tanstack/react-router-devtools'
 import styleCss from '../styles.css?url'
 import { getLocale } from '../paraglide/runtime.js'
 import { m } from '../paraglide/messages.js'
@@ -127,7 +126,6 @@ function RootDocument({ children }: { children: ReactNode }) {
           className="vhs-vignette pointer-events-none fixed inset-0 z-40"
         />
         <div className="vhs-content">{children}</div>
-        <TanStackRouterDevtools />
         <Scripts />
       </body>
     </html>

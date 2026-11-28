@@ -35,7 +35,7 @@ const MERIDIANS = Array.from({ length: MERIDIAN_COUNT }, (_, i) => ({
   ),
 }))
 
-// Fake-3D spinning octahedron vertical edges
+// Fake-3D spinning octahedron / losange vertical edges
 const OCTA_TOP = CY - 32
 const OCTA_BOT = CY + 32
 const OCTA_RX = 28
@@ -86,34 +86,64 @@ const GEM_FACETS = Array.from({ length: 6 }, (_, i) => ({
   initialD: buildGemFacet(-Math.PI / 2 + (Math.PI * (i + 0.5)) / 6),
 }))
 
-// Harmonic Lissajous oscilloscope curve morphing through phase shifts
-function buildLissajousPath(phase: number) {
-  const pts: string[] = []
-  const steps = 36
-  for (let i = 0; i <= steps; i++) {
-    const t = (i / steps) * Math.PI * 2
-    const x = CX + 44 * Math.sin(2 * t + phase)
-    const y = CY + 24 * Math.sin(3 * t)
-    pts.push(`${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`)
-  }
-  return pts.join(' ')
+// Fake-3D spinning pyramid (apex -> elliptical base)
+const PYR_TOP = 14
+const PYR_BASE_Y = 66
+const PYR_BASE_RX = 34
+const PYR_BASE_RY = 9
+
+function buildPyramidEdge(angleRad: number) {
+  const x = (CX + PYR_BASE_RX * Math.sin(angleRad)).toFixed(2)
+  const y = (PYR_BASE_Y + PYR_BASE_RY * Math.cos(angleRad)).toFixed(2)
+  return `M ${CX} ${PYR_TOP} L ${x} ${y}`
 }
 
-const LISSAJOUS_FRAMES = 16
-const LISSAJOUS_VALUES = Array.from({ length: LISSAJOUS_FRAMES + 1 }, (_, i) =>
-  buildLissajousPath((i / LISSAJOUS_FRAMES) * Math.PI * 2),
-).join('; ')
+const PYRAMID_VALUES = Array.from({ length: SAMPLES + 1 }, (_, i) => {
+  const angle = -Math.PI / 2 + (Math.PI * i) / SAMPLES
+  return buildPyramidEdge(angle)
+}).join('; ')
+
+const PYRAMID_EDGES = Array.from({ length: 5 }, (_, i) => ({
+  id: i,
+  begin: i === 0 ? '0s' : `${(-((6.5 * i) / 5)).toFixed(2)}s`,
+  initialD: buildPyramidEdge(-Math.PI / 2 + (Math.PI * (i + 0.5)) / 5),
+}))
+
+// Fake-3D spinning cylinder (top ellipse -> bottom ellipse)
+const CYL_TOP_Y = 22
+const CYL_BOT_Y = 66
+const CYL_RX = 28
+const CYL_RY = 8
+
+function buildCylinderRib(angleRad: number) {
+  const x = (CX + CYL_RX * Math.sin(angleRad)).toFixed(2)
+  const dy = CYL_RY * Math.cos(angleRad)
+  const topY = (CYL_TOP_Y + dy).toFixed(2)
+  const botY = (CYL_BOT_Y + dy).toFixed(2)
+  return `M ${x} ${topY} L ${x} ${botY}`
+}
+
+const CYLINDER_VALUES = Array.from({ length: SAMPLES + 1 }, (_, i) => {
+  const angle = -Math.PI / 2 + (Math.PI * i) / SAMPLES
+  return buildCylinderRib(angle)
+}).join('; ')
+
+const CYLINDER_RIBS = Array.from({ length: 6 }, (_, i) => ({
+  id: i,
+  begin: i === 0 ? '0s' : `${(-((7 * i) / 6)).toFixed(2)}s`,
+  initialD: buildCylinderRib(-Math.PI / 2 + (Math.PI * (i + 0.5)) / 6),
+}))
 
 const ARTIFACT_NAMES = [
   'planet',
   'gem',
-  'pulse',
   'diamond',
-  'lissajous',
+  'pyramid',
+  'cylinder',
 ] as const
 const AUTO_CYCLE_MS = 7500
 
-export function CenterArtifact({
+export function WireframeArtifact({
   externalGlitch = false,
 }: {
   externalGlitch?: boolean
@@ -260,13 +290,11 @@ export function CenterArtifact({
 
           {mode === 'gem' && (
             <g transform={`rotate(-6 ${CX} ${CY})`}>
-              {/* Outer cut-diamond silhouette */}
               <polygon
                 points={`${CX - GEM_CROWN_RX},${GEM_CROWN_Y} ${CX + GEM_CROWN_RX},${GEM_CROWN_Y} ${CX + GEM_GIRDLE_RX},${GEM_GIRDLE_Y} ${CX},${GEM_TIP_Y} ${CX - GEM_GIRDLE_RX},${GEM_GIRDLE_Y}`}
                 strokeOpacity="0.82"
                 strokeLinejoin="round"
               />
-              {/* Crown table & girdle rings */}
               <ellipse
                 cx={CX}
                 cy={GEM_CROWN_Y}
@@ -281,7 +309,6 @@ export function CenterArtifact({
                 ry={GEM_GIRDLE_RY}
                 strokeOpacity="0.35"
               />
-              {/* Rotating facet ribs */}
               {GEM_FACETS.map(({ id, begin, initialD }) => (
                 <path key={id} d={initialD} strokeLinejoin="round">
                   <animate
@@ -300,48 +327,6 @@ export function CenterArtifact({
                   />
                 </path>
               ))}
-            </g>
-          )}
-
-          {mode === 'pulse' && (
-            <g transform={`rotate(-8 ${CX} ${CY})`}>
-              {[0, 1, 2, 3, 4].map((i) => {
-                const begin = i === 0 ? '0s' : `${(-i).toFixed(1)}s`
-                return (
-                  <ellipse
-                    key={i}
-                    cx={CX}
-                    cy={CY}
-                    rx="6"
-                    ry="3.5"
-                    strokeOpacity="0"
-                  >
-                    <animate
-                      attributeName="rx"
-                      values="4; 52"
-                      dur="5s"
-                      begin={begin}
-                      repeatCount="indefinite"
-                    />
-                    <animate
-                      attributeName="ry"
-                      values="2.4; 30"
-                      dur="5s"
-                      begin={begin}
-                      repeatCount="indefinite"
-                    />
-                    <animate
-                      attributeName="stroke-opacity"
-                      values="0; 0.85; 0.45; 0"
-                      keyTimes="0; 0.2; 0.7; 1"
-                      dur="5s"
-                      begin={begin}
-                      repeatCount="indefinite"
-                    />
-                  </ellipse>
-                )
-              })}
-              <circle cx={CX} cy={CY} r="2.2" fill="currentColor" stroke="none" />
             </g>
           )}
 
@@ -379,37 +364,96 @@ export function CenterArtifact({
             </g>
           )}
 
-          {mode === 'lissajous' && (
-            <g>
-              <line
-                x1="14"
-                y1={CY}
-                x2="114"
-                y2={CY}
-                strokeOpacity="0.16"
-                strokeDasharray="2 3"
-              />
-              <line
-                x1={CX}
-                y1="14"
-                x2={CX}
-                y2="74"
-                strokeOpacity="0.16"
-                strokeDasharray="2 3"
-              />
+          {mode === 'pyramid' && (
+            <g transform={`rotate(-6 ${CX} ${CY})`}>
               <path
-                d={buildLissajousPath(0)}
-                strokeOpacity="0.85"
+                d={`M ${CX - PYR_BASE_RX} ${PYR_BASE_Y} L ${CX} ${PYR_TOP} L ${CX + PYR_BASE_RX} ${PYR_BASE_Y}`}
+                strokeOpacity="0.82"
                 strokeLinejoin="round"
-              >
-                <animate
-                  attributeName="d"
-                  values={LISSAJOUS_VALUES}
-                  dur="6s"
-                  begin="0s"
-                  repeatCount="indefinite"
-                />
-              </path>
+              />
+              <ellipse
+                cx={CX}
+                cy={PYR_BASE_Y}
+                rx={PYR_BASE_RX}
+                ry={PYR_BASE_RY}
+                strokeOpacity="0.55"
+              />
+              {PYRAMID_EDGES.map(({ id, begin, initialD }) => (
+                <path key={id} d={initialD}>
+                  <animate
+                    attributeName="d"
+                    values={PYRAMID_VALUES}
+                    dur="6.5s"
+                    begin={begin}
+                    repeatCount="indefinite"
+                  />
+                  <animate
+                    attributeName="stroke-opacity"
+                    values={OPACITY_VALUES}
+                    dur="6.5s"
+                    begin={begin}
+                    repeatCount="indefinite"
+                  />
+                </path>
+              ))}
+            </g>
+          )}
+
+          {mode === 'cylinder' && (
+            <g transform={`rotate(-8 ${CX} ${CY})`}>
+              <ellipse
+                cx={CX}
+                cy={CYL_TOP_Y}
+                rx={CYL_RX}
+                ry={CYL_RY}
+                strokeOpacity="0.8"
+              />
+              <ellipse
+                cx={CX}
+                cy={CY}
+                rx={CYL_RX}
+                ry={CYL_RY}
+                strokeOpacity="0.22"
+              />
+              <ellipse
+                cx={CX}
+                cy={CYL_BOT_Y}
+                rx={CYL_RX}
+                ry={CYL_RY}
+                strokeOpacity="0.7"
+              />
+              <line
+                x1={CX - CYL_RX}
+                y1={CYL_TOP_Y}
+                x2={CX - CYL_RX}
+                y2={CYL_BOT_Y}
+                strokeOpacity="0.8"
+              />
+              <line
+                x1={CX + CYL_RX}
+                y1={CYL_TOP_Y}
+                x2={CX + CYL_RX}
+                y2={CYL_BOT_Y}
+                strokeOpacity="0.8"
+              />
+              {CYLINDER_RIBS.map(({ id, begin, initialD }) => (
+                <path key={id} d={initialD}>
+                  <animate
+                    attributeName="d"
+                    values={CYLINDER_VALUES}
+                    dur="7s"
+                    begin={begin}
+                    repeatCount="indefinite"
+                  />
+                  <animate
+                    attributeName="stroke-opacity"
+                    values={OPACITY_VALUES}
+                    dur="7s"
+                    begin={begin}
+                    repeatCount="indefinite"
+                  />
+                </path>
+              ))}
             </g>
           )}
         </svg>

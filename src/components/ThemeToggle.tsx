@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react'
+import { useHotkey } from '@tanstack/react-hotkeys'
 import { useLoaderData, useRouter } from '@tanstack/react-router'
 import { setTheme, type Theme } from '../lib/theme'
+import { runThemeTransition } from '../lib/theme-transition'
 import { m } from '../paraglide/messages.js'
+
+const THEME_ORDER: readonly Theme[] = ['light', 'dark', 'system']
 
 export function ThemeToggle() {
   const { theme: initialTheme } = useLoaderData({ from: '__root__' })
@@ -19,23 +23,34 @@ export function ThemeToggle() {
   ]
 
   async function handleSelect(next: Theme) {
-    setActiveTheme(next)
+    if (next === activeTheme) return
 
-    if (next === 'system') {
-      delete document.documentElement.dataset.theme
-    } else {
-      document.documentElement.dataset.theme = next
-    }
+    runThemeTransition(() => {
+      setActiveTheme(next)
+
+      if (next === 'system') {
+        delete document.documentElement.dataset.theme
+      } else {
+        document.documentElement.dataset.theme = next
+      }
+    })
 
     await setTheme({ data: next })
     await router.invalidate()
   }
 
+  useHotkey('M', () => {
+    const next =
+      THEME_ORDER[(THEME_ORDER.indexOf(activeTheme) + 1) % THEME_ORDER.length]
+    void handleSelect(next)
+  })
+
   return (
     <div
       role="group"
       aria-label={m.theme_label()}
-      className="flex flex-wrap items-center gap-3 text-xs uppercase tracking-wider"
+      aria-keyshortcuts="m"
+      className="group flex flex-wrap items-center gap-3 text-xs uppercase tracking-wider"
     >
       {themes.map(({ value, label }) => {
         const isActive = activeTheme === value
@@ -56,6 +71,12 @@ export function ThemeToggle() {
           </button>
         )
       })}
+      <kbd
+        aria-hidden="true"
+        className="pointer-events-none select-none font-mono text-foreground/40 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none"
+      >
+        [M]
+      </kbd>
     </div>
   )
 }
