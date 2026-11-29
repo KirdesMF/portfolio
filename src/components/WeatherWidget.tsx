@@ -941,7 +941,7 @@ export function WeatherWidget({ weather }: WeatherWidgetProps) {
           width={W}
           height={H}
           style={{ imageRendering: 'pixelated' }}
-          className="block h-[148px] w-full"
+          className="block aspect-[130/74] w-full"
         />
       </div>
 

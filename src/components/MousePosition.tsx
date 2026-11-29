@@ -40,15 +40,55 @@ export function MousePosition({ glitching = false }: { glitching?: boolean }) {
   useEffect(() => {
     if (!enabled) return
 
+    const IDLE_MS = 2500
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
     let rafId = 0
-    let pendingX = 0
-    let pendingY = 0
-    let visible = false
+    let idleTimer = 0
+    let currentX = window.innerWidth * 0.5
+    let currentY = window.innerHeight * 0.5
+    let targetX = currentX
+    let targetY = currentY
+    let isIdle = true
+    let enteringGlide = false
+    let lastNow = performance.now()
 
     let leftTip = 0
     let rightTip = 0
     let topTip = 0
     let bottomTip = 0
+
+    const applyPosition = (x: number, y: number) => {
+      if (leftRef.current) {
+        leftRef.current.style.transform = `translate3d(0, ${y}px, 0) translateY(-50%)`
+      }
+      if (rightRef.current) {
+        rightRef.current.style.transform = `translate3d(0, ${y}px, 0) translateY(-50%)`
+      }
+      if (topRef.current) {
+        topRef.current.style.transform = `translate3d(${x}px, 0, 0) translateX(-50%)`
+      }
+      if (bottomRef.current) {
+        bottomRef.current.style.transform = `translate3d(${x}px, 0, 0) translateX(-50%)`
+      }
+      if (leftLineRef.current) {
+        leftLineRef.current.style.width = `${Math.max(0, x - leftTip)}px`
+      }
+      if (rightLineRef.current) {
+        rightLineRef.current.style.width = `${Math.max(0, window.innerWidth - x - rightTip)}px`
+      }
+      if (topLineRef.current) {
+        topLineRef.current.style.height = `${Math.max(0, y - topTip)}px`
+      }
+      if (bottomLineRef.current) {
+        bottomLineRef.current.style.height = `${Math.max(0, window.innerHeight - y - bottomTip)}px`
+      }
+      if (xValueRef.current) {
+        xValueRef.current.textContent = formatCoord(x)
+      }
+      if (yValueRef.current) {
+        yValueRef.current.textContent = formatCoord(y)
+      }
+    }
 
     const measure = () => {
       if (leftCapRef.current) {
@@ -65,76 +105,92 @@ export function MousePosition({ glitching = false }: { glitching?: boolean }) {
         bottomTip =
           window.innerHeight - bottomCapRef.current.getBoundingClientRect().top
       }
+      if (isIdle) {
+        targetX = window.innerWidth * 0.5
+        targetY = window.innerHeight * 0.5
+        startAnim()
+      } else {
+        applyPosition(currentX, currentY)
+      }
+    }
+
+    const step = (now: number) => {
+      rafId = 0
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000))
+      lastNow = now
+
+      if (reducedMotion.matches) {
+        currentX = targetX
+        currentY = targetY
+        applyPosition(currentX, currentY)
+        return
+      }
+
+      // Smooth glide to center on idle & smooth glide-in on resume; crisp tracking once caught up
+      const rate = isIdle ? 5.5 : enteringGlide ? 8.5 : 22
+      const factor = 1 - Math.exp(-rate * dt)
+      currentX += (targetX - currentX) * factor
+      currentY += (targetY - currentY) * factor
+
+      const dist = Math.hypot(targetX - currentX, targetY - currentY)
+      if (dist < 4 && enteringGlide) {
+        enteringGlide = false
+      }
+      if (dist < 0.35) {
+        currentX = targetX
+        currentY = targetY
+        enteringGlide = false
+        applyPosition(currentX, currentY)
+        return
+      }
+
+      applyPosition(currentX, currentY)
+      rafId = window.requestAnimationFrame(step)
+    }
+
+    const startAnim = () => {
+      if (!rafId) {
+        lastNow = performance.now()
+        rafId = window.requestAnimationFrame(step)
+      }
     }
 
     measure()
-
-    const setVisible = (next: boolean) => {
-      if (visible === next) return
-      visible = next
-      if (containerRef.current) {
-        containerRef.current.style.opacity = next ? '1' : '0'
-      }
+    applyPosition(currentX, currentY)
+    if (containerRef.current) {
+      containerRef.current.style.opacity = '1'
     }
 
-    const flush = () => {
-      rafId = 0
-      if (leftRef.current) {
-        leftRef.current.style.transform = `translate3d(0, ${pendingY}px, 0) translateY(-50%)`
-      }
-      if (rightRef.current) {
-        rightRef.current.style.transform = `translate3d(0, ${pendingY}px, 0) translateY(-50%)`
-      }
-      if (topRef.current) {
-        topRef.current.style.transform = `translate3d(${pendingX}px, 0, 0) translateX(-50%)`
-      }
-      if (bottomRef.current) {
-        bottomRef.current.style.transform = `translate3d(${pendingX}px, 0, 0) translateX(-50%)`
-      }
-      if (leftLineRef.current) {
-        leftLineRef.current.style.width = `${Math.max(0, pendingX - leftTip)}px`
-      }
-      if (rightLineRef.current) {
-        rightLineRef.current.style.width = `${Math.max(0, window.innerWidth - pendingX - rightTip)}px`
-      }
-      if (topLineRef.current) {
-        topLineRef.current.style.height = `${Math.max(0, pendingY - topTip)}px`
-      }
-      if (bottomLineRef.current) {
-        bottomLineRef.current.style.height = `${Math.max(0, window.innerHeight - pendingY - bottomTip)}px`
-      }
-      if (xValueRef.current) {
-        xValueRef.current.textContent = formatCoord(pendingX)
-      }
-      if (yValueRef.current) {
-        yValueRef.current.textContent = formatCoord(pendingY)
-      }
+    const scheduleIdleCenter = () => {
+      window.clearTimeout(idleTimer)
+      idleTimer = window.setTimeout(() => {
+        isIdle = true
+        enteringGlide = false
+        targetX = window.innerWidth * 0.5
+        targetY = window.innerHeight * 0.5
+        startAnim()
+      }, IDLE_MS)
     }
 
     const handleMove = (event: MouseEvent) => {
-      pendingX = event.clientX
-      pendingY = event.clientY
-      setVisible(true)
-      if (!rafId) {
-        rafId = window.requestAnimationFrame(flush)
+      if (isIdle) {
+        isIdle = false
+        enteringGlide = true
       }
-    }
-
-    const handleLeave = () => {
-      setVisible(false)
+      targetX = event.clientX
+      targetY = event.clientY
+      startAnim()
+      scheduleIdleCenter()
     }
 
     window.addEventListener('mousemove', handleMove, { passive: true })
     window.addEventListener('resize', measure, { passive: true })
-    document.documentElement.addEventListener('mouseleave', handleLeave)
-    window.addEventListener('blur', handleLeave)
 
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId)
+      window.clearTimeout(idleTimer)
       window.removeEventListener('mousemove', handleMove)
       window.removeEventListener('resize', measure)
-      document.documentElement.removeEventListener('mouseleave', handleLeave)
-      window.removeEventListener('blur', handleLeave)
     }
   }, [enabled])
 

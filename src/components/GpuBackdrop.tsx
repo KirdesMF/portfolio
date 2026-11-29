@@ -597,6 +597,8 @@ export function GpuBackdrop() {
         let targetCursorX = 0.5
         let targetCursorY = 0.5
         let wakeStrength = 0
+        let idleTime = 0
+        let nextGlanceAt = 2.5
 
         let glitchStrength = 0
         let glitchBand1 = 0.35
@@ -680,8 +682,22 @@ export function GpuBackdrop() {
           lastNow = now
 
           simTime += dt * speed
-          cursorX += (targetCursorX - cursorX) * Math.min(1, dt * 4.5)
-          cursorY += (targetCursorY - cursorY) * Math.min(1, dt * 4.5)
+          idleTime += dt
+          if (idleTime >= nextGlanceAt) {
+            // Occasionally glance straight back at the viewer; otherwise dart to a random direction
+            if (Math.random() < 0.25) {
+              targetCursorX = 0.5
+              targetCursorY = 0.5
+            } else {
+              const angle = Math.random() * Math.PI * 2
+              const dist = 0.16 + Math.random() * 0.28
+              targetCursorX = Math.max(0.12, Math.min(0.88, 0.5 + Math.cos(angle) * dist))
+              targetCursorY = Math.max(0.14, Math.min(0.86, 0.5 + Math.sin(angle) * dist))
+            }
+            nextGlanceAt = idleTime + (1.4 + Math.random() * 2.2) / Math.max(0.5, speed)
+          }
+          cursorX += (targetCursorX - cursorX) * Math.min(1, dt * 4.8)
+          cursorY += (targetCursorY - cursorY) * Math.min(1, dt * 4.8)
           const zoomRate = introZooming ? 2.2 : 7
           zoom += (targetZoom - zoom) * Math.min(1, dt * zoomRate)
           if (Math.abs(targetZoom - zoom) < 0.002) {
@@ -774,6 +790,8 @@ export function GpuBackdrop() {
         }
 
         const onPointerMove = (e: PointerEvent) => {
+          idleTime = 0
+          nextGlanceAt = 2.5
           targetCursorX = e.clientX / Math.max(1, width)
           targetCursorY = e.clientY / Math.max(1, height)
           wakeStrength = Math.min(1, wakeStrength + 0.28)
@@ -845,6 +863,8 @@ export function GpuBackdrop() {
           targetCursorX = nextX
           targetCursorY = nextY
           if (delta > 0.004) {
+            idleTime = 0
+            nextGlanceAt = 2.5
             wakeStrength = Math.min(0.65, wakeStrength + delta * 1.8)
           }
         }
