@@ -22,7 +22,7 @@ export function LocaleToggle() {
       role="group"
       aria-label={m.language_label()}
       aria-keyshortcuts="l"
-      className="group flex items-center gap-3 text-xs uppercase tracking-wider"
+      className="group flex items-center gap-2.5 text-[11px] uppercase tracking-wider sm:gap-3 sm:text-xs"
     >
       {ORDERED_LOCALES.map((locale) => {
         const isActive = currentLocale === locale
@@ -45,7 +45,7 @@ export function LocaleToggle() {
       })}
       <kbd
         aria-hidden="true"
-        className="pointer-events-none select-none font-mono text-foreground/40 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none"
+        className="pointer-events-none hidden select-none font-mono text-foreground/40 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none sm:inline"
       >
         [L]
       </kbd>

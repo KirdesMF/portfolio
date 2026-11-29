@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
+import { useStore } from '@tanstack/react-store'
+import { desktopStore, selectWidgetExpanded } from '../lib/desktop-store'
 import { vhsAudio } from '../lib/vhs-audio'
 import type { WeatherCondition, WeatherData } from '../lib/weather'
 import { m } from '../paraglide/messages.js'
+import { WidgetShell } from './WidgetShell'
 
 interface WeatherWidgetProps {
-  open: boolean
-  focused: boolean
   weather: WeatherData | null
-  onFocus: () => void
-  onClose: () => void
 }
 
 type TimeOfDay = 'day' | 'night'
@@ -256,15 +255,27 @@ function drawEllipticalRipple(
   }
 }
 
-export function WeatherWidget({
-  open,
-  focused,
-  weather,
-  onFocus,
-  onClose,
-}: WeatherWidgetProps) {
-  const [minimized, setMinimized] = useState(false)
-  const [pos, setPos] = useState<{ x: number; y: number } | null>(null)
+function getInitialWeatherPos(panelWidth: number) {
+  const eyeOffsetX = Math.round(Math.min(window.innerHeight * 0.11, 96))
+  const x = Math.max(
+    PANEL_PADDING,
+    Math.min(
+      window.innerWidth - panelWidth - PANEL_PADDING,
+      Math.round(window.innerWidth * 0.5 + eyeOffsetX),
+    ),
+  )
+  const y = Math.max(
+    72,
+    Math.min(
+      window.innerHeight - 240,
+      Math.round(window.innerHeight * 0.5 + 32),
+    ),
+  )
+  return { x, y }
+}
+
+export function WeatherWidget({ weather }: WeatherWidgetProps) {
+  const expanded = useStore(desktopStore, (s) => selectWidgetExpanded(s, 'wx'))
   const [previewCondition, setPreviewCondition] =
     useState<WeatherCondition | null>(null)
   const [previewTod, setPreviewTod] = useState<TimeOfDay | null>(null)
@@ -275,67 +286,14 @@ export function WeatherWidget({
   const isLive = previewCondition === null && previewTod === null
 
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const panelRef = useRef<HTMLDivElement>(null)
   const conditionRef = useRef<WeatherCondition>(activeCondition)
   const todRef = useRef<TimeOfDay>(activeTod)
   conditionRef.current = activeCondition
   todRef.current = activeTod
 
-  const dragRef = useRef<{
-    startX: number
-    startY: number
-    originX: number
-    originY: number
-  } | null>(null)
-
-  // Place cleanly to the bottom-right of the center eyeball on first open
-  useEffect(() => {
-    if (!open || pos !== null) return
-    const eyeOffsetX = Math.round(Math.min(window.innerHeight * 0.11, 96))
-    const x = Math.max(
-      PANEL_PADDING,
-      Math.min(
-        window.innerWidth - PANEL_WIDTH - PANEL_PADDING,
-        Math.round(window.innerWidth * 0.5 + eyeOffsetX),
-      ),
-    )
-    const y = Math.max(
-      72,
-      Math.min(
-        window.innerHeight - 240,
-        Math.round(window.innerHeight * 0.5 + 32),
-      ),
-    )
-    setPos({ x, y })
-  }, [open, pos])
-
-  useEffect(() => {
-    if (!open) return
-    const clampOnResize = () => {
-      setPos((prev) => {
-        if (!prev) return prev
-        const rect = panelRef.current?.getBoundingClientRect()
-        const w = rect?.width ?? PANEL_WIDTH
-        const h = rect?.height ?? 210
-        return {
-          x: Math.max(
-            PANEL_PADDING,
-            Math.min(window.innerWidth - w - PANEL_PADDING, prev.x),
-          ),
-          y: Math.max(
-            PANEL_PADDING,
-            Math.min(window.innerHeight - h - PANEL_PADDING, prev.y),
-          ),
-        }
-      })
-    }
-    window.addEventListener('resize', clampOnResize, { passive: true })
-    return () => window.removeEventListener('resize', clampOnResize)
-  }, [open])
-
   // Minimalist palette-native Sun / Moon over shimmering water renderer
   useEffect(() => {
-    if (!open || minimized) return
+    if (!expanded) return
     const canvas = canvasRef.current
     if (!canvas) return
     const ctx = canvas.getContext('2d')
@@ -947,7 +905,7 @@ export function WeatherWidget({
       reducedMotion.removeEventListener('change', sync)
       document.removeEventListener('visibilitychange', sync)
     }
-  }, [open, minimized, activeCondition, activeTod])
+  }, [expanded, activeCondition, activeTod])
 
   const cycleCondition = (dir: -1 | 1) => {
     vhsAudio.playClick(dir > 0 ? 1120 : 940)
@@ -967,162 +925,72 @@ export function WeatherWidget({
     setPreviewTod(null)
   }
 
-  const handleDragStart = (e: React.PointerEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest('button')) return
-    if (!pos) return
-    e.currentTarget.setPointerCapture(e.pointerId)
-    dragRef.current = {
-      startX: e.clientX,
-      startY: e.clientY,
-      originX: pos.x,
-      originY: pos.y,
-    }
-  }
-
-  const handleDragMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const drag = dragRef.current
-    if (!drag) return
-    const rect = panelRef.current?.getBoundingClientRect()
-    const w = rect?.width ?? PANEL_WIDTH
-    const h = rect?.height ?? 210
-    const nextX = drag.originX + (e.clientX - drag.startX)
-    const nextY = drag.originY + (e.clientY - drag.startY)
-    setPos({
-      x: Math.max(
-        PANEL_PADDING,
-        Math.min(window.innerWidth - w - PANEL_PADDING, nextX),
-      ),
-      y: Math.max(
-        PANEL_PADDING,
-        Math.min(window.innerHeight - h - PANEL_PADDING, nextY),
-      ),
-    })
-  }
-
-  const handleDragEnd = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragRef.current) return
-    dragRef.current = null
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId)
-    }
-  }
-
-  if (!open) return null
-
   return (
-    <div
-      ref={panelRef}
-      role="dialog"
-      aria-label="Weather"
-      onPointerDown={onFocus}
-      style={{
-        width: PANEL_WIDTH,
-        left: pos?.x ?? 32,
-        top: pos?.y ?? 320,
-      }}
-      className={[
-        'animate-vhs-cut-in fixed border bg-background/85 backdrop-blur-[3px] transition-[border-color] duration-150 motion-reduce:transition-none',
-        focused ? 'z-30 border-foreground/30' : 'z-20 border-foreground/20',
-      ].join(' ')}
+    <WidgetShell
+      id="wx"
+      title="WX"
+      ariaLabel="Weather"
+      width={PANEL_WIDTH}
+      fallbackPos={{ x: 32, y: 320 }}
+      getInitialPos={getInitialWeatherPos}
     >
-      <div className="animate-boil flex flex-col gap-2.5 p-3 text-[11px] uppercase tracking-wider">
-        {/* Draggable titlebar */}
-        <div
-          onPointerDown={handleDragStart}
-          onPointerMove={handleDragMove}
-          onPointerUp={handleDragEnd}
-          onPointerCancel={handleDragEnd}
-          className="flex cursor-grab items-center justify-between border-b border-foreground/15 pb-2 select-none active:cursor-grabbing"
-        >
-          <span className="flex items-center gap-1.5 text-foreground/75">
-            <span aria-hidden="true" className="text-foreground/35">
-              ⋮⋮
-            </span>
-            <span>WX</span>
-          </span>
-
-          <div className="flex items-center gap-2 text-foreground/50">
-            <button
-              type="button"
-              onClick={() => setMinimized((min) => !min)}
-              aria-label={minimized ? 'Expand weather' : 'Minimize weather'}
-              className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer transition-colors hover:text-foreground"
-            >
-              {minimized ? '[+]' : '[_]'}
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close weather"
-              className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer transition-colors hover:text-foreground"
-            >
-              [×]
-            </button>
-          </div>
-        </div>
-
-        {!minimized && (
-          <>
-            {/* Palette-native minimalist Sun / Moon over shimmering water */}
-            <div className="relative overflow-hidden border border-foreground/15 bg-foreground/[0.02]">
-              <canvas
-                ref={canvasRef}
-                width={W}
-                height={H}
-                style={{ imageRendering: 'pixelated' }}
-                className="block h-[148px] w-full"
-              />
-            </div>
-
-            {/* Condition & day/night preview controls */}
-            <div className="flex items-center justify-between border-t border-foreground/15 pt-2 text-[10px] tracking-widest text-foreground/55">
-              <span className="truncate text-foreground/75">
-                {getConditionLabel(activeCondition)}
-              </span>
-
-              <div className="flex shrink-0 items-center gap-1.5 tabular-nums">
-                <button
-                  type="button"
-                  aria-label="Toggle day or night"
-                  onClick={toggleTod}
-                  className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer px-1 text-foreground/55 transition-colors hover:text-foreground"
-                >
-                  {activeTod === 'day' ? '☀' : '☾'}
-                </button>
-                <button
-                  type="button"
-                  aria-label="Previous weather state"
-                  onClick={() => cycleCondition(-1)}
-                  className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer px-0.5 text-foreground/60 transition-colors hover:text-foreground"
-                >
-                  ‹
-                </button>
-                <button
-                  type="button"
-                  aria-label="Reset to live weather"
-                  disabled={isLive}
-                  onClick={resetLive}
-                  className={
-                    isLive
-                      ? 'text-foreground/35'
-                      : 'hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer text-foreground/75 transition-colors hover:text-foreground'
-                  }
-                >
-                  LIVE
-                </button>
-                <button
-                  type="button"
-                  aria-label="Next weather state"
-                  onClick={() => cycleCondition(1)}
-                  className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer px-0.5 text-foreground/60 transition-colors hover:text-foreground"
-                >
-                  ›
-                </button>
-              </div>
-            </div>
-          </>
-        )}
+      {/* Palette-native minimalist Sun / Moon over shimmering water */}
+      <div className="relative overflow-hidden border border-foreground/15 bg-foreground/[0.02]">
+        <canvas
+          ref={canvasRef}
+          width={W}
+          height={H}
+          style={{ imageRendering: 'pixelated' }}
+          className="block h-[148px] w-full"
+        />
       </div>
-    </div>
+
+      {/* Condition & day/night preview controls */}
+      <div className="flex items-center justify-between border-t border-foreground/15 pt-2 text-[10px] tracking-widest text-foreground/55">
+        <span className="truncate text-foreground/75">
+          {getConditionLabel(activeCondition)}
+        </span>
+
+        <div className="flex shrink-0 items-center gap-1.5 tabular-nums">
+          <button
+            type="button"
+            aria-label="Toggle day or night"
+            onClick={toggleTod}
+            className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer px-1 text-foreground/55 transition-colors hover:text-foreground"
+          >
+            {activeTod === 'day' ? '☀' : '☾'}
+          </button>
+          <button
+            type="button"
+            aria-label="Previous weather state"
+            onClick={() => cycleCondition(-1)}
+            className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer px-0.5 text-foreground/60 transition-colors hover:text-foreground"
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            aria-label="Reset to live weather"
+            disabled={isLive}
+            onClick={resetLive}
+            className={
+              isLive
+                ? 'text-foreground/35'
+                : 'hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer text-foreground/75 transition-colors hover:text-foreground'
+            }
+          >
+            LIVE
+          </button>
+          <button
+            type="button"
+            aria-label="Next weather state"
+            onClick={() => cycleCondition(1)}
+            className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer px-0.5 text-foreground/60 transition-colors hover:text-foreground"
+          >
+            ›
+          </button>
+        </div>
+      </div>
+    </WidgetShell>
   )
 }

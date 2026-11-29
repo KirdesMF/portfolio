@@ -1,11 +1,7 @@
 import { useEffect, useRef } from 'react'
+import { useStore } from '@tanstack/react-store'
+import { desktopStore, toggleWidget } from '../lib/desktop-store'
 import { readVhsSignal } from '../lib/vhs-signal'
-
-interface SineWaveButtonProps {
-  open: boolean
-  onToggle: () => void
-  onHoverChange?: (hovered: boolean) => void
-}
 
 const W = 28
 const H = 14
@@ -26,11 +22,8 @@ function buildWavePath(phase: number, amplitude: number, cycles: number) {
   return d
 }
 
-export function SineWaveButton({
-  open,
-  onToggle,
-  onHoverChange,
-}: SineWaveButtonProps) {
+export function SineWaveButton() {
+  const open = useStore(desktopStore, (s) => s.widgets.osc)
   const pathRef = useRef<SVGPathElement>(null)
 
   useEffect(() => {
@@ -144,11 +137,7 @@ export function SineWaveButton({
   return (
     <button
       type="button"
-      onClick={onToggle}
-      onMouseEnter={() => onHoverChange?.(true)}
-      onMouseLeave={() => onHoverChange?.(false)}
-      onFocus={() => onHoverChange?.(true)}
-      onBlur={() => onHoverChange?.(false)}
+      onClick={() => toggleWidget('osc')}
       aria-label="Oscilloscope"
       aria-expanded={open}
       aria-keyshortcuts="s"

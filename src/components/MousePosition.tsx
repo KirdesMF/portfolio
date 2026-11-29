@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
+import { useStore } from '@tanstack/react-store'
+import { desktopStore } from '../lib/desktop-store'
 
 function formatCoord(value: number) {
   return String(Math.max(0, Math.round(value))).padStart(4, '0')
 }
 
 export function MousePosition({ glitching = false }: { glitching?: boolean }) {
-  const [enabled, setEnabled] = useState(false)
+  const showMousePos = useStore(desktopStore, (s) => s.showMousePos)
+  const [pointerFine, setPointerFine] = useState(false)
+  const enabled = showMousePos && pointerFine
 
   const containerRef = useRef<HTMLDivElement>(null)
   const leftRef = useRef<HTMLDivElement>(null)
@@ -27,7 +31,7 @@ export function MousePosition({ glitching = false }: { glitching?: boolean }) {
 
   useEffect(() => {
     const media = window.matchMedia('(hover: hover) and (pointer: fine)')
-    const sync = () => setEnabled(media.matches)
+    const sync = () => setPointerFine(media.matches)
     sync()
     media.addEventListener('change', sync)
     return () => media.removeEventListener('change', sync)

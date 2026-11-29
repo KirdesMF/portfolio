@@ -796,6 +796,102 @@ export function GpuBackdrop() {
         window.addEventListener('pointermove', onPointerMove, { passive: true })
         window.addEventListener('click', onClick)
 
+        // Mobile gyroscope tilt -> drives 3D smoke depth-parallax & eyeball gaze
+        type DeviceOrientationWithPermission = typeof DeviceOrientationEvent & {
+          requestPermission?: () => Promise<'granted' | 'denied'>
+        }
+        const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches
+        let gyroAttached = false
+        let gyroPermissionRequested = false
+        let baseBeta: number | null = null
+        let baseGamma: number | null = null
+        let prevTiltX = 0.5
+        let prevTiltY = 0.5
+
+        const onDeviceOrientation = (e: DeviceOrientationEvent) => {
+          if (paused || reducedMotion.matches || document.hidden) return
+          if (e.beta === null || e.gamma === null) return
+
+          const angle = window.screen?.orientation?.angle ?? 0
+          let rawX = e.gamma
+          let rawY = e.beta
+          if (angle === 90) {
+            rawX = e.beta
+            rawY = -e.gamma
+          } else if (angle === 270 || angle === -90) {
+            rawX = -e.beta
+            rawY = e.gamma
+          }
+
+          if (baseBeta === null || baseGamma === null) {
+            baseGamma = rawX
+            baseBeta = rawY
+            return
+          }
+
+          // Gently adapt resting angle if user shifts posture
+          baseGamma += (rawX - baseGamma) * 0.008
+          baseBeta += (rawY - baseBeta) * 0.008
+
+          const dx = Math.max(-1, Math.min(1, (rawX - baseGamma) / 24))
+          const dy = Math.max(-1, Math.min(1, (rawY - baseBeta) / 24))
+          const nextX = 0.5 + dx * 0.46
+          const nextY = 0.5 + dy * 0.46
+
+          const delta = Math.hypot(nextX - prevTiltX, nextY - prevTiltY)
+          prevTiltX = nextX
+          prevTiltY = nextY
+
+          targetCursorX = nextX
+          targetCursorY = nextY
+          if (delta > 0.004) {
+            wakeStrength = Math.min(0.65, wakeStrength + delta * 1.8)
+          }
+        }
+
+        const onOrientationChange = () => {
+          baseBeta = null
+          baseGamma = null
+        }
+
+        const attachGyro = () => {
+          if (gyroAttached || disposed) return
+          gyroAttached = true
+          window.addEventListener('deviceorientation', onDeviceOrientation, {
+            passive: true,
+          })
+          window.addEventListener('orientationchange', onOrientationChange, {
+            passive: true,
+          })
+        }
+
+        let removeGyroUnlock: (() => void) | null = null
+        if (isCoarsePointer && typeof DeviceOrientationEvent !== 'undefined') {
+          const Doe = DeviceOrientationEvent as DeviceOrientationWithPermission
+          if (typeof Doe.requestPermission === 'function') {
+            // iOS Safari requires a user gesture before granting motion access
+            const unlockGyro = () => {
+              if (gyroPermissionRequested) return
+              gyroPermissionRequested = true
+              removeGyroUnlock?.()
+              removeGyroUnlock = null
+              void Doe.requestPermission?.()
+                .then((res) => {
+                  if (res === 'granted') attachGyro()
+                })
+                .catch(() => {})
+            }
+            window.addEventListener('touchend', unlockGyro, { passive: true })
+            window.addEventListener('click', unlockGyro, { passive: true })
+            removeGyroUnlock = () => {
+              window.removeEventListener('touchend', unlockGyro)
+              window.removeEventListener('click', unlockGyro)
+            }
+          } else {
+            attachGyro()
+          }
+        }
+
         const triggerGlitch = () => {
           if (!shouldRunLoop()) return
           glitchStrength = 1
@@ -874,6 +970,11 @@ export function GpuBackdrop() {
           window.removeEventListener('resize', resize)
           window.removeEventListener('pointermove', onPointerMove)
           window.removeEventListener('click', onClick)
+          removeGyroUnlock?.()
+          if (gyroAttached) {
+            window.removeEventListener('deviceorientation', onDeviceOrientation)
+            window.removeEventListener('orientationchange', onOrientationChange)
+          }
           setEyeCursor(false)
           root.destroy()
         }

@@ -1,30 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
-
-const MIN_ZOOM = 0.4
-const MAX_ZOOM = 2.4
-const ZOOM_STEP = 0.2
-
-function clampZoom(value: number) {
-  return Math.round(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value)) * 10) / 10
-}
-
-function emitZoom(value: number) {
-  document.documentElement.dataset.vhsZoom = value.toFixed(2)
-  window.dispatchEvent(new CustomEvent('vhs:zoom', { detail: value }))
-}
+import { useEffect, useRef } from 'react'
+import { useStore } from '@tanstack/react-store'
+import {
+  desktopStore,
+  MAX_ZOOM,
+  MIN_ZOOM,
+  setZoom,
+  ZOOM_STEP,
+} from '../lib/desktop-store'
 
 export function ZoomControl() {
-  const [zoom, setZoom] = useState(1)
+  const zoom = useStore(desktopStore, (s) => s.zoom)
   const holdTimeoutRef = useRef<number | null>(null)
   const holdIntervalRef = useRef<number | null>(null)
-
-  const updateZoom = (updater: (prev: number) => number) => {
-    setZoom((prev) => {
-      const next = clampZoom(updater(prev))
-      if (next !== prev) emitZoom(next)
-      return next
-    })
-  }
 
   const stopHold = () => {
     if (holdTimeoutRef.current !== null) {
@@ -39,21 +26,15 @@ export function ZoomControl() {
 
   const startHold = (delta: number) => {
     stopHold()
-    updateZoom((prev) => prev + delta)
+    setZoom((prev) => prev + delta)
     holdTimeoutRef.current = window.setTimeout(() => {
       holdIntervalRef.current = window.setInterval(() => {
-        updateZoom((prev) => prev + delta)
+        setZoom((prev) => prev + delta)
       }, 120)
     }, 320)
   }
 
-  useEffect(() => {
-    document.documentElement.dataset.vhsZoom = '1.00'
-    return () => {
-      stopHold()
-      delete document.documentElement.dataset.vhsZoom
-    }
-  }, [])
+  useEffect(() => stopHold, [])
 
   const atMin = zoom <= MIN_ZOOM
   const atMax = zoom >= MAX_ZOOM
@@ -81,7 +62,7 @@ export function ZoomControl() {
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault()
-            updateZoom((prev) => prev - ZOOM_STEP)
+            setZoom((prev) => prev - ZOOM_STEP)
           }
         }}
         className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer px-1 text-foreground/65 transition-colors hover:text-foreground disabled:cursor-default disabled:opacity-25"
@@ -93,7 +74,7 @@ export function ZoomControl() {
         aria-label={isDefault ? `Zoom ${zoom.toFixed(1)}x` : 'Reset zoom to 1.0x'}
         title={isDefault ? undefined : 'Reset zoom'}
         disabled={isDefault}
-        onClick={() => updateZoom(() => 1)}
+        onClick={() => setZoom(1)}
         className={
           isDefault
             ? 'min-w-[3.2ch] text-center text-foreground/55'
@@ -117,7 +98,7 @@ export function ZoomControl() {
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault()
-            updateZoom((prev) => prev + ZOOM_STEP)
+            setZoom((prev) => prev + ZOOM_STEP)
           }
         }}
         className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer px-1 text-foreground/65 transition-colors hover:text-foreground disabled:cursor-default disabled:opacity-25"

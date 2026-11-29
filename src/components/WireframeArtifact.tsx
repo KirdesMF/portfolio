@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { useStore } from '@tanstack/react-store'
+import { desktopStore } from '../lib/desktop-store'
 
 const CX = 64
 const CY = 44
@@ -145,11 +147,10 @@ const AUTO_CYCLE_MS = 7500
 
 export function WireframeArtifact({
   externalGlitch = false,
-  speed = 1,
 }: {
   externalGlitch?: boolean
-  speed?: number
 }) {
+  const speed = useStore(desktopStore, (s) => s.speed)
   const svgRef = useRef<SVGSVGElement>(null)
   const glitchTimeoutRef = useRef<number | null>(null)
   const [index, setIndex] = useState(0)

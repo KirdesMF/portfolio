@@ -1,33 +1,40 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useHotkey } from '@tanstack/react-hotkeys'
 import { createFileRoute } from '@tanstack/react-router'
-import { AboutWidget } from '../components/AboutWidget'
+import { useStore } from '@tanstack/react-store'
 import { AudioMeterButton } from '../components/AudioMeterButton'
-import { ComingSoonWidget } from '../components/ComingSoonWidget'
 import { CopyrightScramble } from '../components/CopyrightScramble'
 import { CopyEmailButton } from '../components/CopyEmailButton'
 import { DisabledMenuItem } from '../components/DisabledMenuItem'
 import { GlitchGraffiti } from '../components/GlitchGraffiti'
 import { GpuBackdrop } from '../components/GpuBackdrop'
+import { LiveClock } from '../components/LiveClock'
 import { LocaleToggle } from '../components/LocaleToggle'
 import { MousePosition } from '../components/MousePosition'
-import {
-  OscilloscopeWidget,
-  type PlaybackSpeed,
-} from '../components/OscilloscopeWidget'
 import { PaletteToggle } from '../components/PaletteToggle'
+import { PlayTransportButton } from '../components/PlayTransportButton'
 import { RoleScramble } from '../components/RoleScramble'
 import { SineWaveButton } from '../components/SineWaveButton'
+import { TapeCounter } from '../components/TapeCounter'
 import { ThemeToggle } from '../components/ThemeToggle'
 import { ViewportStats } from '../components/ViewportStats'
-import { WeatherWidget } from '../components/WeatherWidget'
+import { WidgetDock } from '../components/WidgetDock'
 import { WireframeArtifact } from '../components/WireframeArtifact'
 import { ZoomControl } from '../components/ZoomControl'
-import { vhsAudio, type VhsAudioMode } from '../lib/vhs-audio'
-import { clearVhsSignal } from '../lib/vhs-signal'
-import { getWeather, type WeatherCondition } from '../lib/weather'
+import {
+  cleanupDesktopDom,
+  closeFocusedWidget,
+  desktopStore,
+  initDesktopDom,
+  toggleMousePos,
+  toggleWidget,
+} from '../lib/desktop-store'
+import {
+  getWeather,
+  type WeatherCondition,
+  type WeatherData,
+} from '../lib/weather'
 import { m } from '../paraglide/messages.js'
-import { getLocale } from '../paraglide/runtime.js'
 
 const SOCIAL_LINKS = [
   { href: '/github', label: 'GITHUB' },
@@ -36,37 +43,6 @@ const SOCIAL_LINKS = [
 ] as const
 
 const COORDINATES = '48.0199° N, 3.5130° E'
-const SCRAMBLE_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ/:·-'
-
-function formatTapeCounter(totalSeconds: number) {
-  const hrs = Math.floor(totalSeconds / 3600)
-  const mins = Math.floor((totalSeconds % 3600) / 60)
-  const secs = totalSeconds % 60
-  return [hrs, mins, secs].map((n) => String(n).padStart(2, '0')).join(':')
-}
-
-function formatParisDate(date: Date, locale: string) {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Europe/Paris',
-    day: '2-digit',
-    month: '2-digit',
-    year: '2-digit',
-  }).formatToParts(date)
-  const day = parts.find((p) => p.type === 'day')?.value ?? '--'
-  const month = parts.find((p) => p.type === 'month')?.value ?? '--'
-  const year = parts.find((p) => p.type === 'year')?.value ?? '--'
-  return locale === 'fr' ? `${day}.${month}.${year}` : `${month}.${day}.${year}`
-}
-
-function formatParisTime(date: Date) {
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Europe/Paris',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  }).format(date)
-}
 
 function getConditionLabel(condition: WeatherCondition | null) {
   switch (condition) {
@@ -91,6 +67,91 @@ function getConditionLabel(condition: WeatherCondition | null) {
   }
 }
 
+function BioMenuButton() {
+  const open = useStore(desktopStore, (s) => s.widgets.bio)
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      onClick={() => toggleWidget('bio')}
+      className={
+        open
+          ? 'group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer uppercase text-foreground'
+          : 'group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer uppercase text-foreground/55 transition-colors hover:text-foreground'
+      }
+    >
+      <span className="vhs-strike">BIO</span>
+      {open && (
+        <span aria-hidden="true" className="ml-1.5 text-foreground/50">
+          [*]
+        </span>
+      )}
+    </button>
+  )
+}
+
+function ComingSoonMenuButton({
+  id,
+  label,
+}: {
+  id: 'lab' | 'work'
+  label: string
+}) {
+  const open = useStore(desktopStore, (s) => s.widgets[id])
+  return (
+    <DisabledMenuItem
+      label={label}
+      open={open}
+      onClick={() => toggleWidget(id)}
+    />
+  )
+}
+
+function CursorToggleButton() {
+  const showMousePos = useStore(desktopStore, (s) => s.showMousePos)
+  return (
+    <button
+      type="button"
+      aria-pressed={showMousePos}
+      onClick={toggleMousePos}
+      className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch hidden cursor-pointer select-none items-center gap-1.5 text-[11px] uppercase tabular-nums tracking-wider text-foreground/45 transition-colors hover:text-foreground [@media(hover:hover)_and_(pointer:fine)]:flex"
+    >
+      <span className="text-foreground/35">CURSOR</span>
+      <span
+        className={showMousePos ? 'text-foreground/65' : 'text-foreground/30'}
+      >
+        {showMousePos ? 'ON' : 'OFF'}
+      </span>
+    </button>
+  )
+}
+
+function WeatherToggleButton({ weather }: { weather: WeatherData | null }) {
+  const open = useStore(desktopStore, (s) => s.widgets.wx)
+  const conditionLabel = getConditionLabel(weather?.condition ?? null)
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      onClick={() => toggleWidget('wx')}
+      className={
+        open
+          ? 'group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer tabular-nums uppercase text-foreground'
+          : 'group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer tabular-nums uppercase text-foreground/85 transition-colors hover:text-foreground'
+      }
+    >
+      {open && (
+        <span aria-hidden="true" className="mr-1.5 text-foreground/50">
+          [*]
+        </span>
+      )}
+      <span className="vhs-strike">
+        {conditionLabel} · {weather ? `${weather.temperature}°C` : '--°C'}
+      </span>
+    </button>
+  )
+}
+
 export const Route = createFileRoute('/')({
   loader: () => getWeather(),
   component: Home,
@@ -98,197 +159,21 @@ export const Route = createFileRoute('/')({
 
 function Home() {
   const weather = Route.useLoaderData()
-  const locale = getLocale()
-  const [dateStr, setDateStr] = useState('--.--.--')
-  const [time, setTime] = useState('--:--:--')
-  const [elapsed, setElapsed] = useState(0)
-  const [paused, setPaused] = useState(false)
-  const [speed, setSpeed] = useState<PlaybackSpeed>(1)
-  const [glitchSlot, setGlitchSlot] = useState<number | null>(null)
-  const [scopeOpen, setScopeOpen] = useState(false)
-  const [bioOpen, setBioOpen] = useState(true)
-  const [weatherOpen, setWeatherOpen] = useState(false)
-  const [labOpen, setLabOpen] = useState(false)
-  const [workOpen, setWorkOpen] = useState(false)
-  const [showMousePos, setShowMousePos] = useState(true)
-  const [audioMode, setAudioMode] = useState<VhsAudioMode>('off')
-  const [focusedWidget, setFocusedWidget] = useState<
-    'bio' | 'osc' | 'wx' | 'lab' | 'work'
-  >('bio')
-
-  const toggleScope = () => {
-    setScopeOpen((prev) => {
-      vhsAudio.playWidget(!prev)
-      if (!prev) setFocusedWidget('osc')
-      return !prev
-    })
-  }
-
-  const toggleBio = () => {
-    setBioOpen((prev) => {
-      vhsAudio.playWidget(!prev)
-      if (!prev) setFocusedWidget('bio')
-      return !prev
-    })
-  }
-
-  const toggleWeather = () => {
-    setWeatherOpen((prev) => {
-      vhsAudio.playWidget(!prev)
-      if (!prev) setFocusedWidget('wx')
-      return !prev
-    })
-  }
-
-  const toggleLab = () => {
-    setLabOpen((prev) => {
-      vhsAudio.playWidget(!prev)
-      if (!prev) setFocusedWidget('lab')
-      return !prev
-    })
-  }
-
-  const toggleWork = () => {
-    setWorkOpen((prev) => {
-      vhsAudio.playWidget(!prev)
-      if (!prev) setFocusedWidget('work')
-      return !prev
-    })
-  }
-
-  const cycleAudioMode = () => {
-    setAudioMode((prev) => {
-      const next: VhsAudioMode =
-        prev === 'off' ? 'sfx' : prev === 'sfx' ? 'all' : 'off'
-      vhsAudio.setMode(next)
-      return next
-    })
-  }
-
-  useHotkey('S', toggleScope)
-  useHotkey(
-    'Escape',
-    () => {
-      const openOrder: Array<{
-        key: 'bio' | 'osc' | 'wx' | 'lab' | 'work'
-        isOpen: boolean
-        close: () => void
-      }> = [
-        { key: 'bio', isOpen: bioOpen, close: () => setBioOpen(false) },
-        { key: 'osc', isOpen: scopeOpen, close: () => setScopeOpen(false) },
-        { key: 'wx', isOpen: weatherOpen, close: () => setWeatherOpen(false) },
-        { key: 'lab', isOpen: labOpen, close: () => setLabOpen(false) },
-        { key: 'work', isOpen: workOpen, close: () => setWorkOpen(false) },
-      ]
-      const target =
-        openOrder.find((w) => w.key === focusedWidget && w.isOpen) ??
-        openOrder.find((w) => w.isOpen)
-      if (!target) return
-      vhsAudio.playWidget(false)
-      target.close()
-      const next = openOrder.find((w) => w.key !== target.key && w.isOpen)
-      if (next) setFocusedWidget(next.key)
-    },
-    { enabled: scopeOpen || bioOpen || weatherOpen || labOpen || workOpen },
+  const paused = useStore(desktopStore, (s) => s.paused)
+  const hasOpenWidget = useStore(desktopStore, (s) =>
+    Object.values(s.widgets).some(Boolean),
   )
+  const [glitchSlot, setGlitchSlot] = useState<number | null>(null)
 
-  const targetPlayWord = paused ? 'PAUSE' : speed > 1 ? 'FF' : 'PLAY'
-  const [playWord, setPlayWord] = useState(targetPlayWord)
-  const playWordRef = useRef(targetPlayWord)
-
-  useEffect(() => {
-    if (playWordRef.current === targetPlayWord) return
-
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      playWordRef.current = targetPlayWord
-      setPlayWord(targetPlayWord)
-      return
-    }
-
-    const startLen = playWordRef.current.length
-    const endLen = targetPlayWord.length
-    const totalTicks = Math.max(startLen, endLen) + 5
-    let tick = 0
-
-    const id = window.setInterval(() => {
-      tick += 1
-      const progress = Math.min(1, tick / totalTicks)
-      const resolvedCount = Math.floor(progress * endLen)
-      const currentLen = Math.round(startLen + (endLen - startLen) * progress)
-
-      let next = ''
-      for (let i = 0; i < currentLen; i++) {
-        if (i < resolvedCount && i < endLen) {
-          next += targetPlayWord[i]
-        } else {
-          next +=
-            SCRAMBLE_CHARS[Math.floor(Math.random() * SCRAMBLE_CHARS.length)]
-        }
-      }
-
-      playWordRef.current = next
-      setPlayWord(next)
-
-      if (tick >= totalTicks) {
-        window.clearInterval(id)
-        playWordRef.current = targetPlayWord
-        setPlayWord(targetPlayWord)
-      }
-    }, 28)
-
-    return () => window.clearInterval(id)
-  }, [targetPlayWord])
-
-  // Live Europe/Paris date & clock
-  useEffect(() => {
-    const update = () => {
-      const now = new Date()
-      setDateStr(formatParisDate(now, locale))
-      setTime(formatParisTime(now))
-    }
-    update()
-    const id = window.setInterval(update, 1000)
-    return () => window.clearInterval(id)
-  }, [locale])
-
-  // Sync playback speed to DOM & audio engine
-  useEffect(() => {
-    document.documentElement.dataset.vhsSpeed = String(speed)
-    document.documentElement.style.setProperty('--vhs-speed', String(speed))
-    vhsAudio.setSpeed(speed)
-  }, [speed])
-
-  // Sync oscilloscope open state to live OSC synth
-  useEffect(() => {
-    vhsAudio.setScopeOpen(scopeOpen)
-  }, [scopeOpen])
-
-  // Tape counter runs while playing and freezes while paused
-  useEffect(() => {
-    vhsAudio.setPaused(paused)
-    if (paused) {
-      document.documentElement.dataset.vhs = 'paused'
-      return
-    }
-
-    delete document.documentElement.dataset.vhs
-    const id = window.setInterval(() => {
-      setElapsed((s) => s + 1)
-    }, 1000 / speed)
-
-    return () => window.clearInterval(id)
-  }, [paused, speed])
+  useHotkey('S', () => toggleWidget('osc'))
+  useHotkey('Escape', closeFocusedWidget, { enabled: hasOpenWidget })
 
   useEffect(() => {
-    return () => {
-      delete document.documentElement.dataset.vhs
-      delete document.documentElement.dataset.vhsSpeed
-      document.documentElement.style.removeProperty('--vhs-speed')
-      clearVhsSignal()
-    }
+    initDesktopDom()
+    return cleanupDesktopDom
   }, [])
 
-  // Random occasional VHS glitch pop on one of the 4 corners or center artifact while playing
+  // Random occasional VHS glitch pop on one of the 4 corners, wireframe artifact, or cursor HUD
   useEffect(() => {
     if (paused) {
       setGlitchSlot(null)
@@ -318,71 +203,23 @@ function Home() {
     }
   }, [paused])
 
-  const conditionLabel = getConditionLabel(weather?.condition ?? null)
-
   return (
-    <main className="relative flex min-h-screen flex-col justify-between p-6 sm:p-8">
+    <main className="relative flex min-h-dvh flex-col justify-between p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-8">
       <GpuBackdrop />
       <GlitchGraffiti />
-      {showMousePos && <MousePosition glitching={glitchSlot === 5} />}
-      <OscilloscopeWidget
-        open={scopeOpen}
-        focused={focusedWidget === 'osc'}
-        speed={speed}
-        onFocus={() => setFocusedWidget('osc')}
-        onSpeedChange={setSpeed}
-        onClose={() => {
-          vhsAudio.playWidget(false)
-          setScopeOpen(false)
-        }}
-      />
-      <AboutWidget
-        open={bioOpen}
-        focused={focusedWidget === 'bio'}
-        onFocus={() => setFocusedWidget('bio')}
-        onClose={() => {
-          vhsAudio.playWidget(false)
-          setBioOpen(false)
-        }}
-      />
-      <WeatherWidget
-        open={weatherOpen}
-        focused={focusedWidget === 'wx'}
-        weather={weather}
-        onFocus={() => setFocusedWidget('wx')}
-        onClose={() => {
-          vhsAudio.playWidget(false)
-          setWeatherOpen(false)
-        }}
-      />
-      <ComingSoonWidget
-        title="LAB"
-        open={labOpen}
-        focused={focusedWidget === 'lab'}
-        speed={speed}
-        onFocus={() => setFocusedWidget('lab')}
-        onClose={() => {
-          vhsAudio.playWidget(false)
-          setLabOpen(false)
-        }}
-      />
-      <ComingSoonWidget
-        title="WORK"
-        open={workOpen}
-        focused={focusedWidget === 'work'}
-        speed={speed}
-        onFocus={() => setFocusedWidget('work')}
-        onClose={() => {
-          vhsAudio.playWidget(false)
-          setWorkOpen(false)
-        }}
-      />
+      <MousePosition glitching={glitchSlot === 5} />
+      <WidgetDock weather={weather} />
 
       {/* Top row: title + socials left, VCR play/pause + counter + artifact right */}
-      <header className="animate-vhs-cut-in relative z-10 flex items-start justify-between">
-        <div className={glitchSlot === 0 ? 'animate-vhs-glitch' : undefined}>
-          <div className="animate-boil flex flex-col items-start gap-3 text-left">
-            <div className="flex flex-wrap items-baseline gap-2">
+      <header className="animate-vhs-cut-in relative z-10 flex items-start justify-between gap-3">
+        <div
+          className={[
+            'min-w-0',
+            glitchSlot === 0 ? 'animate-vhs-glitch' : '',
+          ].join(' ')}
+        >
+          <div className="animate-boil flex flex-col items-start gap-2 text-left sm:gap-3">
+            <div className="flex flex-col items-start gap-0.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-2">
               <h1 className="text-sm font-medium uppercase tracking-widest">
                 KIRDES.ME
               </h1>
@@ -390,7 +227,7 @@ function Home() {
             </div>
             <nav
               aria-label="Social"
-              className="flex flex-col items-start gap-1 text-xs uppercase tracking-wider"
+              className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] uppercase tracking-wider sm:flex-col sm:items-start sm:gap-1 sm:text-xs"
             >
               {SOCIAL_LINKS.map(({ href, label }) => (
                 <a
@@ -400,10 +237,10 @@ function Home() {
                   rel="noreferrer"
                   className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch text-foreground/55 transition-colors hover:text-foreground"
                 >
-                  <span className="vhs-strike">{label}</span>{' '}
+                  <span className="vhs-strike">{label}</span>
                   <span
                     aria-hidden="true"
-                    className="text-foreground/40 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none"
+                    className="hidden text-foreground/40 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none sm:ml-1 sm:inline"
                   >
                     [
                     <span className="inline-block transition-transform duration-150 group-hover:translate-x-px group-hover:-translate-y-px motion-reduce:transition-none">
@@ -418,129 +255,64 @@ function Home() {
 
             <nav
               aria-label="Menu"
-              className="mt-3 flex flex-col items-start gap-1 text-xs uppercase tracking-wider"
+              className="mt-1 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[11px] uppercase tracking-wider sm:mt-3 sm:flex-col sm:items-start sm:gap-1 sm:text-xs"
             >
-              <button
-                type="button"
-                aria-expanded={bioOpen}
-                onClick={toggleBio}
-                className={
-                  bioOpen
-                    ? 'group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer uppercase text-foreground'
-                    : 'group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer uppercase text-foreground/55 transition-colors hover:text-foreground'
-                }
-              >
-                <span className="vhs-strike">BIO</span>
-                {bioOpen && (
-                  <span aria-hidden="true" className="ml-1.5 text-foreground/50">
-                    [*]
-                  </span>
-                )}
-              </button>
-              <DisabledMenuItem
-                label="LAB"
-                open={labOpen}
-                onClick={toggleLab}
-              />
-              <DisabledMenuItem
-                label="WORK"
-                open={workOpen}
-                onClick={toggleWork}
-              />
+              <BioMenuButton />
+              <ComingSoonMenuButton id="lab" label="LAB" />
+              <ComingSoonMenuButton id="work" label="WORK" />
             </nav>
           </div>
         </div>
 
-        <div className="flex flex-col items-end gap-2">
+        <div className="flex shrink-0 flex-col items-end gap-2">
           <div className={glitchSlot === 1 ? 'animate-vhs-glitch' : undefined}>
             <div className="animate-boil flex flex-col items-end gap-1 text-right">
-              <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  aria-pressed={paused}
-                  onClick={() => setPaused((p) => !p)}
-                  className="hover-vhs cursor-pointer text-xs uppercase tabular-nums tracking-widest text-foreground/75 transition-colors hover:text-foreground"
-                >
-                  {playWord} {paused ? '❚❚' : speed > 1 ? '▶▶' : '▶'}{' '}
-                  <span className="ml-1.5 text-foreground/45">
-                    {speed === 1 ? 'SP' : `x${speed}`}
-                  </span>
-                </button>
-                <SineWaveButton open={scopeOpen} onToggle={toggleScope} />
+              <div className="flex items-center gap-2 sm:gap-2.5">
+                <PlayTransportButton />
+                <SineWaveButton />
               </div>
-              <div
-                aria-hidden="true"
-                className="flex select-none items-center gap-2 text-xs tabular-nums tracking-widest text-foreground/45"
-              >
-                <span className="flex items-center gap-1.5 text-foreground/65">
-                  <span className="animate-vhs-rec inline-block h-1.5 w-1.5 rounded-full bg-current" />
-                  <span>REC</span>
-                </span>
-                <span>{formatTapeCounter(elapsed)}</span>
+              <TapeCounter />
+              <div className="hidden sm:block">
+                <ViewportStats />
               </div>
-              <ViewportStats />
               <ZoomControl />
-              <button
-                type="button"
-                aria-pressed={showMousePos}
-                onClick={() => {
-                  vhsAudio.playClick()
-                  setShowMousePos((v) => !v)
-                }}
-                className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch flex cursor-pointer select-none items-center gap-1.5 text-[11px] uppercase tabular-nums tracking-wider text-foreground/45 transition-colors hover:text-foreground"
-              >
-                <span className="text-foreground/35">CURSOR</span>
-                <span
-                  className={
-                    showMousePos ? 'text-foreground/65' : 'text-foreground/30'
-                  }
-                >
-                  {showMousePos ? 'ON' : 'OFF'}
-                </span>
-              </button>
-              <AudioMeterButton mode={audioMode} onCycle={cycleAudioMode} />
+              <CursorToggleButton />
+              <AudioMeterButton />
             </div>
           </div>
-          <WireframeArtifact externalGlitch={glitchSlot === 4} speed={speed} />
+          <div className="hidden sm:block">
+            <WireframeArtifact externalGlitch={glitchSlot === 4} />
+          </div>
         </div>
       </header>
 
       {/* Bottom row: left controls, right live info */}
-      <footer className="animate-vhs-cut-in relative z-10 flex flex-col-reverse items-start justify-between gap-6 sm:flex-row sm:items-end">
-        <div className={glitchSlot === 2 ? 'animate-vhs-glitch' : undefined}>
-          <div className="animate-boil flex flex-col items-start gap-1.5">
+      <footer className="animate-vhs-cut-in relative z-10 flex items-end justify-between gap-3 sm:gap-6">
+        <div
+          className={[
+            'min-w-0',
+            glitchSlot === 2 ? 'animate-vhs-glitch' : '',
+          ].join(' ')}
+        >
+          <div className="animate-boil flex flex-col items-start gap-1 sm:gap-1.5">
             <LocaleToggle />
             <ThemeToggle />
             <PaletteToggle />
           </div>
         </div>
 
-        <div className={glitchSlot === 3 ? 'animate-vhs-glitch' : undefined}>
-          <div className="animate-boil flex flex-col items-start gap-1 text-xs uppercase tracking-wider sm:items-end sm:text-right">
-            <button
-              type="button"
-              aria-expanded={weatherOpen}
-              onClick={toggleWeather}
-              className={
-                weatherOpen
-                  ? 'group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer tabular-nums uppercase text-foreground'
-                  : 'group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer tabular-nums uppercase text-foreground/85 transition-colors hover:text-foreground'
-              }
-            >
-              {weatherOpen && (
-                <span aria-hidden="true" className="mr-1.5 text-foreground/50">
-                  [*]
-                </span>
-              )}
-              <span className="vhs-strike">
-                {conditionLabel} ·{' '}
-                {weather ? `${weather.temperature}°C` : '--°C'}
-              </span>
-            </button>
-            <span className="tabular-nums text-foreground/70">
-              D{dateStr} / T{time}
-            </span>
-            <span className="tabular-nums text-foreground/45">
+        <div
+          className={[
+            'shrink-0',
+            glitchSlot === 3 ? 'animate-vhs-glitch' : '',
+          ].join(' ')}
+        >
+          <div className="animate-boil flex flex-col items-end gap-0.5 text-right text-[10px] uppercase tracking-wider sm:gap-1 sm:text-xs">
+            <div className="text-[11px] sm:text-xs">
+              <WeatherToggleButton weather={weather} />
+            </div>
+            <LiveClock />
+            <span className="whitespace-nowrap tabular-nums text-foreground/45">
               {COORDINATES}
             </span>
             <CopyrightScramble />

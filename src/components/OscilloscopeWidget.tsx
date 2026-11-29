@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
+import { useStore } from '@tanstack/react-store'
 import { CrtGauge } from './CrtGauge'
+import { WidgetShell } from './WidgetShell'
+import {
+  desktopStore,
+  PLAYBACK_SPEEDS,
+  selectWidgetExpanded,
+  setPlaybackSpeed,
+  type PlaybackSpeed,
+} from '../lib/desktop-store'
 import {
   DEFAULT_VHS_SIGNAL,
   emitVhsSignal,
@@ -7,22 +16,31 @@ import {
   type VhsSignalState,
 } from '../lib/vhs-signal'
 
-export const PLAYBACK_SPEEDS = [0.5, 1, 2, 4] as const
-export type PlaybackSpeed = (typeof PLAYBACK_SPEEDS)[number]
-
-interface OscilloscopeWidgetProps {
-  open: boolean
-  focused: boolean
-  speed: PlaybackSpeed
-  onFocus: () => void
-  onSpeedChange: (speed: PlaybackSpeed) => void
-  onClose: () => void
-}
+export { PLAYBACK_SPEEDS, type PlaybackSpeed }
 
 const PANEL_WIDTH = 248
 const PANEL_PADDING = 12
 const SCOPE_FPS = 30
 const SCOPE_FRAME_MS = 1000 / SCOPE_FPS
+
+function getInitialOscPos(panelWidth: number) {
+  const moonOffsetX = Math.round(Math.min(window.innerHeight * 0.11, 96))
+  const x = Math.max(
+    PANEL_PADDING,
+    Math.min(
+      window.innerWidth - panelWidth - PANEL_PADDING,
+      Math.round(window.innerWidth * 0.5 + moonOffsetX),
+    ),
+  )
+  const y = Math.max(
+    72,
+    Math.min(
+      window.innerHeight - 300,
+      Math.round(window.innerHeight * 0.5 - 140),
+    ),
+  )
+  return { x, y }
+}
 
 function readForegroundColor(): string {
   const probe = document.createElement('span')
@@ -34,69 +52,15 @@ function readForegroundColor(): string {
   return computed || '#f5f5f5'
 }
 
-export function OscilloscopeWidget({
-  open,
-  focused,
-  speed,
-  onFocus,
-  onSpeedChange,
-  onClose,
-}: OscilloscopeWidgetProps) {
-  const [minimized, setMinimized] = useState(false)
+export function OscilloscopeWidget() {
+  const expanded = useStore(desktopStore, (s) => selectWidgetExpanded(s, 'osc'))
+  const isMobile = useStore(desktopStore, (s) => s.isMobile)
+  const speed = useStore(desktopStore, (s) => s.speed)
   const [signal, setSignal] = useState<VhsSignalState>(() => readVhsSignal())
-  const [pos, setPos] = useState<{ x: number; y: number } | null>(null)
 
-  const panelRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const signalRef = useRef<VhsSignalState>(signal)
-  const dragRef = useRef<{
-    startX: number
-    startY: number
-    originX: number
-    originY: number
-  } | null>(null)
-
   signalRef.current = signal
-
-  // Place cleanly to the right of the center moon on first open
-  useEffect(() => {
-    if (!open || pos !== null) return
-    const moonOffsetX = Math.round(Math.min(window.innerHeight * 0.11, 96))
-    const x = Math.max(
-      PANEL_PADDING,
-      Math.min(
-        window.innerWidth - PANEL_WIDTH - PANEL_PADDING,
-        Math.round(window.innerWidth * 0.5 + moonOffsetX),
-      ),
-    )
-    const y = Math.max(
-      72,
-      Math.min(
-        window.innerHeight - 300,
-        Math.round(window.innerHeight * 0.5 - 140),
-      ),
-    )
-    setPos({ x, y })
-  }, [open, pos])
-
-  // Keep panel inside viewport on window resize
-  useEffect(() => {
-    if (!open) return
-    const clampOnResize = () => {
-      setPos((prev) => {
-        if (!prev) return prev
-        const rect = panelRef.current?.getBoundingClientRect()
-        const w = rect?.width ?? PANEL_WIDTH
-        const h = rect?.height ?? 220
-        return {
-          x: Math.max(PANEL_PADDING, Math.min(window.innerWidth - w - PANEL_PADDING, prev.x)),
-          y: Math.max(PANEL_PADDING, Math.min(window.innerHeight - h - PANEL_PADDING, prev.y)),
-        }
-      })
-    }
-    window.addEventListener('resize', clampOnResize, { passive: true })
-    return () => window.removeEventListener('resize', clampOnResize)
-  }, [open])
 
   const updateSignal = (patch: Partial<VhsSignalState>) => {
     setSignal((prev) => {
@@ -112,7 +76,7 @@ export function OscilloscopeWidget({
     signalRef.current = next
     setSignal(next)
     emitVhsSignal(next)
-    onSpeedChange(1)
+    setPlaybackSpeed(1)
   }
 
   const isModified =
@@ -123,7 +87,7 @@ export function OscilloscopeWidget({
 
   // Live CRT oscilloscope trace
   useEffect(() => {
-    if (!open) return
+    if (!expanded) return
     const canvas = canvasRef.current
     if (!canvas) return
     const ctx = canvas.getContext('2d')
@@ -150,8 +114,8 @@ export function OscilloscopeWidget({
     let lastDraw = 0
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2)
-    const cssW = PANEL_WIDTH - 24
-    const cssH = minimized ? 28 : 88
+    const cssW = Math.max(160, Math.round(canvas.clientWidth || PANEL_WIDTH - 24))
+    const cssH = 88
     canvas.width = Math.round(cssW * dpr)
     canvas.height = Math.round(cssH * dpr)
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -169,7 +133,7 @@ export function OscilloscopeWidget({
       ctx.lineWidth = 1
 
       const cols = 8
-      const rows = minimized ? 2 : 4
+      const rows = 4
       for (let i = 1; i < cols; i++) {
         const x = Math.round((cssW / cols) * i) + 0.5
         ctx.beginPath()
@@ -347,179 +311,95 @@ export function OscilloscopeWidget({
       document.removeEventListener('visibilitychange', sync)
       window.removeEventListener('pointermove', onPointerMove)
     }
-  }, [open, minimized])
-
-  const handleDragStart = (e: React.PointerEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest('button')) return
-    if (!pos) return
-    e.currentTarget.setPointerCapture(e.pointerId)
-    dragRef.current = {
-      startX: e.clientX,
-      startY: e.clientY,
-      originX: pos.x,
-      originY: pos.y,
-    }
-  }
-
-  const handleDragMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const drag = dragRef.current
-    if (!drag) return
-    const rect = panelRef.current?.getBoundingClientRect()
-    const w = rect?.width ?? PANEL_WIDTH
-    const h = rect?.height ?? 200
-    const nextX = drag.originX + (e.clientX - drag.startX)
-    const nextY = drag.originY + (e.clientY - drag.startY)
-    setPos({
-      x: Math.max(PANEL_PADDING, Math.min(window.innerWidth - w - PANEL_PADDING, nextX)),
-      y: Math.max(PANEL_PADDING, Math.min(window.innerHeight - h - PANEL_PADDING, nextY)),
-    })
-  }
-
-  const handleDragEnd = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragRef.current) return
-    dragRef.current = null
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId)
-    }
-  }
-
-  if (!open) return null
+  }, [expanded, isMobile])
 
   return (
-    <div
-      ref={panelRef}
-      role="dialog"
-      aria-label="Oscilloscope"
-      onPointerDown={onFocus}
-      style={{
-        width: PANEL_WIDTH,
-        left: pos?.x ?? 116,
-        top: pos?.y ?? 180,
-      }}
-      className={[
-        'animate-vhs-cut-in fixed border bg-background/85 backdrop-blur-[3px] transition-[border-color] duration-150 motion-reduce:transition-none',
-        focused ? 'z-30 border-foreground/30' : 'z-20 border-foreground/20',
-      ].join(' ')}
+    <WidgetShell
+      id="osc"
+      title="OSC"
+      ariaLabel="Oscilloscope"
+      width={PANEL_WIDTH}
+      fallbackPos={{ x: 116, y: 180 }}
+      getInitialPos={getInitialOscPos}
+      headerExtra={
+        isModified ? (
+          <button
+            type="button"
+            onClick={handleReset}
+            aria-label="Reset signal"
+            className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer uppercase transition-colors hover:text-foreground"
+          >
+            RST
+          </button>
+        ) : null
+      }
     >
-      <div className="animate-boil flex flex-col gap-2.5 p-3 text-[11px] uppercase tracking-wider">
-        {/* Draggable titlebar */}
-        <div
-          onPointerDown={handleDragStart}
-          onPointerMove={handleDragMove}
-          onPointerUp={handleDragEnd}
-          onPointerCancel={handleDragEnd}
-          className="flex cursor-grab items-center justify-between border-b border-foreground/15 pb-2 select-none active:cursor-grabbing"
-        >
-          <span className="flex items-center gap-1.5 text-foreground/75">
-            <span aria-hidden="true" className="text-foreground/35">
-              ⋮⋮
-            </span>
-            <span>OSC</span>
-          </span>
-
-          <div className="flex items-center gap-2 text-foreground/50">
-            {isModified && (
-              <button
-                type="button"
-                onClick={handleReset}
-                aria-label="Reset signal"
-                className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer uppercase transition-colors hover:text-foreground"
-              >
-                RST
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setMinimized((m) => !m)}
-              aria-label={minimized ? 'Expand oscilloscope' : 'Minimize oscilloscope'}
-              className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer transition-colors hover:text-foreground"
-            >
-              {minimized ? '[+]' : '[_]'}
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close oscilloscope"
-              className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer transition-colors hover:text-foreground"
-            >
-              [×]
-            </button>
-          </div>
-        </div>
-
-        {/* Live CRT graticule & sine trace */}
-        <div className="border border-foreground/15 bg-background/60">
-          <canvas
-            ref={canvasRef}
-            style={{ width: PANEL_WIDTH - 24, height: minimized ? 28 : 88 }}
-            className="block"
-          />
-        </div>
-
-        {/* Signal modulator controls */}
-        {!minimized && (
-          <div className="flex flex-col gap-2.5 pt-0.5 text-[10px] tracking-widest">
-            <CrtGauge
-              label="FREQ"
-              valueDisplay={`${signal.freq.toFixed(2)} HZ`}
-              value={signal.freq}
-              min={0.25}
-              max={3}
-              step={0.05}
-              onChange={(freq) => updateSignal({ freq })}
-            />
-
-            <CrtGauge
-              label="AMP"
-              valueDisplay={`${signal.amp.toFixed(2)} V`}
-              value={signal.amp}
-              min={0.2}
-              max={2}
-              step={0.05}
-              onChange={(amp) => updateSignal({ amp })}
-            />
-
-            <CrtGauge
-              label="NOISE"
-              valueDisplay={`${Math.round(signal.noise * 100)}%`}
-              value={signal.noise}
-              min={0}
-              max={1}
-              step={0.05}
-              onChange={(noise) => updateSignal({ noise })}
-            />
-
-            <div className="flex items-center justify-between border-t border-foreground/15 pt-2">
-              <span className="text-foreground/60">SPEED</span>
-              <div
-                role="group"
-                aria-label="Playback speed"
-                className="flex items-center gap-2.5 tabular-nums"
-              >
-                {PLAYBACK_SPEEDS.map((s) => {
-                  const isActive = speed === s
-                  return (
-                    <button
-                      key={s}
-                      type="button"
-                      aria-pressed={isActive}
-                      data-selected={isActive || undefined}
-                      onClick={() => onSpeedChange(s)}
-                      className={
-                        isActive
-                          ? 'hover-vhs cursor-pointer text-foreground'
-                          : 'hover-vhs cursor-pointer text-foreground/45 transition-colors hover:text-foreground'
-                      }
-                    >
-                      x{s}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          </div>
-        )}
+      {/* Live CRT graticule & sine trace */}
+      <div className="border border-foreground/15 bg-background/60">
+        <canvas ref={canvasRef} className="block h-[88px] w-full" />
       </div>
-    </div>
+
+      {/* Signal modulator controls */}
+      <div className="flex flex-col gap-2.5 pt-0.5 text-[10px] tracking-widest">
+        <CrtGauge
+          label="FREQ"
+          valueDisplay={`${signal.freq.toFixed(2)} HZ`}
+          value={signal.freq}
+          min={0.25}
+          max={3}
+          step={0.05}
+          onChange={(freq) => updateSignal({ freq })}
+        />
+
+        <CrtGauge
+          label="AMP"
+          valueDisplay={`${signal.amp.toFixed(2)} V`}
+          value={signal.amp}
+          min={0.2}
+          max={2}
+          step={0.05}
+          onChange={(amp) => updateSignal({ amp })}
+        />
+
+        <CrtGauge
+          label="NOISE"
+          valueDisplay={`${Math.round(signal.noise * 100)}%`}
+          value={signal.noise}
+          min={0}
+          max={1}
+          step={0.05}
+          onChange={(noise) => updateSignal({ noise })}
+        />
+
+        <div className="flex items-center justify-between border-t border-foreground/15 pt-2">
+          <span className="text-foreground/60">SPEED</span>
+          <div
+            role="group"
+            aria-label="Playback speed"
+            className="flex items-center gap-2.5 tabular-nums"
+          >
+            {PLAYBACK_SPEEDS.map((s) => {
+              const isActive = speed === s
+              return (
+                <button
+                  key={s}
+                  type="button"
+                  aria-pressed={isActive}
+                  data-selected={isActive || undefined}
+                  onClick={() => setPlaybackSpeed(s)}
+                  className={
+                    isActive
+                      ? 'hover-vhs cursor-pointer text-foreground'
+                      : 'hover-vhs cursor-pointer text-foreground/45 transition-colors hover:text-foreground'
+                  }
+                >
+                  x{s}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      </div>
+    </WidgetShell>
   )
 }

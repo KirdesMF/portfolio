@@ -78,7 +78,7 @@ export function CopyrightScramble() {
       onFocus={() => scrambleTo(hoverName)}
       onBlur={() => scrambleTo(baseName)}
       aria-label={`© ${year} ${baseName} — ${hoverName}`}
-      className="cursor-default select-none whitespace-nowrap text-xs uppercase tracking-wider tabular-nums text-foreground/45 transition-colors hover:text-foreground/80 focus-visible:text-foreground/80 focus-visible:outline-none"
+      className="cursor-default select-none whitespace-nowrap text-[10px] uppercase tracking-wider tabular-nums text-foreground/45 transition-colors hover:text-foreground/80 focus-visible:text-foreground/80 focus-visible:outline-none sm:text-xs"
     >
       © {year} {display}
     </span>

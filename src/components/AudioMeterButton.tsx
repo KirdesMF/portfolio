@@ -1,10 +1,7 @@
 import { useEffect, useRef } from 'react'
+import { useStore } from '@tanstack/react-store'
+import { cycleAudioMode, desktopStore } from '../lib/desktop-store'
 import type { VhsAudioMode } from '../lib/vhs-audio'
-
-interface AudioMeterButtonProps {
-  mode: VhsAudioMode
-  onCycle: () => void
-}
 
 const BAR_COUNT = 5
 const BAR_MAX_H = 10
@@ -12,7 +9,8 @@ const BAR_MIN_H = 1.6
 const BAR_WEIGHTS = [0.65, 0.95, 1.0, 0.85, 0.55] as const
 const BAR_PHASES = [0.2, 1.7, 3.1, 4.6, 5.8] as const
 
-export function AudioMeterButton({ mode, onCycle }: AudioMeterButtonProps) {
+export function AudioMeterButton() {
+  const mode = useStore(desktopStore, (s) => s.audioMode)
   const barsRef = useRef<Array<SVGRectElement | null>>([])
   const modeRef = useRef<VhsAudioMode>(mode)
   modeRef.current = mode
@@ -159,7 +157,7 @@ export function AudioMeterButton({ mode, onCycle }: AudioMeterButtonProps) {
     <button
       type="button"
       aria-label={`Audio mode: ${mode}`}
-      onClick={onCycle}
+      onClick={cycleAudioMode}
       className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch flex cursor-pointer select-none items-center gap-1.5 text-[11px] uppercase tabular-nums tracking-wider text-foreground/45 transition-colors hover:text-foreground"
     >
       <span className="text-foreground/35">AUDIO</span>
