@@ -246,7 +246,7 @@ export function GlitchGraffiti() {
               animationDelay: `${flash.delayMs}ms`,
               animationFillMode: 'both',
             }}
-            className="vhs-graffiti-flash"
+            className="animate-vhs-graffiti"
           >
             <svg
               width="64"
@@ -254,7 +254,7 @@ export function GlitchGraffiti() {
               viewBox="0 0 108 108"
               fill="none"
               stroke="currentColor"
-              className="text-boil overflow-visible"
+              className="animate-boil overflow-visible"
             >
               {/* Subtle RGB VHS ghost offset */}
               <g

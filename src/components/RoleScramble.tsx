@@ -102,7 +102,7 @@ export function RoleScramble() {
       type="button"
       onClick={() => setIndex((prev) => (prev + 1) % ROLES.length)}
       aria-label={ROLES[index]}
-      className="hover-vhs-plain cursor-pointer select-none whitespace-nowrap text-xs uppercase tabular-nums tracking-wider text-foreground/45 transition-colors hover:text-foreground/80 focus-visible:outline-none"
+      className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer select-none whitespace-nowrap text-xs uppercase tabular-nums tracking-wider text-foreground/45 transition-colors hover:text-foreground/80 focus-visible:outline-none"
     >
       <span aria-hidden="true" className="mr-1.5 text-foreground/30">
         //

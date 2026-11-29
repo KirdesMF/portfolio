@@ -154,8 +154,8 @@ export function SineWaveButton({
       aria-keyshortcuts="s"
       className={
         open
-          ? 'hover-vhs-plain flex cursor-pointer items-center text-foreground focus-visible:outline-none'
-          : 'hover-vhs-plain flex cursor-pointer items-center text-foreground/55 transition-colors hover:text-foreground focus-visible:outline-none'
+          ? 'hover:animate-vhs-glitch focus-visible:animate-vhs-glitch flex cursor-pointer items-center text-foreground focus-visible:outline-none'
+          : 'hover:animate-vhs-glitch focus-visible:animate-vhs-glitch flex cursor-pointer items-center text-foreground/55 transition-colors hover:text-foreground focus-visible:outline-none'
       }
     >
       <svg

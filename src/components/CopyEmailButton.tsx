@@ -122,7 +122,7 @@ export function CopyEmailButton() {
       onFocus={handleEnter}
       onBlur={handleLeave}
       aria-label={`Copy ${EMAIL} — available for work`}
-      className="group hover-vhs-plain flex cursor-pointer items-center gap-2 uppercase text-foreground/55 transition-colors hover:text-foreground focus-visible:outline-none"
+      className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch flex cursor-pointer items-center gap-2 uppercase text-foreground/55 transition-colors hover:text-foreground focus-visible:outline-none"
     >
       <span className="vhs-strike">EMAIL</span>
       {status && (

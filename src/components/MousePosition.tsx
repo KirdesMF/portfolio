@@ -147,8 +147,8 @@ export function MousePosition({ glitching = false }: { glitching?: boolean }) {
         ref={leftRef}
         className="absolute top-0 left-2 flex items-center will-change-transform"
       >
-        <span className={glitching ? 'vhs-glitch-pop' : undefined}>
-          <span className="text-boil-live flex items-center gap-1.5">
+        <span className={glitching ? 'animate-vhs-glitch' : undefined}>
+          <span className="animate-boil-live flex items-center gap-1.5">
             <span ref={xValueRef} className="tabular-nums">
               0000
             </span>
@@ -173,8 +173,8 @@ export function MousePosition({ glitching = false }: { glitching?: boolean }) {
           ref={rightLineRef}
           className="h-px bg-gradient-to-l from-foreground/15 via-foreground/5 to-transparent"
         />
-        <span className={glitching ? 'vhs-glitch-pop' : undefined}>
-          <span className="text-boil-live flex items-center gap-1.5">
+        <span className={glitching ? 'animate-vhs-glitch' : undefined}>
+          <span className="animate-boil-live flex items-center gap-1.5">
             <span className="flex items-center">
               <span ref={rightCapRef} className="h-px w-2.5 bg-foreground/30" />
               <span className="h-2 w-px bg-foreground/30" />
@@ -191,8 +191,8 @@ export function MousePosition({ glitching = false }: { glitching?: boolean }) {
         ref={topRef}
         className="absolute top-2 left-0 flex flex-col items-center will-change-transform"
       >
-        <span className={glitching ? 'vhs-glitch-pop' : undefined}>
-          <span className="text-boil-live flex flex-col items-center">
+        <span className={glitching ? 'animate-vhs-glitch' : undefined}>
+          <span className="animate-boil-live flex flex-col items-center">
             <span className="h-px w-2 bg-foreground/30" />
             <span ref={topCapRef} className="h-2.5 w-px bg-foreground/30" />
           </span>
@@ -211,8 +211,8 @@ export function MousePosition({ glitching = false }: { glitching?: boolean }) {
           ref={bottomLineRef}
           className="w-px bg-gradient-to-t from-foreground/15 via-foreground/5 to-transparent"
         />
-        <span className={glitching ? 'vhs-glitch-pop' : undefined}>
-          <span className="text-boil-live flex flex-col items-center">
+        <span className={glitching ? 'animate-vhs-glitch' : undefined}>
+          <span className="animate-boil-live flex flex-col items-center">
             <span ref={bottomCapRef} className="h-2.5 w-px bg-foreground/30" />
             <span className="h-px w-2 bg-foreground/30" />
           </span>

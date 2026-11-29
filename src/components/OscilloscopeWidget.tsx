@@ -13,8 +13,6 @@ export type PlaybackSpeed = (typeof PLAYBACK_SPEEDS)[number]
 interface OscilloscopeWidgetProps {
   open: boolean
   focused: boolean
-  dimmed?: boolean
-  highlighted?: boolean
   speed: PlaybackSpeed
   onFocus: () => void
   onSpeedChange: (speed: PlaybackSpeed) => void
@@ -39,8 +37,6 @@ function readForegroundColor(): string {
 export function OscilloscopeWidget({
   open,
   focused,
-  dimmed = false,
-  highlighted = false,
   speed,
   onFocus,
   onSpeedChange,
@@ -401,17 +397,11 @@ export function OscilloscopeWidget({
         top: pos?.y ?? 180,
       }}
       className={[
-        'vhs-cut-in fixed border bg-background/85 backdrop-blur-[3px] transition-[opacity,border-color] duration-150 motion-reduce:transition-none',
-        focused ? 'z-30' : 'z-20',
-        highlighted
-          ? 'border-foreground/60'
-          : focused
-            ? 'border-foreground/30'
-            : 'border-foreground/20',
-        dimmed ? 'opacity-25' : 'opacity-100',
+        'animate-vhs-cut-in fixed border bg-background/85 backdrop-blur-[3px] transition-[border-color] duration-150 motion-reduce:transition-none',
+        focused ? 'z-30 border-foreground/30' : 'z-20 border-foreground/20',
       ].join(' ')}
     >
-      <div className="text-boil flex flex-col gap-2.5 p-3 text-[11px] uppercase tracking-wider">
+      <div className="animate-boil flex flex-col gap-2.5 p-3 text-[11px] uppercase tracking-wider">
         {/* Draggable titlebar */}
         <div
           onPointerDown={handleDragStart}
@@ -433,7 +423,7 @@ export function OscilloscopeWidget({
                 type="button"
                 onClick={handleReset}
                 aria-label="Reset signal"
-                className="hover-vhs-plain cursor-pointer uppercase transition-colors hover:text-foreground"
+                className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer uppercase transition-colors hover:text-foreground"
               >
                 RST
               </button>
@@ -442,7 +432,7 @@ export function OscilloscopeWidget({
               type="button"
               onClick={() => setMinimized((m) => !m)}
               aria-label={minimized ? 'Expand oscilloscope' : 'Minimize oscilloscope'}
-              className="hover-vhs-plain cursor-pointer transition-colors hover:text-foreground"
+              className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer transition-colors hover:text-foreground"
             >
               {minimized ? '[+]' : '[_]'}
             </button>
@@ -450,7 +440,7 @@ export function OscilloscopeWidget({
               type="button"
               onClick={onClose}
               aria-label="Close oscilloscope"
-              className="hover-vhs-plain cursor-pointer transition-colors hover:text-foreground"
+              className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer transition-colors hover:text-foreground"
             >
               [×]
             </button>

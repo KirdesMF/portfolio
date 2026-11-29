@@ -84,7 +84,7 @@ export function ZoomControl() {
             updateZoom((prev) => prev - ZOOM_STEP)
           }
         }}
-        className="hover-vhs-plain cursor-pointer px-1 text-foreground/65 transition-colors hover:text-foreground disabled:cursor-default disabled:opacity-25"
+        className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer px-1 text-foreground/65 transition-colors hover:text-foreground disabled:cursor-default disabled:opacity-25"
       >
         −
       </button>
@@ -97,7 +97,7 @@ export function ZoomControl() {
         className={
           isDefault
             ? 'min-w-[3.2ch] text-center text-foreground/55'
-            : 'hover-vhs-plain min-w-[3.2ch] cursor-pointer text-center text-foreground/85 transition-colors hover:text-foreground'
+            : 'hover:animate-vhs-glitch focus-visible:animate-vhs-glitch min-w-[3.2ch] cursor-pointer text-center text-foreground/85 transition-colors hover:text-foreground'
         }
       >
         {zoom.toFixed(1)}×
@@ -120,7 +120,7 @@ export function ZoomControl() {
             updateZoom((prev) => prev + ZOOM_STEP)
           }
         }}
-        className="hover-vhs-plain cursor-pointer px-1 text-foreground/65 transition-colors hover:text-foreground disabled:cursor-default disabled:opacity-25"
+        className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer px-1 text-foreground/65 transition-colors hover:text-foreground disabled:cursor-default disabled:opacity-25"
       >
         +
       </button>

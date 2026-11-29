@@ -223,19 +223,24 @@ fn sampleEyeball(
 fn sampleSmoke(basePos: vec2f, cursorCentered: vec2f, time: f32, zoom: f32, celZoom: f32) -> vec2f {
   var tunnelSmoke = 0.0;
   var nearSmoke = 0.0;
-  let zoomLog = log2(zoom);
+  let cursorMag = min(1.0, length(cursorCentered));
+  // Subtle camera dolly along Z as cursor explores outward, inspired by depth-parallax zoom
+  let zoomLog = log2(zoom) + cursorMag * 0.14;
   let rScreen = length(basePos);
-  let rCel = length(basePos / celZoom + cursorCentered * 0.042);
+  let rCel = length(basePos / celZoom + cursorCentered * 0.055);
+  let tiltDot = dot(basePos, cursorCentered);
 
   for (var i = 0; i < 4; i++) {
     let fi = f32(i);
-    // Dolly camera through depth slices as zoom changes (forward on zoom-in, backward on unzoom)
+    // Dolly camera through depth slices as zoom & cursor shift
     let z = fract(time * 0.065 + fi * 0.25 + zoomLog * 0.45);
     let sliceFade = sin(z * 3.14159265);
+    let depthCurve = z * z;
 
-    // Strong depth parallax: near smoke scales dramatically faster than far layers & moon
-    let sliceZoom = pow(zoom, mix(0.45, 2.35, z));
-    let slicePos = basePos / sliceZoom - cursorCentered * (0.02 + z * 0.16);
+    // 3D perspective camera tilt + strong nonlinear depth parallax
+    let tiltScale = clamp(1.0 + tiltDot * (0.08 + depthCurve * 0.42), 0.72, 1.38);
+    let sliceZoom = pow(zoom, mix(0.45, 2.35, z)) * tiltScale;
+    let slicePos = basePos / sliceZoom - cursorCentered * (0.015 + depthCurve * 0.28);
 
     let perspScale = mix(4.0, 0.75, z) * mix(0.65, 1.55, clamp((u.signal.x - 0.25) / 2.75, 0.0, 1.0));
     let drift = vec2f(fi * 3.7 + time * 0.025, fi * 2.3 - time * 0.02);
@@ -327,7 +332,7 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
 
   let wakeAtten = 1.0 - wakeFalloff * 0.55;
   let smokePair = sampleSmoke(basePos, cursorCentered, time, zoom, celZoom);
-  let rBase = length(basePos / celZoom + cursorCentered * 0.042);
+  let rBase = length(basePos / celZoom + cursorCentered * 0.055);
   // Atmospheric moonlight/sunlight scatter brightening the inner smoke walls
   let scatter = exp(-rBase * rBase * 12.0) * mix(0.5, 0.24, isLight);
   let smokeWithScatter = (smokePair.x * (1.0 + scatter) + smokePair.y * 0.35) * u.signal.y + waveMask * 0.34;
@@ -390,7 +395,7 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
   // Subtle small moon (dark) / airy sun with beams (light) veiled by near foreground smoke + VHS glitch
   let celGlitch = u.fgColor.w;
   let celSeed = u.cursor.w;
-  var celPos = centered / celZoom + cursorCentered * 0.042;
+  var celPos = centered / celZoom + cursorCentered * 0.055;
   var celSliceTear = 0.0;
 
   if (celGlitch > 0.01) {
@@ -674,8 +679,8 @@ export function GpuBackdrop() {
           lastNow = now
 
           simTime += dt * speed
-          cursorX += (targetCursorX - cursorX) * Math.min(1, dt * 8)
-          cursorY += (targetCursorY - cursorY) * Math.min(1, dt * 8)
+          cursorX += (targetCursorX - cursorX) * Math.min(1, dt * 4.5)
+          cursorY += (targetCursorY - cursorY) * Math.min(1, dt * 4.5)
           const zoomRate = introZooming ? 2.2 : 7
           zoom += (targetZoom - zoom) * Math.min(1, dt * zoomRate)
           if (Math.abs(targetZoom - zoom) < 0.002) {
@@ -755,8 +760,8 @@ export function GpuBackdrop() {
           const aspect = width / Math.max(1, height)
           const celZoom = Math.pow(Math.max(0.25, zoom), 0.7)
           const celX =
-            ((nx - 0.5) * aspect) / celZoom + (cursorX - 0.5) * aspect * 0.042
-          const celY = (ny - 0.5) / celZoom + (cursorY - 0.5) * 0.042
+            ((nx - 0.5) * aspect) / celZoom + (cursorX - 0.5) * aspect * 0.055
+          const celY = (ny - 0.5) / celZoom + (cursorY - 0.5) * 0.055
           return Math.hypot(celX, celY) <= 0.095
         }
 

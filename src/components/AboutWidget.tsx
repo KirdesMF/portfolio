@@ -5,8 +5,6 @@ import { HeadSprite } from './HeadSprite'
 interface AboutWidgetProps {
   open: boolean
   focused: boolean
-  dimmed?: boolean
-  highlighted?: boolean
   onFocus: () => void
   onClose: () => void
 }
@@ -17,8 +15,6 @@ const PANEL_PADDING = 12
 export function AboutWidget({
   open,
   focused,
-  dimmed = false,
-  highlighted = false,
   onFocus,
   onClose,
 }: AboutWidgetProps) {
@@ -121,17 +117,11 @@ export function AboutWidget({
         top: pos?.y ?? 320,
       }}
       className={[
-        'vhs-cut-in fixed border bg-background/85 backdrop-blur-[3px] transition-[opacity,border-color] duration-150 motion-reduce:transition-none',
-        focused ? 'z-30' : 'z-20',
-        highlighted
-          ? 'border-foreground/60'
-          : focused
-            ? 'border-foreground/30'
-            : 'border-foreground/20',
-        dimmed ? 'opacity-25' : 'opacity-100',
+        'animate-vhs-cut-in fixed border bg-background/85 backdrop-blur-[3px] transition-[border-color] duration-150 motion-reduce:transition-none',
+        focused ? 'z-30 border-foreground/30' : 'z-20 border-foreground/20',
       ].join(' ')}
     >
-      <div className="text-boil flex flex-col gap-2.5 p-3 text-[11px] uppercase tracking-wider">
+      <div className="animate-boil flex flex-col gap-2.5 p-3 text-[11px] uppercase tracking-wider">
         {/* Draggable titlebar */}
         <div
           onPointerDown={handleDragStart}
@@ -152,7 +142,7 @@ export function AboutWidget({
               type="button"
               onClick={() => setMinimized((m) => !m)}
               aria-label={minimized ? 'Expand bio' : 'Minimize bio'}
-              className="hover-vhs-plain cursor-pointer transition-colors hover:text-foreground"
+              className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer transition-colors hover:text-foreground"
             >
               {minimized ? '[+]' : '[_]'}
             </button>
@@ -160,7 +150,7 @@ export function AboutWidget({
               type="button"
               onClick={onClose}
               aria-label="Close bio"
-              className="hover-vhs-plain cursor-pointer transition-colors hover:text-foreground"
+              className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer transition-colors hover:text-foreground"
             >
               [×]
             </button>

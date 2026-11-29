@@ -77,18 +77,18 @@ export function IntroGate({ onEntered }: IntroGateProps) {
       <div
         className={
           exiting
-            ? 'vhs-intro-exit flex flex-col items-center'
-            : 'vhs-cut-in flex flex-col items-center'
+            ? 'animate-vhs-intro-exit flex flex-col items-center'
+            : 'animate-vhs-cut-in flex flex-col items-center'
         }
       >
         <div
           className={
             introGlitchSlot === 0 || introGlitchSlot === 2
-              ? 'vhs-glitch-pop'
+              ? 'animate-vhs-glitch'
               : undefined
           }
         >
-          <h1 className="text-boil select-none text-xl font-bold uppercase tracking-[0.24em] sm:text-2xl">
+          <h1 className="animate-boil select-none text-xl font-bold uppercase tracking-[0.24em] sm:text-2xl">
             KIRDES.ME
           </h1>
         </div>
@@ -96,7 +96,7 @@ export function IntroGate({ onEntered }: IntroGateProps) {
         <div
           className={
             introGlitchSlot === 1 || introGlitchSlot === 2
-              ? 'vhs-glitch-pop relative mt-7 flex items-center justify-center'
+              ? 'animate-vhs-glitch relative mt-7 flex items-center justify-center'
               : 'relative mt-7 flex items-center justify-center'
           }
         >
@@ -104,7 +104,7 @@ export function IntroGate({ onEntered }: IntroGateProps) {
             type="button"
             onClick={handleEnter}
             aria-label={m.intro_play_aria()}
-            className="hover-vhs text-boil flex h-10 w-10 cursor-pointer items-center justify-center text-foreground/80 transition-colors hover:text-foreground focus-visible:outline-none"
+            className="hover-vhs animate-boil flex h-10 w-10 cursor-pointer items-center justify-center text-foreground/80 transition-colors hover:text-foreground focus-visible:outline-none"
           >
             <svg
               width="18"
@@ -119,7 +119,7 @@ export function IntroGate({ onEntered }: IntroGateProps) {
 
           <div
             aria-hidden="true"
-            className="text-boil pointer-events-none absolute top-4 left-full ml-1 flex items-end gap-1.5 select-none text-foreground/45"
+            className="animate-boil pointer-events-none absolute top-4 left-full ml-1 flex items-end gap-1.5 select-none text-foreground/45"
           >
             <svg
               width="42"

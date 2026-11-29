@@ -112,8 +112,8 @@ export function HeadSprite({
         </defs>
       </svg>
 
-      <div className={glitching ? 'vhs-glitch-pop h-full w-full' : 'h-full w-full'}>
-        <div className={boil ? 'text-boil h-full w-full' : 'h-full w-full'}>
+      <div className={glitching ? 'animate-vhs-glitch h-full w-full' : 'h-full w-full'}>
+        <div className={boil ? 'animate-boil h-full w-full' : 'h-full w-full'}>
           <div
             style={{ filter: `url(#${filterId})` }}
             className="h-full w-full overflow-hidden"
@@ -123,7 +123,7 @@ export function HeadSprite({
               alt=""
               draggable={false}
               style={stripStyle}
-              className="vhs-sprite-strip pointer-events-none block h-full max-w-none"
+              className="animate-vhs-sprite will-change-transform pointer-events-none block h-full max-w-none"
             />
           </div>
         </div>

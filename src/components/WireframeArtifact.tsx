@@ -251,7 +251,7 @@ export function WireframeArtifact({
       aria-label={`Artifact: ${mode}`}
       className="pointer-events-auto cursor-pointer select-none focus-visible:outline-none"
     >
-      <div className={glitching || externalGlitch ? 'vhs-glitch-pop' : undefined}>
+      <div className={glitching || externalGlitch ? 'animate-vhs-glitch' : undefined}>
         <svg
           ref={svgRef}
           key={`${mode}-${speed}`}
@@ -262,7 +262,7 @@ export function WireframeArtifact({
           stroke="currentColor"
           strokeWidth="1.4"
           aria-hidden="true"
-          className="text-boil text-foreground/60 transition-colors hover:text-foreground/85"
+          className="animate-boil text-foreground/60 transition-colors hover:text-foreground/85"
         >
           {mode === 'planet' && (
             <g transform={`rotate(-10 ${CX} ${CY})`}>
