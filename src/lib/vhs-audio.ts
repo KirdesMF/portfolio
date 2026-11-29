@@ -207,12 +207,20 @@ class VhsAudioEngine {
     this.syncContinuous()
   }
 
+  private emitPulse(intensity = 1) {
+    if (typeof window === 'undefined') return
+    window.dispatchEvent(
+      new CustomEvent('vhs:audio-pulse', { detail: intensity }),
+    )
+  }
+
   // Short crisp mechanical CRT / VCR relay click
   playClick(pitch = 1050) {
     if (!this.sfxEnabled || document.hidden) return
     const ctx = this.ensureContext()
     if (!ctx || !this.masterGain) return
     const now = ctx.currentTime
+    this.emitPulse(0.65)
 
     const osc = ctx.createOscillator()
     const gain = ctx.createGain()
@@ -236,6 +244,7 @@ class VhsAudioEngine {
     const ctx = this.ensureContext()
     if (!ctx || !this.masterGain || !this.noiseBuffer) return
     const now = ctx.currentTime
+    this.emitPulse(0.95)
 
     // Mechanical low thud
     const thud = ctx.createOscillator()
@@ -302,6 +311,7 @@ class VhsAudioEngine {
     const ctx = this.ensureContext()
     if (!ctx || !this.masterGain || !this.noiseBuffer) return
     const now = ctx.currentTime
+    this.emitPulse(0.85)
 
     // Gentle filtered air sweep matching the expanding radial wave
     const sweep = ctx.createBufferSource()
@@ -345,6 +355,7 @@ class VhsAudioEngine {
     const ctx = this.ensureContext()
     if (!ctx || !this.masterGain) return
     const now = ctx.currentTime
+    this.emitPulse(1)
 
     const osc = ctx.createOscillator()
     const gain = ctx.createGain()

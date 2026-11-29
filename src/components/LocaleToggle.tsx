@@ -1,4 +1,5 @@
 import { useHotkey } from '@tanstack/react-hotkeys'
+import { vhsAudio } from '../lib/vhs-audio'
 import { getLocale, setLocale } from '../paraglide/runtime.js'
 import { m } from '../paraglide/messages.js'
 
@@ -7,8 +8,13 @@ const ORDERED_LOCALES = ['fr', 'en'] as const
 export function LocaleToggle() {
   const currentLocale = getLocale()
 
+  const handleSelect = (locale: (typeof ORDERED_LOCALES)[number]) => {
+    vhsAudio.playClick(1040)
+    void setLocale(locale)
+  }
+
   useHotkey('L', () => {
-    void setLocale(currentLocale === 'fr' ? 'en' : 'fr')
+    handleSelect(currentLocale === 'fr' ? 'en' : 'fr')
   })
 
   return (
@@ -26,7 +32,7 @@ export function LocaleToggle() {
             type="button"
             aria-pressed={isActive}
             data-selected={isActive || undefined}
-            onClick={() => void setLocale(locale)}
+            onClick={() => handleSelect(locale)}
             className={
               isActive
                 ? 'hover-vhs cursor-pointer uppercase text-foreground'

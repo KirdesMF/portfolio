@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { vhsAudio } from '../lib/vhs-audio'
 import type { WeatherCondition, WeatherData } from '../lib/weather'
 import { m } from '../paraglide/messages.js'
 
@@ -949,16 +950,19 @@ export function WeatherWidget({
   }, [open, minimized, activeCondition, activeTod])
 
   const cycleCondition = (dir: -1 | 1) => {
+    vhsAudio.playClick(dir > 0 ? 1120 : 940)
     const idx = CONDITIONS.indexOf(activeCondition)
     const next = CONDITIONS[(idx + dir + CONDITIONS.length) % CONDITIONS.length]
     setPreviewCondition(next === liveCondition ? null : next)
   }
 
   const toggleTod = () => {
+    vhsAudio.playClick(1020)
     setPreviewTod(activeTod === 'day' ? 'night' : 'day')
   }
 
   const resetLive = () => {
+    vhsAudio.playClick(1180)
     setPreviewCondition(null)
     setPreviewTod(null)
   }

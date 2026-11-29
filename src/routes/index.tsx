@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useHotkey } from '@tanstack/react-hotkeys'
 import { createFileRoute } from '@tanstack/react-router'
 import { AboutWidget } from '../components/AboutWidget'
+import { AudioMeterButton } from '../components/AudioMeterButton'
 import { ComingSoonWidget } from '../components/ComingSoonWidget'
 import { CopyrightScramble } from '../components/CopyrightScramble'
 import { CopyEmailButton } from '../components/CopyEmailButton'
@@ -497,25 +498,7 @@ function Home() {
                   {showMousePos ? 'ON' : 'OFF'}
                 </span>
               </button>
-              <button
-                type="button"
-                aria-label={`Audio mode: ${audioMode}`}
-                onClick={cycleAudioMode}
-                className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch flex cursor-pointer select-none items-center gap-1.5 text-[11px] uppercase tabular-nums tracking-wider text-foreground/45 transition-colors hover:text-foreground"
-              >
-                <span className="text-foreground/35">AUDIO</span>
-                <span
-                  className={
-                    audioMode === 'off'
-                      ? 'text-foreground/30'
-                      : audioMode === 'sfx'
-                        ? 'text-foreground/55'
-                        : 'text-foreground/75'
-                  }
-                >
-                  {audioMode}
-                </span>
-              </button>
+              <AudioMeterButton mode={audioMode} onCycle={cycleAudioMode} />
             </div>
           </div>
           <WireframeArtifact externalGlitch={glitchSlot === 4} speed={speed} />
