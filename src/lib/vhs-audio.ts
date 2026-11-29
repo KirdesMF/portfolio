@@ -1,0 +1,367 @@
+import { readVhsSignal, type VhsSignalState } from './vhs-signal'
+
+export type VhsAudioMode = 'off' | 'sfx' | 'all'
+
+class VhsAudioEngine {
+  private ctx: AudioContext | null = null
+  private masterGain: GainNode | null = null
+  private noiseBuffer: AudioBuffer | null = null
+
+  private tapeSource: AudioBufferSourceNode | null = null
+  private tapeGain: GainNode | null = null
+  private humOsc: OscillatorNode | null = null
+  private humGain: GainNode | null = null
+
+  private synthOsc: OscillatorNode | null = null
+  private synthGain: GainNode | null = null
+
+  private mode: VhsAudioMode = 'off'
+  private paused = false
+  private speed = 1
+  private scopeOpen = false
+  private signal: VhsSignalState = readVhsSignal()
+  private listenersAttached = false
+
+  private ensureContext(): AudioContext | null {
+    if (typeof window === 'undefined') return null
+    if (!this.ctx) {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext })
+          .webkitAudioContext
+      if (!AudioCtx) return null
+      this.ctx = new AudioCtx()
+
+      // Warm analog low-pass master bus
+      const masterFilter = this.ctx.createBiquadFilter()
+      masterFilter.type = 'lowpass'
+      masterFilter.frequency.value = 6200
+      masterFilter.Q.value = 0.7
+
+      this.masterGain = this.ctx.createGain()
+      this.masterGain.gain.value = 0.0001
+      this.masterGain.connect(masterFilter)
+      masterFilter.connect(this.ctx.destination)
+
+      // Precompute 2s warm pink-ish tape noise buffer
+      const length = this.ctx.sampleRate * 2
+      this.noiseBuffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate)
+      const data = this.noiseBuffer.getChannelData(0)
+      let b0 = 0
+      let b1 = 0
+      let b2 = 0
+      for (let i = 0; i < length; i++) {
+        const white = Math.random() * 2 - 1
+        b0 = 0.997 * b0 + white * 0.029
+        b1 = 0.985 * b1 + white * 0.032
+        b2 = 0.95 * b2 + white * 0.048
+        data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + white * 0.08) * 1.4))
+      }
+
+      // Continuous tape hiss bed
+      const tapeFilter = this.ctx.createBiquadFilter()
+      tapeFilter.type = 'bandpass'
+      tapeFilter.frequency.value = 980
+      tapeFilter.Q.value = 0.65
+
+      this.tapeGain = this.ctx.createGain()
+      this.tapeGain.gain.value = 0.0001
+      tapeFilter.connect(this.tapeGain)
+      this.tapeGain.connect(this.masterGain)
+
+      this.tapeSource = this.ctx.createBufferSource()
+      this.tapeSource.buffer = this.noiseBuffer
+      this.tapeSource.loop = true
+      this.tapeSource.connect(tapeFilter)
+      this.tapeSource.start()
+
+      // Subtle warm 58Hz CRT hum
+      this.humOsc = this.ctx.createOscillator()
+      this.humOsc.type = 'sine'
+      this.humOsc.frequency.value = 58
+      this.humGain = this.ctx.createGain()
+      this.humGain.gain.value = 0.0001
+      this.humOsc.connect(this.humGain)
+      this.humGain.connect(this.masterGain)
+      this.humOsc.start()
+
+      // Live OSC oscilloscope sine synth (active when OSC widget is open)
+      const synthFilter = this.ctx.createBiquadFilter()
+      synthFilter.type = 'lowpass'
+      synthFilter.frequency.value = 720
+
+      this.synthOsc = this.ctx.createOscillator()
+      this.synthOsc.type = 'sine'
+      this.synthOsc.frequency.value = 132
+      this.synthGain = this.ctx.createGain()
+      this.synthGain.gain.value = 0.0001
+      this.synthOsc.connect(synthFilter)
+      synthFilter.connect(this.synthGain)
+      this.synthGain.connect(this.masterGain)
+      this.synthOsc.start()
+    }
+
+    if (this.ctx.state === 'suspended') {
+      void this.ctx.resume()
+    }
+    return this.ctx
+  }
+
+  private attachListeners() {
+    if (this.listenersAttached || typeof window === 'undefined') return
+    this.listenersAttached = true
+
+    window.addEventListener('vhs:signal', () => {
+      this.signal = readVhsSignal()
+      this.syncContinuous()
+    })
+    window.addEventListener('vhs:theme-wave', () => {
+      this.playDegauss()
+    })
+    window.addEventListener('vhs:zoom', () => {
+      this.playClick(920)
+    })
+    document.addEventListener('visibilitychange', () => {
+      this.syncContinuous()
+    })
+  }
+
+  private get sfxEnabled() {
+    return this.mode !== 'off'
+  }
+
+  private get ambientEnabled() {
+    return this.mode === 'all'
+  }
+
+  private syncContinuous() {
+    if (!this.ctx || !this.masterGain || !this.tapeGain || !this.humGain || !this.synthGain) {
+      return
+    }
+    const now = this.ctx.currentTime
+    const active = this.sfxEnabled && !document.hidden
+    this.masterGain.gain.setTargetAtTime(active ? 0.34 : 0.0001, now, 0.04)
+
+    const runningAmbient = active && this.ambientEnabled && !this.paused
+    // Tape hiss scales gently with NOISE gauge
+    const hissLevel = runningAmbient ? 0.022 + this.signal.noise * 0.075 : 0.0001
+    this.tapeGain.gain.setTargetAtTime(hissLevel, now, 0.08)
+    if (this.tapeSource) {
+      this.tapeSource.playbackRate.setTargetAtTime(
+        Math.max(0.5, Math.min(2.2, 0.75 + this.speed * 0.25)),
+        now,
+        0.08,
+      )
+    }
+
+    // Subtle CRT transformer hum
+    this.humGain.gain.setTargetAtTime(runningAmbient ? 0.012 : 0.0001, now, 0.1)
+
+    // OSC live sine drone (active only while ambient is on, OSC is open & playing)
+    if (this.synthOsc) {
+      const freqNorm = Math.max(0, Math.min(1, (this.signal.freq - 0.25) / 2.75))
+      const pitch = (78 + freqNorm * 190) * Math.pow(this.speed, 0.28)
+      this.synthOsc.frequency.setTargetAtTime(pitch, now, 0.05)
+    }
+    const oscLevel =
+      runningAmbient && this.scopeOpen
+        ? Math.max(0.008, Math.min(0.065, this.signal.amp * 0.036))
+        : 0.0001
+    this.synthGain.gain.setTargetAtTime(oscLevel, now, 0.08)
+  }
+
+  setMode(next: VhsAudioMode) {
+    const prev = this.mode
+    this.mode = next
+    this.attachListeners()
+    if (next !== 'off') {
+      this.ensureContext()
+      this.signal = readVhsSignal()
+      this.syncContinuous()
+      if (prev === 'off') {
+        this.playClick(1080)
+      } else {
+        this.playWidget(true)
+      }
+    } else {
+      this.syncContinuous()
+    }
+  }
+
+  setPaused(paused: boolean) {
+    const changed = this.paused !== paused
+    this.paused = paused
+    if (changed && this.sfxEnabled) {
+      this.playTransport(paused)
+    }
+    this.syncContinuous()
+  }
+
+  setSpeed(speed: number) {
+    this.speed = speed
+    this.syncContinuous()
+  }
+
+  setScopeOpen(open: boolean) {
+    this.scopeOpen = open
+    this.syncContinuous()
+  }
+
+  // Short crisp mechanical CRT / VCR relay click
+  playClick(pitch = 1050) {
+    if (!this.sfxEnabled || document.hidden) return
+    const ctx = this.ensureContext()
+    if (!ctx || !this.masterGain) return
+    const now = ctx.currentTime
+
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+    osc.type = 'triangle'
+    osc.frequency.setValueAtTime(pitch, now)
+    osc.frequency.exponentialRampToValueAtTime(pitch * 0.42, now + 0.022)
+
+    gain.gain.setValueAtTime(0.0001, now)
+    gain.gain.linearRampToValueAtTime(0.11, now + 0.002)
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.024)
+
+    osc.connect(gain)
+    gain.connect(this.masterGain)
+    osc.start(now)
+    osc.stop(now + 0.028)
+  }
+
+  // Tactile VCR tape-deck switch clack for widget open/close
+  playWidget(opening: boolean) {
+    if (!this.sfxEnabled || document.hidden) return
+    const ctx = this.ensureContext()
+    if (!ctx || !this.masterGain || !this.noiseBuffer) return
+    const now = ctx.currentTime
+
+    // Mechanical low thud
+    const thud = ctx.createOscillator()
+    const thudGain = ctx.createGain()
+    thud.type = 'sine'
+    thud.frequency.setValueAtTime(opening ? 155 : 120, now)
+    thud.frequency.exponentialRampToValueAtTime(52, now + 0.055)
+    thudGain.gain.setValueAtTime(0.0001, now)
+    thudGain.gain.linearRampToValueAtTime(0.16, now + 0.003)
+    thudGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06)
+    thud.connect(thudGain)
+    thudGain.connect(this.masterGain)
+    thud.start(now)
+    thud.stop(now + 0.065)
+
+    // Crisp filtered switch transient
+    const snap = ctx.createBufferSource()
+    snap.buffer = this.noiseBuffer
+    const filter = ctx.createBiquadFilter()
+    filter.type = 'bandpass'
+    filter.frequency.value = opening ? 1900 : 1300
+    filter.Q.value = 1.6
+    const snapGain = ctx.createGain()
+    snapGain.gain.setValueAtTime(0.0001, now)
+    snapGain.gain.linearRampToValueAtTime(0.14, now + 0.002)
+    snapGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.028)
+    snap.connect(filter)
+    filter.connect(snapGain)
+    snapGain.connect(this.masterGain)
+    snap.start(now, Math.random() * 1.2, 0.032)
+  }
+
+  // Tape motor spin-down on PAUSE, spin-up on PLAY
+  playTransport(paused: boolean) {
+    if (!this.sfxEnabled || document.hidden) return
+    const ctx = this.ensureContext()
+    if (!ctx || !this.masterGain) return
+    const now = ctx.currentTime
+
+    this.playClick(paused ? 780 : 1180)
+
+    const motor = ctx.createOscillator()
+    const gain = ctx.createGain()
+    motor.type = 'triangle'
+    if (paused) {
+      motor.frequency.setValueAtTime(165, now)
+      motor.frequency.exponentialRampToValueAtTime(46, now + 0.17)
+    } else {
+      motor.frequency.setValueAtTime(64, now)
+      motor.frequency.exponentialRampToValueAtTime(150, now + 0.13)
+    }
+    gain.gain.setValueAtTime(0.0001, now)
+    gain.gain.linearRampToValueAtTime(0.08, now + 0.012)
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18)
+    motor.connect(gain)
+    gain.connect(this.masterGain)
+    motor.start(now)
+    motor.stop(now + 0.19)
+  }
+
+  // Soft airy radial shimmer synced to theme/palette wave
+  playDegauss() {
+    if (!this.sfxEnabled || document.hidden) return
+    const ctx = this.ensureContext()
+    if (!ctx || !this.masterGain || !this.noiseBuffer) return
+    const now = ctx.currentTime
+
+    // Gentle filtered air sweep matching the expanding radial wave
+    const sweep = ctx.createBufferSource()
+    sweep.buffer = this.noiseBuffer
+    const bp = ctx.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.frequency.setValueAtTime(520, now)
+    bp.frequency.exponentialRampToValueAtTime(1650, now + 0.16)
+    bp.Q.value = 1.4
+
+    const sweepGain = ctx.createGain()
+    sweepGain.gain.setValueAtTime(0.0001, now)
+    sweepGain.gain.linearRampToValueAtTime(0.09, now + 0.025)
+    sweepGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.19)
+
+    sweep.connect(bp)
+    bp.connect(sweepGain)
+    sweepGain.connect(this.masterGain)
+    sweep.start(now, Math.random() * 1.1, 0.21)
+
+    // Delicate pure sine tone pulse
+    const osc = ctx.createOscillator()
+    const oscGain = ctx.createGain()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(340, now)
+    osc.frequency.exponentialRampToValueAtTime(510, now + 0.09)
+
+    oscGain.gain.setValueAtTime(0.0001, now)
+    oscGain.gain.linearRampToValueAtTime(0.055, now + 0.01)
+    oscGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14)
+
+    osc.connect(oscGain)
+    oscGain.connect(this.masterGain)
+    osc.start(now)
+    osc.stop(now + 0.15)
+  }
+
+  // Soft surreal resonant glitch blip when clicking the 3D eyeball
+  playEyeBlip() {
+    if (!this.sfxEnabled || document.hidden) return
+    const ctx = this.ensureContext()
+    if (!ctx || !this.masterGain) return
+    const now = ctx.currentTime
+
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(320, now)
+    osc.frequency.exponentialRampToValueAtTime(540, now + 0.045)
+    osc.frequency.exponentialRampToValueAtTime(260, now + 0.11)
+
+    gain.gain.setValueAtTime(0.0001, now)
+    gain.gain.linearRampToValueAtTime(0.12, now + 0.006)
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12)
+
+    osc.connect(gain)
+    gain.connect(this.masterGain)
+    osc.start(now)
+    osc.stop(now + 0.13)
+  }
+}
+
+export const vhsAudio = new VhsAudioEngine()

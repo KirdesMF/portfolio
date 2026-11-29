@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import tgpu from 'typegpu'
 import * as d from 'typegpu/data'
+import { vhsAudio } from '../lib/vhs-audio'
 import { readVhsSignal } from '../lib/vhs-signal'
 
 const TARGET_FPS = 30
@@ -783,6 +784,7 @@ export function GpuBackdrop() {
           if (e.button !== 0 || isInteractiveTarget(e.target)) return
           if (!isOverEye(e.clientX, e.clientY)) return
           pupilType = (pupilType + 1) % PUPIL_COUNT
+          vhsAudio.playEyeBlip()
           if (shouldRunLoop()) {
             celGlitchStrength = 0.85
             celGlitchSeed = Math.random() * 100

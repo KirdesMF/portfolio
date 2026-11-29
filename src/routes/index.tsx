@@ -22,6 +22,7 @@ import { ViewportStats } from '../components/ViewportStats'
 import { WeatherWidget } from '../components/WeatherWidget'
 import { WireframeArtifact } from '../components/WireframeArtifact'
 import { ZoomControl } from '../components/ZoomControl'
+import { vhsAudio, type VhsAudioMode } from '../lib/vhs-audio'
 import { clearVhsSignal } from '../lib/vhs-signal'
 import { getWeather, type WeatherCondition } from '../lib/weather'
 import { m } from '../paraglide/messages.js'
@@ -109,12 +110,14 @@ function Home() {
   const [labOpen, setLabOpen] = useState(false)
   const [workOpen, setWorkOpen] = useState(false)
   const [showMousePos, setShowMousePos] = useState(true)
+  const [audioMode, setAudioMode] = useState<VhsAudioMode>('off')
   const [focusedWidget, setFocusedWidget] = useState<
     'bio' | 'osc' | 'wx' | 'lab' | 'work'
   >('bio')
 
   const toggleScope = () => {
     setScopeOpen((prev) => {
+      vhsAudio.playWidget(!prev)
       if (!prev) setFocusedWidget('osc')
       return !prev
     })
@@ -122,6 +125,7 @@ function Home() {
 
   const toggleBio = () => {
     setBioOpen((prev) => {
+      vhsAudio.playWidget(!prev)
       if (!prev) setFocusedWidget('bio')
       return !prev
     })
@@ -129,6 +133,7 @@ function Home() {
 
   const toggleWeather = () => {
     setWeatherOpen((prev) => {
+      vhsAudio.playWidget(!prev)
       if (!prev) setFocusedWidget('wx')
       return !prev
     })
@@ -136,6 +141,7 @@ function Home() {
 
   const toggleLab = () => {
     setLabOpen((prev) => {
+      vhsAudio.playWidget(!prev)
       if (!prev) setFocusedWidget('lab')
       return !prev
     })
@@ -143,8 +149,18 @@ function Home() {
 
   const toggleWork = () => {
     setWorkOpen((prev) => {
+      vhsAudio.playWidget(!prev)
       if (!prev) setFocusedWidget('work')
       return !prev
+    })
+  }
+
+  const cycleAudioMode = () => {
+    setAudioMode((prev) => {
+      const next: VhsAudioMode =
+        prev === 'off' ? 'sfx' : prev === 'sfx' ? 'all' : 'off'
+      vhsAudio.setMode(next)
+      return next
     })
   }
 
@@ -167,6 +183,7 @@ function Home() {
         openOrder.find((w) => w.key === focusedWidget && w.isOpen) ??
         openOrder.find((w) => w.isOpen)
       if (!target) return
+      vhsAudio.playWidget(false)
       target.close()
       const next = openOrder.find((w) => w.key !== target.key && w.isOpen)
       if (next) setFocusedWidget(next.key)
@@ -233,14 +250,21 @@ function Home() {
     return () => window.clearInterval(id)
   }, [locale])
 
-  // Sync playback speed to DOM for CSS & WebGPU/Canvas animations
+  // Sync playback speed to DOM & audio engine
   useEffect(() => {
     document.documentElement.dataset.vhsSpeed = String(speed)
     document.documentElement.style.setProperty('--vhs-speed', String(speed))
+    vhsAudio.setSpeed(speed)
   }, [speed])
+
+  // Sync oscilloscope open state to live OSC synth
+  useEffect(() => {
+    vhsAudio.setScopeOpen(scopeOpen)
+  }, [scopeOpen])
 
   // Tape counter runs while playing and freezes while paused
   useEffect(() => {
+    vhsAudio.setPaused(paused)
     if (paused) {
       document.documentElement.dataset.vhs = 'paused'
       return
@@ -306,20 +330,29 @@ function Home() {
         speed={speed}
         onFocus={() => setFocusedWidget('osc')}
         onSpeedChange={setSpeed}
-        onClose={() => setScopeOpen(false)}
+        onClose={() => {
+          vhsAudio.playWidget(false)
+          setScopeOpen(false)
+        }}
       />
       <AboutWidget
         open={bioOpen}
         focused={focusedWidget === 'bio'}
         onFocus={() => setFocusedWidget('bio')}
-        onClose={() => setBioOpen(false)}
+        onClose={() => {
+          vhsAudio.playWidget(false)
+          setBioOpen(false)
+        }}
       />
       <WeatherWidget
         open={weatherOpen}
         focused={focusedWidget === 'wx'}
         weather={weather}
         onFocus={() => setFocusedWidget('wx')}
-        onClose={() => setWeatherOpen(false)}
+        onClose={() => {
+          vhsAudio.playWidget(false)
+          setWeatherOpen(false)
+        }}
       />
       <ComingSoonWidget
         title="LAB"
@@ -327,7 +360,10 @@ function Home() {
         focused={focusedWidget === 'lab'}
         speed={speed}
         onFocus={() => setFocusedWidget('lab')}
-        onClose={() => setLabOpen(false)}
+        onClose={() => {
+          vhsAudio.playWidget(false)
+          setLabOpen(false)
+        }}
       />
       <ComingSoonWidget
         title="WORK"
@@ -335,7 +371,10 @@ function Home() {
         focused={focusedWidget === 'work'}
         speed={speed}
         onFocus={() => setFocusedWidget('work')}
-        onClose={() => setWorkOpen(false)}
+        onClose={() => {
+          vhsAudio.playWidget(false)
+          setWorkOpen(false)
+        }}
       />
 
       {/* Top row: title + socials left, VCR play/pause + counter + artifact right */}
@@ -443,7 +482,10 @@ function Home() {
               <button
                 type="button"
                 aria-pressed={showMousePos}
-                onClick={() => setShowMousePos((v) => !v)}
+                onClick={() => {
+                  vhsAudio.playClick()
+                  setShowMousePos((v) => !v)
+                }}
                 className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch flex cursor-pointer select-none items-center gap-1.5 text-[11px] uppercase tabular-nums tracking-wider text-foreground/45 transition-colors hover:text-foreground"
               >
                 <span className="text-foreground/35">CURSOR</span>
@@ -453,6 +495,25 @@ function Home() {
                   }
                 >
                   {showMousePos ? 'ON' : 'OFF'}
+                </span>
+              </button>
+              <button
+                type="button"
+                aria-label={`Audio mode: ${audioMode}`}
+                onClick={cycleAudioMode}
+                className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch flex cursor-pointer select-none items-center gap-1.5 text-[11px] uppercase tabular-nums tracking-wider text-foreground/45 transition-colors hover:text-foreground"
+              >
+                <span className="text-foreground/35">AUDIO</span>
+                <span
+                  className={
+                    audioMode === 'off'
+                      ? 'text-foreground/30'
+                      : audioMode === 'sfx'
+                        ? 'text-foreground/55'
+                        : 'text-foreground/75'
+                  }
+                >
+                  {audioMode}
                 </span>
               </button>
             </div>
