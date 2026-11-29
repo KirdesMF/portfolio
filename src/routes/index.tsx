@@ -19,6 +19,7 @@ import { SineWaveButton } from '../components/SineWaveButton'
 import { ThemeToggle } from '../components/ThemeToggle'
 import { ViewportStats } from '../components/ViewportStats'
 import { WireframeArtifact } from '../components/WireframeArtifact'
+import { ZoomControl } from '../components/ZoomControl'
 import { clearVhsSignal } from '../lib/vhs-signal'
 import { getWeather, type WeatherCondition } from '../lib/weather'
 import { m } from '../paraglide/messages.js'
@@ -102,6 +103,7 @@ function Home() {
   const [glitchSlot, setGlitchSlot] = useState<number | null>(null)
   const [scopeOpen, setScopeOpen] = useState(false)
   const [bioOpen, setBioOpen] = useState(true)
+  const [showMousePos, setShowMousePos] = useState(true)
   const [focusedWidget, setFocusedWidget] = useState<'bio' | 'osc'>('bio')
   const [hoveredWidget, setHoveredWidget] = useState<'bio' | 'osc' | null>(null)
 
@@ -263,7 +265,7 @@ function Home() {
     <main className="relative flex min-h-screen flex-col justify-between p-6 sm:p-8">
       <GpuBackdrop />
       <GlitchGraffiti />
-      <MousePosition glitching={glitchSlot === 5} />
+      {showMousePos && <MousePosition glitching={glitchSlot === 5} />}
       <OscilloscopeWidget
         open={scopeOpen}
         focused={focusedWidget === 'osc'}
@@ -386,6 +388,22 @@ function Home() {
                 <span>{formatTapeCounter(elapsed)}</span>
               </div>
               <ViewportStats />
+              <ZoomControl />
+              <button
+                type="button"
+                aria-pressed={showMousePos}
+                onClick={() => setShowMousePos((v) => !v)}
+                className="hover-vhs-plain flex cursor-pointer select-none items-center gap-1.5 text-[11px] uppercase tabular-nums tracking-wider text-foreground/45 transition-colors hover:text-foreground"
+              >
+                <span className="text-foreground/35">CURSOR</span>
+                <span
+                  className={
+                    showMousePos ? 'text-foreground/65' : 'text-foreground/30'
+                  }
+                >
+                  {showMousePos ? 'ON' : 'OFF'}
+                </span>
+              </button>
             </div>
           </div>
           <WireframeArtifact externalGlitch={glitchSlot === 4} speed={speed} />
@@ -402,8 +420,6 @@ function Home() {
           </div>
         </div>
 
-        <CopyrightScramble />
-
         <div className={glitchSlot === 3 ? 'vhs-glitch-pop' : undefined}>
           <div className="text-boil flex flex-col items-start gap-1 text-xs uppercase tracking-wider sm:items-end sm:text-right">
             <span className="tabular-nums">
@@ -416,6 +432,7 @@ function Home() {
             <span className="tabular-nums text-foreground/45">
               {COORDINATES}
             </span>
+            <CopyrightScramble />
           </div>
         </div>
       </footer>

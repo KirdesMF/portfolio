@@ -5,12 +5,12 @@ const FRAME_MS = 28
 
 export function CopyrightScramble() {
   const year = new Date().getFullYear()
-  const baseText = `© ${year} KIRDES.ME`
-  const hoverText = 'SINCE 2017'
+  const baseName = 'KIRDES.ME'
+  const hoverName = 'CEDRIC GOURVILLE'
 
-  const [display, setDisplay] = useState(baseText)
+  const [display, setDisplay] = useState(baseName)
   const intervalRef = useRef<number | null>(null)
-  const currentRef = useRef(baseText)
+  const currentRef = useRef(baseName)
 
   useEffect(() => {
     return () => {
@@ -73,14 +73,14 @@ export function CopyrightScramble() {
   return (
     <span
       tabIndex={0}
-      onMouseEnter={() => scrambleTo(hoverText)}
-      onMouseLeave={() => scrambleTo(baseText)}
-      onFocus={() => scrambleTo(hoverText)}
-      onBlur={() => scrambleTo(baseText)}
-      aria-label={`${baseText} — ${hoverText}`}
-      className="text-boil cursor-default select-none whitespace-nowrap text-xs uppercase tracking-wider tabular-nums text-foreground/45 transition-colors hover:text-foreground/80 focus-visible:text-foreground/80 focus-visible:outline-none sm:absolute sm:bottom-0 sm:left-1/2 sm:-translate-x-1/2"
+      onMouseEnter={() => scrambleTo(hoverName)}
+      onMouseLeave={() => scrambleTo(baseName)}
+      onFocus={() => scrambleTo(hoverName)}
+      onBlur={() => scrambleTo(baseName)}
+      aria-label={`© ${year} ${baseName} — ${hoverName}`}
+      className="cursor-default select-none whitespace-nowrap text-xs uppercase tracking-wider tabular-nums text-foreground/45 transition-colors hover:text-foreground/80 focus-visible:text-foreground/80 focus-visible:outline-none"
     >
-      {display}
+      © {year} {display}
     </span>
   )
 }

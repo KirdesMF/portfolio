@@ -5,23 +5,14 @@ import { readVhsSignal } from '../lib/vhs-signal'
 
 const TARGET_FPS = 30
 const FRAME_MS = 1000 / TARGET_FPS
-const REF_NEW_MOON_MS = Date.UTC(2000, 0, 6, 18, 14, 0)
-const SYNODIC_MONTH_MS = 29.530588853 * 86400000
-
-// Returns real lunar phase in [0, 1): 0 = new, 0.25 = first quarter, 0.5 = full, 0.75 = last quarter
-function getMoonPhase(now = Date.now()): number {
-  const mod =
-    (((now - REF_NEW_MOON_MS) % SYNODIC_MONTH_MS) + SYNODIC_MONTH_MS) %
-    SYNODIC_MONTH_MS
-  return mod / SYNODIC_MONTH_MS
-}
+const PUPIL_COUNT = 6
 
 const BackdropUniforms = d.struct({
   res: d.vec4f, // width, height, simTime, isLight
   fgColor: d.vec4f, // r, g, b, celestialGlitch (0..1)
   cursor: d.vec4f, // normX, normY, wakeStrength (0..1), celestialSeed
   glitch: d.vec4f, // strength (0..1), band1Y, band2Y, seed
-  opts: d.vec4f, // isPrism (0 or 1), moonPhase (0..1), themeWave (0..1), 0
+  opts: d.vec4f, // isPrism (0 or 1), pupilType (0..5), themeWave (0..1), zoom
   signal: d.vec4f, // freq, amp, noise, 0
 })
 
@@ -122,53 +113,129 @@ fn prismRgb(t: f32, isLight: f32) -> vec3f {
   return mix(0.22 + c * 0.78, 0.12 + c * 0.66, isLight);
 }
 
-fn sampleCelestial(p: vec2f, time: f32, isLight: f32, lightDir: vec3f) -> f32 {
+fn sampleEyeball(
+  p: vec2f,
+  cursorCentered: vec2f,
+  time: f32,
+  pupilType: u32,
+  isLight: f32,
+) -> f32 {
   let r = length(p);
-  let radius = 0.082;
+  let radius = 0.088;
+  let halo = exp(-r * r * 46.0) * mix(0.16, 0.08, isLight);
+  if (r >= radius) {
+    return halo;
+  }
+
+  // 3D sphere normal
+  let nx = p.x / radius;
+  let ny = p.y / radius;
+  let nz = sqrt(max(0.0, 1.0 - nx * nx - ny * ny));
+  let n = vec3f(nx, ny, nz);
+
+  // 3D gaze vector tracking cursor across the front hemisphere (foreshortens iris/pupil naturally)
+  let gx = tanh(cursorCentered.x * 1.9) * 0.68;
+  let gy = tanh(cursorCentered.y * 1.9) * 0.68;
+  let gazeDir = normalize(vec3f(gx, gy, sqrt(max(0.15, 1.0 - gx * gx - gy * gy))));
+
+  let cosTheta = clamp(dot(n, gazeDir), -1.0, 1.0);
+  let theta = acos(cosTheta);
+
+  // Local tangent basis around gazeDir for 3D-locked radial iris fibers & custom pupil shapes
+  let right = normalize(cross(vec3f(0.0, 1.0, 0.0), gazeDir));
+  let up = cross(gazeDir, right);
+  let lx = dot(n, right);
+  let ly = dot(n, up);
+  let irisAngle = atan2(ly, lx);
+
+  // 3D globe lighting on the sclera
+  let keyLight = normalize(vec3f(-0.32, -0.4, 0.86));
+  let diffuse = max(0.0, dot(n, keyLight));
+  let rim = pow(1.0 - nz, 2.6) * 0.42;
+
+  // Iris + dark limbal border
+  let irisR = 0.47;
+  let fibers = 0.56 + 0.44 * sin(irisAngle * 22.0 + sin(irisAngle * 7.0) * 1.4);
+  let irisMask = 1.0 - smoothstep(irisR - 0.045, irisR, theta);
+  let limbal = smoothstep(irisR - 0.1, irisR - 0.015, theta) * irisMask;
+
+  // Custom 3D-projected pupil shapes (0 = vertical cat slit default)
+  var pupilMask = 0.0;
+  let pulse = sin(time * 0.9) * 0.012;
+  if (pupilType == 0u) {
+    // Vertical cat slit (default)
+    let slit = length(vec2f(lx * (3.6 - pulse * 8.0), ly * 1.05));
+    pupilMask = 1.0 - smoothstep(0.32, 0.37, slit);
+  } else if (pupilType == 1u) {
+    // Classic round pupil
+    let pr = 0.2 + pulse;
+    pupilMask = 1.0 - smoothstep(pr - 0.025, pr, theta);
+  } else if (pupilType == 2u) {
+    // Horizontal goat bar
+    let bar = max(abs(lx) - 0.19, abs(ly) * 2.6 - 0.14);
+    pupilMask = 1.0 - smoothstep(0.05, 0.09, bar);
+  } else if (pupilType == 3u) {
+    // Cross / + reticle pupil
+    let hBar = max(abs(lx) - 0.24, abs(ly) - 0.055);
+    let vBar = max(abs(ly) - 0.24, abs(lx) - 0.055);
+    pupilMask = 1.0 - smoothstep(0.0, 0.035, min(hBar, vBar));
+  } else if (pupilType == 4u) {
+    // Diamond / 4-point star
+    let dia = abs(lx) + abs(ly) - (0.28 + pulse);
+    pupilMask = 1.0 - smoothstep(-0.02, 0.03, dia);
+  } else {
+    // Hollow eclipse ring pupil
+    let ring = abs(theta - (0.21 + pulse));
+    pupilMask = 1.0 - smoothstep(0.035, 0.065, ring);
+  }
+
+  let collarette = exp(-pow((theta - 0.25) * 16.0, 2.0)) * 0.3;
+  let specHalf = normalize(keyLight + vec3f(0.0, 0.0, 1.0));
+  let spec = pow(max(0.0, dot(n, specHalf)), 52.0);
+  let edge = 1.0 - smoothstep(radius * 0.92, radius, r);
 
   if (isLight < 0.5) {
-    // Dark mode: 3D side-lit moon with strong terminator + limb rim + soft halo
-    let halo = exp(-r * r * 50.0) * 0.16;
-    if (r >= radius) {
-      return halo;
+    // Dark mode: high value = bright phosphor dots (lit top-left, dark pupil, bright glint)
+    let sclera = clamp(0.16 + pow(diffuse, 0.85) * 0.68 + rim, 0.08, 0.92);
+    var shade = sclera;
+    if (irisMask > 0.01) {
+      let irisShade = clamp(mix(0.24 + fibers * 0.62 + collarette, 0.06, limbal * 0.85), 0.04, 0.95);
+      shade = mix(shade, irisShade * (0.55 + 0.45 * diffuse), irisMask);
     }
-    let nx = p.x / radius;
-    let ny = p.y / radius;
-    let nz = sqrt(max(0.0, 1.0 - nx * nx - ny * ny));
-    let diffuse = max(0.0, dot(vec3f(nx, ny, nz), lightDir));
-    let terminator = pow(diffuse, 0.85);
-    let rim = pow(1.0 - nz, 3.0) * (0.28 + 0.45 * diffuse);
-    let shade = 0.03 + terminator * 0.89 + rim * 0.3;
-
-    let edge = 1.0 - smoothstep(radius * 0.9, radius, r);
-    return max(halo, clamp(shade, 0.04, 0.98) * edge);
+    shade = mix(shade, 0.02, pupilMask);
+    shade = max(shade, spec * 0.98);
+    return max(halo, clamp(shade, 0.02, 0.98) * edge);
   } else {
-    // Light mode: delicate airy sun (subtle corona + rotating beams, no heavy dark disc)
-    let rim = exp(-pow((r - radius * 0.86) * 44.0, 2.0)) * 0.55;
-    let softCore = (1.0 - smoothstep(0.0, radius, r)) * 0.24;
-    let glow = exp(-r * r * 42.0) * 0.22;
-
-    let angle = atan2(p.y, p.x);
-    let rays = pow(max(0.0, cos(angle * 8.0 - time * 0.22)), 5.0);
-    let rayBand = smoothstep(radius * 0.85, radius * 1.2, r) * (1.0 - smoothstep(radius * 1.6, radius * 3.4, r));
-    let beams = rays * rayBand * 0.42;
-
-    return clamp(max(rim + softCore, glow) + beams, 0.0, 0.72);
+    // Light mode: high value = dark ink dots (bright top-left, shadowed bottom-right, dark pupil, white glint)
+    let scleraInk = clamp(0.06 + (1.0 - pow(diffuse, 0.85)) * 0.46 + rim * 0.85, 0.04, 0.78);
+    var ink = scleraInk;
+    if (irisMask > 0.01) {
+      let irisInk = clamp(mix(0.22 + (1.0 - fibers) * 0.5 + collarette * 0.35, 0.86, limbal * 0.85), 0.14, 0.92);
+      ink = mix(ink, irisInk * (0.65 + 0.35 * (1.0 - diffuse)), irisMask);
+    }
+    ink = mix(ink, 0.96, pupilMask);
+    ink = mix(ink, 0.02, smoothstep(0.18, 0.65, spec));
+    return max(halo, clamp(ink, 0.02, 0.96) * edge);
   }
 }
 
 // Returns vec2f(totalSmoke, nearForegroundSmoke)
-fn sampleSmoke(basePos: vec2f, cursorCentered: vec2f, time: f32) -> vec2f {
+fn sampleSmoke(basePos: vec2f, cursorCentered: vec2f, time: f32, zoom: f32, celZoom: f32) -> vec2f {
   var tunnelSmoke = 0.0;
   var nearSmoke = 0.0;
+  let zoomLog = log2(zoom);
+  let rScreen = length(basePos);
+  let rCel = length(basePos / celZoom + cursorCentered * 0.042);
 
   for (var i = 0; i < 4; i++) {
     let fi = f32(i);
-    let z = fract(time * 0.065 + fi * 0.25);
+    // Dolly camera through depth slices as zoom changes (forward on zoom-in, backward on unzoom)
+    let z = fract(time * 0.065 + fi * 0.25 + zoomLog * 0.45);
     let sliceFade = sin(z * 3.14159265);
 
-    let slicePos = basePos - cursorCentered * (0.01 + z * 0.055);
-    let r = length(slicePos);
+    // Strong depth parallax: near smoke scales dramatically faster than far layers & moon
+    let sliceZoom = pow(zoom, mix(0.45, 2.35, z));
+    let slicePos = basePos / sliceZoom - cursorCentered * (0.02 + z * 0.16);
 
     let perspScale = mix(4.0, 0.75, z) * mix(0.65, 1.55, clamp((u.signal.x - 0.25) / 2.75, 0.0, 1.0));
     let drift = vec2f(fi * 3.7 + time * 0.025, fi * 2.3 - time * 0.02);
@@ -181,8 +248,9 @@ fn sampleSmoke(basePos: vec2f, cursorCentered: vec2f, time: f32) -> vec2f {
     let cloud = fbm(sp + warp * (1.1 + u.signal.x * 0.35));
     let cloudMask = clamp((cloud - 0.26) * 1.65, 0.0, 1.0);
 
-    let innerOpen = smoothstep(0.08 + z * 0.04, 0.3 + z * 0.14, r);
-    let outerFade = 1.0 - smoothstep(0.42 + z * 0.15, 0.92, r);
+    // Keep inner opening framed around the moon while outer fade stays full-screen at every zoom
+    let innerOpen = smoothstep(0.08 + z * 0.04, 0.3 + z * 0.14, rCel);
+    let outerFade = 1.0 - smoothstep(0.55 + z * 0.18, 1.15, rScreen);
     let wallMask = innerOpen * outerFade;
 
     let layerDensity = cloudMask * wallMask * sliceFade;
@@ -190,7 +258,7 @@ fn sampleSmoke(basePos: vec2f, cursorCentered: vec2f, time: f32) -> vec2f {
 
     // Nearest wisps drift softly across the center in front of the moon/sun
     let nearWeight = smoothstep(0.42, 0.86, z);
-    let centerVeil = (1.0 - smoothstep(0.0, 0.36, r)) * cloudMask * sliceFade * nearWeight;
+    let centerVeil = (1.0 - smoothstep(0.0, 0.36, rCel)) * cloudMask * sliceFade * nearWeight;
     nearSmoke += centerVeil * 0.55;
   }
 
@@ -254,9 +322,12 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
   let ditherScale = select(1.0, 2.0, bandMask > 0.28 || waveMask > 0.28);
   let dither = bayer4(floor(in.pos.xy / ditherScale));
 
+  let zoom = max(0.25, u.opts.w);
+  let celZoom = pow(zoom, 0.7);
+
   let wakeAtten = 1.0 - wakeFalloff * 0.55;
-  let smokePair = sampleSmoke(basePos, cursorCentered, time);
-  let rBase = length(basePos + cursorCentered * 0.018);
+  let smokePair = sampleSmoke(basePos, cursorCentered, time, zoom, celZoom);
+  let rBase = length(basePos / celZoom + cursorCentered * 0.042);
   // Atmospheric moonlight/sunlight scatter brightening the inner smoke walls
   let scatter = exp(-rBase * rBase * 12.0) * mix(0.5, 0.24, isLight);
   let smokeWithScatter = (smokePair.x * (1.0 + scatter) + smokePair.y * 0.35) * u.signal.y + waveMask * 0.34;
@@ -319,7 +390,7 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
   // Subtle small moon (dark) / airy sun with beams (light) veiled by near foreground smoke + VHS glitch
   let celGlitch = u.fgColor.w;
   let celSeed = u.cursor.w;
-  var celPos = centered + cursorCentered * 0.018;
+  var celPos = centered / celZoom + cursorCentered * 0.042;
   var celSliceTear = 0.0;
 
   if (celGlitch > 0.01) {
@@ -334,17 +405,11 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
 
   let celDither = bayer4(floor(in.pos.xy));
   let fgOcclusion = 1.0 - clamp(smokePair.y * 1.45, 0.0, 0.72);
-  let phaseAngle = u.opts.y * 6.2831853;
-  let realMoonDir = normalize(vec3f(sin(phaseAngle), -0.14, -cos(phaseAngle)));
-  let celLightDir = select(
-    realMoonDir,
-    normalize(realMoonDir + vec3f(cursorCentered.x * 0.5, cursorCentered.y * 0.5, 0.0)),
-    isPrism > 0.5
-  );
-  let celLum = sampleCelestial(celPos, time, isLight, celLightDir) * fgOcclusion;
+  let pupilType = u32(round(u.opts.y));
+  let celLum = sampleEyeball(celPos, cursorCentered, time, pupilType, isLight) * fgOcclusion;
   var celBit = step(celDither, celLum);
 
-  // During celestial glitch, break torn strips into compact 3x3 ASCII glyphs
+  // During glitch, break torn strips into compact 3x3 ASCII glyphs
   if (celGlitch > 0.08 && celLum > 0.14 && abs(celSliceTear) > 0.008) {
     let pxGrid = floor(in.pos.xy);
     let cellId = floor(pxGrid / 4.0);
@@ -354,17 +419,17 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
   }
 
   let celBaseAlpha = celBit * mix(
-    clamp(0.1 + celLum * 0.28, 0.0, 0.36),
-    clamp(0.05 + celLum * 0.18, 0.0, 0.22),
+    clamp(0.1 + celLum * 0.3, 0.0, 0.4),
+    clamp(0.08 + celLum * 0.26, 0.0, 0.34),
     isLight
   );
 
   if (isPrism > 0.5) {
     // Optical prism dispersion: luminous pearl core + warm/cool spectral split on rim & halo
     let dispDir = normalize(cursorCentered + vec2f(0.18, -0.12));
-    let disp = dispDir * 0.015;
-    let rLum = sampleCelestial(celPos + disp, time, isLight, celLightDir) * fgOcclusion;
-    let bLum = sampleCelestial(celPos - disp, time, isLight, celLightDir) * fgOcclusion;
+    let disp = dispDir * 0.014;
+    let rLum = sampleEyeball(celPos + disp, cursorCentered, time, pupilType, isLight) * fgOcclusion;
+    let bLum = sampleEyeball(celPos - disp, cursorCentered, time, pupilType, isLight) * fgOcclusion;
     let rBit = step(celDither, rLum);
     let bBit = step(celDither, bLum);
     let prismHit = max(celBit, max(rBit, bBit));
@@ -402,11 +467,11 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
     rgb = u.fgColor.rgb;
   }
 
-  // Obvious cyan/magenta RGB chromatic split on the moon/sun while glitching
+  // Obvious cyan/magenta RGB chromatic split on the eyeball while glitching
   if (celGlitch > 0.05) {
     let split = 0.024 * celGlitch;
-    let celCyan = sampleCelestial(celPos + vec2f(split, 0.0), time, isLight, celLightDir);
-    let celMag = sampleCelestial(celPos - vec2f(split, 0.0), time, isLight, celLightDir);
+    let celCyan = sampleEyeball(celPos + vec2f(split, 0.0), cursorCentered, time, pupilType, isLight);
+    let celMag = sampleEyeball(celPos - vec2f(split, 0.0), cursorCentered, time, pupilType, isLight);
     let cyanBit = max(0.0, step(celDither, celCyan) - celBit);
     let magBit = max(0.0, step(celDither, celMag) - celBit);
 
@@ -537,6 +602,15 @@ export function GpuBackdrop() {
         let celGlitchSeed = 0
         let celGlitchTimer = 0
         let themeWave = 0
+        let pupilType = 0
+
+        const readZoom = () => {
+          const z = Number(document.documentElement.dataset.vhsZoom)
+          return Number.isFinite(z) && z > 0 ? z : 1
+        }
+        let targetZoom = readZoom()
+        let introZooming = !reducedMotion.matches && !paused
+        let zoom = introZooming ? 0.4 : targetZoom
 
         let simTime = 0
         let lastNow = performance.now()
@@ -554,7 +628,7 @@ export function GpuBackdrop() {
               glitchBand2,
               glitchSeed,
             ),
-            opts: d.vec4f(isPrism, getMoonPhase(), themeWave, 0),
+            opts: d.vec4f(isPrism, pupilType, themeWave, zoom),
             signal: d.vec4f(signal.freq, signal.amp, signal.noise, 0),
           })
 
@@ -602,6 +676,12 @@ export function GpuBackdrop() {
           simTime += dt * speed
           cursorX += (targetCursorX - cursorX) * Math.min(1, dt * 8)
           cursorY += (targetCursorY - cursorY) * Math.min(1, dt * 8)
+          const zoomRate = introZooming ? 2.2 : 7
+          zoom += (targetZoom - zoom) * Math.min(1, dt * zoomRate)
+          if (Math.abs(targetZoom - zoom) < 0.002) {
+            zoom = targetZoom
+            introZooming = false
+          }
           wakeStrength = Math.max(0, wakeStrength - dt * 2.1)
           if (glitchStrength > 0) {
             glitchStrength = Math.max(0, glitchStrength - dt * 4.2)
@@ -661,12 +741,53 @@ export function GpuBackdrop() {
         const onVisibility = () => syncLoop(false)
         document.addEventListener('visibilitychange', onVisibility)
 
+        const isInteractiveTarget = (target: EventTarget | null) =>
+          target instanceof Element &&
+          Boolean(
+            target.closest(
+              'button, a, input, textarea, select, [role="dialog"], [role="slider"], [role="group"], nav',
+            ),
+          )
+
+        const isOverEye = (clientX: number, clientY: number) => {
+          const nx = clientX / Math.max(1, width)
+          const ny = clientY / Math.max(1, height)
+          const aspect = width / Math.max(1, height)
+          const celZoom = Math.pow(Math.max(0.25, zoom), 0.7)
+          const celX =
+            ((nx - 0.5) * aspect) / celZoom + (cursorX - 0.5) * aspect * 0.042
+          const celY = (ny - 0.5) / celZoom + (cursorY - 0.5) * 0.042
+          return Math.hypot(celX, celY) <= 0.095
+        }
+
+        let hoveringEye = false
+        const setEyeCursor = (next: boolean) => {
+          if (hoveringEye === next) return
+          hoveringEye = next
+          document.body.style.cursor = next ? 'pointer' : ''
+        }
+
         const onPointerMove = (e: PointerEvent) => {
           targetCursorX = e.clientX / Math.max(1, width)
           targetCursorY = e.clientY / Math.max(1, height)
           wakeStrength = Math.min(1, wakeStrength + 0.28)
+          setEyeCursor(!isInteractiveTarget(e.target) && isOverEye(e.clientX, e.clientY))
         }
+
+        const onClick = (e: MouseEvent) => {
+          if (e.button !== 0 || isInteractiveTarget(e.target)) return
+          if (!isOverEye(e.clientX, e.clientY)) return
+          pupilType = (pupilType + 1) % PUPIL_COUNT
+          if (shouldRunLoop()) {
+            celGlitchStrength = 0.85
+            celGlitchSeed = Math.random() * 100
+          } else {
+            drawOnce()
+          }
+        }
+
         window.addEventListener('pointermove', onPointerMove, { passive: true })
+        window.addEventListener('click', onClick)
 
         const triggerGlitch = () => {
           if (!shouldRunLoop()) return
@@ -714,9 +835,22 @@ export function GpuBackdrop() {
           signal = readVhsSignal()
           drawOnce()
         }
+        const onZoom = () => {
+          const next = readZoom()
+          if (next !== targetZoom) {
+            introZooming = false
+            targetZoom = next
+          }
+          if (!shouldRunLoop()) {
+            introZooming = false
+            zoom = targetZoom
+            drawOnce()
+          }
+        }
         window.addEventListener('vhs:burst', onBurst)
         window.addEventListener('vhs:theme-wave', onThemeWave)
         window.addEventListener('vhs:signal', onSignal)
+        window.addEventListener('vhs:zoom', onZoom)
 
         cleanup = () => {
           stopLoop()
@@ -725,12 +859,15 @@ export function GpuBackdrop() {
           window.removeEventListener('vhs:burst', onBurst)
           window.removeEventListener('vhs:theme-wave', onThemeWave)
           window.removeEventListener('vhs:signal', onSignal)
+          window.removeEventListener('vhs:zoom', onZoom)
           document.removeEventListener('visibilitychange', onVisibility)
           observer.disconnect()
           darkMedia.removeEventListener('change', refreshState)
           reducedMotion.removeEventListener('change', refreshState)
           window.removeEventListener('resize', resize)
           window.removeEventListener('pointermove', onPointerMove)
+          window.removeEventListener('click', onClick)
+          setEyeCursor(false)
           root.destroy()
         }
 

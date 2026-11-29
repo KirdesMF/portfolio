@@ -437,10 +437,27 @@ html[data-palette='prism'] {
   animation: vhs-rec-pulse calc(1.4s / var(--vhs-speed, 1)) ease-in-out infinite;
 }
 
+@keyframes vhs-sprite-play {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-100%, 0, 0);
+  }
+}
+
+.vhs-sprite-strip {
+  animation: vhs-sprite-play
+    calc(var(--sprite-duration, 1.8s) / var(--vhs-speed, 1))
+    steps(var(--sprite-frames, 8), end) infinite;
+  will-change: transform;
+}
+
 html[data-vhs='paused'],
 html[data-vhs='paused'] .text-boil,
 html[data-vhs='paused'] .vhs-scanlines,
-html[data-vhs='paused'] .vhs-rec-pulse {
+html[data-vhs='paused'] .vhs-rec-pulse,
+html[data-vhs='paused'] .vhs-sprite-strip {
   animation-play-state: paused;
 }
 
@@ -450,6 +467,7 @@ html[data-vhs='paused'] .vhs-rec-pulse {
   .text-boil-live,
   .vhs-scanlines,
   .vhs-rec-pulse,
+  .vhs-sprite-strip,
   .vhs-intro-exit,
   .vhs-cut-in,
   .vhs-glitch-pop,
