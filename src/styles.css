@@ -102,6 +102,8 @@ html[data-palette='prism'] {
   --animate-vhs-sprite: vhs-sprite-play
     calc(var(--sprite-duration, 1.8s) / var(--vhs-speed, 1))
     steps(var(--sprite-frames, 8), end) infinite;
+  --animate-vhs-marquee: vhs-marquee calc(9s / var(--vhs-speed, 1)) linear
+    infinite;
 
   @keyframes prism-cycle {
     from {
@@ -255,6 +257,15 @@ html[data-palette='prism'] {
     }
     to {
       transform: translate3d(-100%, 0, 0);
+    }
+  }
+
+  @keyframes vhs-marquee {
+    from {
+      transform: translate3d(0, 0, 0);
+    }
+    to {
+      transform: translate3d(-50%, 0, 0);
     }
   }
 }
@@ -433,7 +444,8 @@ html[data-vhs='paused'],
 html[data-vhs='paused'] .animate-boil,
 html[data-vhs='paused'] .vhs-scanlines,
 html[data-vhs='paused'] .animate-vhs-rec,
-html[data-vhs='paused'] .animate-vhs-sprite {
+html[data-vhs='paused'] .animate-vhs-sprite,
+html[data-vhs='paused'] .animate-vhs-marquee {
   animation-play-state: paused;
 }
 

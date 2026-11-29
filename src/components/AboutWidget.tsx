@@ -170,24 +170,29 @@ export function AboutWidget({
                   {locale === 'fr' ? (
                     <>
                       Découvrez mes projets open-source sur{' '}
-                      <a
-                        href="/github"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="hover-vhs text-foreground"
-                      >
-                        GitHub
-                      </a>
-                      . Retrouvez-moi sur{' '}
-                      <a
-                        href="/x"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="hover-vhs text-foreground"
-                      >
-                        X
-                      </a>
-                      ,{' '}
+                      <span className="whitespace-nowrap">
+                        <a
+                          href="/github"
+                          target="_blank"
+                          rel="noreferrer"
+                          className="hover-vhs text-foreground"
+                        >
+                          GitHub
+                        </a>
+                        .
+                      </span>{' '}
+                      Retrouvez-moi sur{' '}
+                      <span className="whitespace-nowrap">
+                        <a
+                          href="/x"
+                          target="_blank"
+                          rel="noreferrer"
+                          className="hover-vhs text-foreground"
+                        >
+                          X
+                        </a>
+                        ,
+                      </span>{' '}
                       <a
                         href="/linkedin"
                         target="_blank"
@@ -197,35 +202,42 @@ export function AboutWidget({
                         LinkedIn
                       </a>{' '}
                       ou{' '}
-                      <a
-                        href="mailto:hello@kirdes.me"
-                        className="hover-vhs text-foreground"
-                      >
-                        par email
-                      </a>
-                      .
+                      <span className="whitespace-nowrap">
+                        <a
+                          href="mailto:hello@kirdes.me"
+                          className="hover-vhs text-foreground"
+                        >
+                          par email
+                        </a>
+                        .
+                      </span>
                     </>
                   ) : (
                     <>
                       Browse my open-source projects on{' '}
-                      <a
-                        href="/github"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="hover-vhs text-foreground"
-                      >
-                        GitHub
-                      </a>
-                      . Find me on{' '}
-                      <a
-                        href="/x"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="hover-vhs text-foreground"
-                      >
-                        X
-                      </a>
-                      ,{' '}
+                      <span className="whitespace-nowrap">
+                        <a
+                          href="/github"
+                          target="_blank"
+                          rel="noreferrer"
+                          className="hover-vhs text-foreground"
+                        >
+                          GitHub
+                        </a>
+                        .
+                      </span>{' '}
+                      Find me on{' '}
+                      <span className="whitespace-nowrap">
+                        <a
+                          href="/x"
+                          target="_blank"
+                          rel="noreferrer"
+                          className="hover-vhs text-foreground"
+                        >
+                          X
+                        </a>
+                        ,
+                      </span>{' '}
                       <a
                         href="/linkedin"
                         target="_blank"
@@ -235,13 +247,15 @@ export function AboutWidget({
                         LinkedIn
                       </a>{' '}
                       or{' '}
-                      <a
-                        href="mailto:hello@kirdes.me"
-                        className="hover-vhs text-foreground"
-                      >
-                        email me
-                      </a>
-                      .
+                      <span className="whitespace-nowrap">
+                        <a
+                          href="mailto:hello@kirdes.me"
+                          className="hover-vhs text-foreground"
+                        >
+                          email me
+                        </a>
+                        .
+                      </span>
                     </>
                   )}
                 </p>

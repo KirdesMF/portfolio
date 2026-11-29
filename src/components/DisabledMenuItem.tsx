@@ -6,9 +6,15 @@ const FRAME_MS = 26
 
 interface DisabledMenuItemProps {
   label: string
+  open?: boolean
+  onClick?: () => void
 }
 
-export function DisabledMenuItem({ label }: DisabledMenuItemProps) {
+export function DisabledMenuItem({
+  label,
+  open = false,
+  onClick,
+}: DisabledMenuItemProps) {
   const [status, setStatus] = useState('')
   const statusRef = useRef('')
   const intervalRef = useRef<number | null>(null)
@@ -66,16 +72,29 @@ export function DisabledMenuItem({ label }: DisabledMenuItemProps) {
   }
 
   return (
-    <span
-      aria-disabled="true"
+    <button
+      type="button"
+      aria-expanded={open}
+      onClick={onClick}
       onMouseEnter={() => scrambleTo(HINT_TEXT)}
       onMouseLeave={() => scrambleTo('')}
-      className="flex cursor-not-allowed select-none items-center gap-2 text-foreground/35"
+      onFocus={() => scrambleTo(HINT_TEXT)}
+      onBlur={() => scrambleTo('')}
+      className={
+        open
+          ? 'group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch flex cursor-pointer items-center gap-1.5 uppercase text-foreground'
+          : 'group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch flex cursor-pointer items-center gap-1.5 uppercase text-foreground/45 transition-colors hover:text-foreground'
+      }
     >
-      <span className="vhs-cross">{label}</span>
+      <span className="vhs-strike">{label}</span>
+      {open && (
+        <span aria-hidden="true" className="text-foreground/50">
+          [*]
+        </span>
+      )}
       {status && (
         <span className="tabular-nums text-foreground/40">[{status}]</span>
       )}
-    </span>
+    </button>
   )
 }

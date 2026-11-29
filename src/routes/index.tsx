@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useHotkey } from '@tanstack/react-hotkeys'
 import { createFileRoute } from '@tanstack/react-router'
 import { AboutWidget } from '../components/AboutWidget'
+import { ComingSoonWidget } from '../components/ComingSoonWidget'
 import { CopyrightScramble } from '../components/CopyrightScramble'
 import { CopyEmailButton } from '../components/CopyEmailButton'
 import { DisabledMenuItem } from '../components/DisabledMenuItem'
@@ -105,8 +106,12 @@ function Home() {
   const [scopeOpen, setScopeOpen] = useState(false)
   const [bioOpen, setBioOpen] = useState(true)
   const [weatherOpen, setWeatherOpen] = useState(false)
+  const [labOpen, setLabOpen] = useState(false)
+  const [workOpen, setWorkOpen] = useState(false)
   const [showMousePos, setShowMousePos] = useState(true)
-  const [focusedWidget, setFocusedWidget] = useState<'bio' | 'osc' | 'wx'>('bio')
+  const [focusedWidget, setFocusedWidget] = useState<
+    'bio' | 'osc' | 'wx' | 'lab' | 'work'
+  >('bio')
 
   const toggleScope = () => {
     setScopeOpen((prev) => {
@@ -129,31 +134,44 @@ function Home() {
     })
   }
 
+  const toggleLab = () => {
+    setLabOpen((prev) => {
+      if (!prev) setFocusedWidget('lab')
+      return !prev
+    })
+  }
+
+  const toggleWork = () => {
+    setWorkOpen((prev) => {
+      if (!prev) setFocusedWidget('work')
+      return !prev
+    })
+  }
+
   useHotkey('S', toggleScope)
   useHotkey(
     'Escape',
     () => {
-      if (focusedWidget === 'wx' && weatherOpen) {
-        setWeatherOpen(false)
-        if (scopeOpen) setFocusedWidget('osc')
-        else if (bioOpen) setFocusedWidget('bio')
-      } else if (focusedWidget === 'osc' && scopeOpen) {
-        setScopeOpen(false)
-        if (weatherOpen) setFocusedWidget('wx')
-        else if (bioOpen) setFocusedWidget('bio')
-      } else if (focusedWidget === 'bio' && bioOpen) {
-        setBioOpen(false)
-        if (weatherOpen) setFocusedWidget('wx')
-        else if (scopeOpen) setFocusedWidget('osc')
-      } else if (weatherOpen) {
-        setWeatherOpen(false)
-      } else if (scopeOpen) {
-        setScopeOpen(false)
-      } else if (bioOpen) {
-        setBioOpen(false)
-      }
+      const openOrder: Array<{
+        key: 'bio' | 'osc' | 'wx' | 'lab' | 'work'
+        isOpen: boolean
+        close: () => void
+      }> = [
+        { key: 'bio', isOpen: bioOpen, close: () => setBioOpen(false) },
+        { key: 'osc', isOpen: scopeOpen, close: () => setScopeOpen(false) },
+        { key: 'wx', isOpen: weatherOpen, close: () => setWeatherOpen(false) },
+        { key: 'lab', isOpen: labOpen, close: () => setLabOpen(false) },
+        { key: 'work', isOpen: workOpen, close: () => setWorkOpen(false) },
+      ]
+      const target =
+        openOrder.find((w) => w.key === focusedWidget && w.isOpen) ??
+        openOrder.find((w) => w.isOpen)
+      if (!target) return
+      target.close()
+      const next = openOrder.find((w) => w.key !== target.key && w.isOpen)
+      if (next) setFocusedWidget(next.key)
     },
-    { enabled: scopeOpen || bioOpen || weatherOpen },
+    { enabled: scopeOpen || bioOpen || weatherOpen || labOpen || workOpen },
   )
 
   const targetPlayWord = paused ? 'PAUSE' : speed > 1 ? 'FF' : 'PLAY'
@@ -303,6 +321,22 @@ function Home() {
         onFocus={() => setFocusedWidget('wx')}
         onClose={() => setWeatherOpen(false)}
       />
+      <ComingSoonWidget
+        title="LAB"
+        open={labOpen}
+        focused={focusedWidget === 'lab'}
+        speed={speed}
+        onFocus={() => setFocusedWidget('lab')}
+        onClose={() => setLabOpen(false)}
+      />
+      <ComingSoonWidget
+        title="WORK"
+        open={workOpen}
+        focused={focusedWidget === 'work'}
+        speed={speed}
+        onFocus={() => setFocusedWidget('work')}
+        onClose={() => setWorkOpen(false)}
+      />
 
       {/* Top row: title + socials left, VCR play/pause + counter + artifact right */}
       <header className="animate-vhs-cut-in relative z-10 flex items-start justify-between">
@@ -363,8 +397,16 @@ function Home() {
                   </span>
                 )}
               </button>
-              <DisabledMenuItem label="LAB" />
-              <DisabledMenuItem label="WORK" />
+              <DisabledMenuItem
+                label="LAB"
+                open={labOpen}
+                onClick={toggleLab}
+              />
+              <DisabledMenuItem
+                label="WORK"
+                open={workOpen}
+                onClick={toggleWork}
+              />
             </nav>
           </div>
         </div>
