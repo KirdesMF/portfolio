@@ -9,7 +9,41 @@ import styleCss from '../styles.css?url'
 import { getLocale } from '../paraglide/runtime.js'
 import { m } from '../paraglide/messages.js'
 import { getPreferences } from '../lib/theme'
+import { REDIRECTS } from '../lib/redirects'
 import { VhsOverlay } from '../components/VhsOverlay'
+
+const SITE_DESCRIPTION =
+  'Cédric Gourville (kirdes) — Design-minded software engineer based in France crafting fullstack web apps, shaders & interactive motion.'
+
+const STRUCTURED_DATA = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Person',
+      '@id': 'https://kirdes.me/#person',
+      name: 'Cédric Gourville',
+      alternateName: 'kirdes',
+      url: 'https://kirdes.me',
+      email: 'mailto:hello@kirdes.me',
+      jobTitle: 'Software Engineer',
+      description: SITE_DESCRIPTION,
+      address: {
+        '@type': 'PostalAddress',
+        addressCountry: 'FR',
+      },
+      knowsLanguage: ['en', 'fr'],
+      sameAs: Object.values(REDIRECTS),
+    },
+    {
+      '@type': 'WebSite',
+      '@id': 'https://kirdes.me/#website',
+      name: 'KIRDES.ME',
+      url: 'https://kirdes.me',
+      author: { '@id': 'https://kirdes.me/#person' },
+      inLanguage: ['en', 'fr'],
+    },
+  ],
+})
 
 export const Route = createRootRoute({
   loader: () => getPreferences(),
@@ -18,8 +52,23 @@ export const Route = createRootRoute({
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
       { title: 'KIRDES.ME' },
+      { name: 'description', content: SITE_DESCRIPTION },
     ],
-    links: [{ rel: 'stylesheet', href: styleCss }],
+    links: [
+      { rel: 'stylesheet', href: styleCss },
+      {
+        rel: 'alternate',
+        type: 'text/plain',
+        href: '/llms.txt',
+        title: 'LLMs',
+      },
+    ],
+    scripts: [
+      {
+        type: 'application/ld+json',
+        children: STRUCTURED_DATA,
+      },
+    ],
   }),
   shellComponent: RootDocument,
   notFoundComponent: NotFound,

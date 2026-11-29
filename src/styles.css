@@ -58,6 +58,11 @@ html[data-palette='violet'] {
   --foreground: light-dark(oklch(0.34 0.12 295), oklch(0.82 0.135 298));
 }
 
+html[data-palette='riso'] {
+  --background: light-dark(oklch(0.965 0.022 88), oklch(0.18 0.045 266));
+  --foreground: light-dark(oklch(0.36 0.17 262), oklch(0.76 0.175 34));
+}
+
 html[data-palette='prism'] {
   --background: light-dark(oklch(0.98 0.004 260), oklch(0.16 0.012 265));
   --foreground: light-dark(

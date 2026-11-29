@@ -598,7 +598,7 @@ export function GpuBackdrop() {
         let targetCursorY = 0.5
         let wakeStrength = 0
         let idleTime = 0
-        let nextGlanceAt = 2.5
+        let nextGlanceAt = 5
 
         let glitchStrength = 0
         let glitchBand1 = 0.35
@@ -791,7 +791,7 @@ export function GpuBackdrop() {
 
         const onPointerMove = (e: PointerEvent) => {
           idleTime = 0
-          nextGlanceAt = 2.5
+          nextGlanceAt = 5
           targetCursorX = e.clientX / Math.max(1, width)
           targetCursorY = e.clientY / Math.max(1, height)
           wakeStrength = Math.min(1, wakeStrength + 0.28)
@@ -864,7 +864,7 @@ export function GpuBackdrop() {
           targetCursorY = nextY
           if (delta > 0.004) {
             idleTime = 0
-            nextGlanceAt = 2.5
+            nextGlanceAt = 5
             wakeStrength = Math.min(0.65, wakeStrength + delta * 1.8)
           }
         }
