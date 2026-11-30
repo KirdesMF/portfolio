@@ -223,8 +223,9 @@ fn sdArtifactShape(pIn: vec3f, artifactType: u32, spinY: f32, tiltX: f32) -> f32
     let dPavilion = rFacet * 0.722 - (q.y + 0.82) * 0.692;
     return max(dTop, max(dCrown, dPavilion));
   } else if (artifactType == 2u) {
-    // Octahedron / losange diamond
-    return (abs(q.x) + abs(q.y) * 0.86 + abs(q.z) - 0.92) * 0.57735027;
+    // Tall 8-facet octagonal crystal bipyramid / losange (8 faces top + 8 faces bottom)
+    let rOct = max(max(abs(q.x), abs(q.z)), (abs(q.x) + abs(q.z)) * 0.70710678);
+    return rOct * 0.825 + abs(q.y) * 0.565 - 0.64;
   } else if (artifactType == 3u) {
     // Round-base cone (matches the elliptical base on WireframeArtifact)
     let rCyl = length(q.xz);
@@ -251,12 +252,13 @@ fn sampleArtifact(
 
   let r = length(p);
   let halo = exp(-r * r * 46.0) * mix(0.16, 0.08, isLight);
-  if (r >= 0.115) {
+  if (r >= 0.125) {
     return halo;
   }
 
   let spinY = time * 0.6 + tanh(cursorCentered.x * 1.5) * 0.55;
-  let tiltX = 0.24 - tanh(cursorCentered.y * 1.5) * 0.42;
+  let baseTilt = select(0.24, 0.1, artifactType == 2u);
+  let tiltX = baseTilt - tanh(cursorCentered.y * 1.5) * 0.42;
 
   let ro = vec3f(p / 0.088, 2.2);
   let rd = vec3f(0.0, 0.0, -1.0);

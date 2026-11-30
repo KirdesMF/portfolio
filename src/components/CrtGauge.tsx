@@ -24,7 +24,7 @@ export function CrtGauge({
   min,
   max,
   step,
-  segments = 20,
+  segments = 16,
   onChange,
 }: CrtGaugeProps) {
   const trackRef = useRef<HTMLDivElement>(null)
@@ -100,7 +100,7 @@ export function CrtGauge({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onKeyDown={handleKeyDown}
-        className="group flex h-4 cursor-ew-resize select-none items-center gap-[3px] touch-none focus-visible:outline-none"
+        className="group flex h-4 cursor-ew-resize select-none items-center gap-[2px] touch-none focus-visible:outline-none"
       >
         {Array.from({ length: segments }, (_, i) => {
           const isFilled = i < filledCount
@@ -114,9 +114,9 @@ export function CrtGauge({
               <span
                 className={
                   isLeading
-                    ? 'block h-3 w-[3.5px] bg-foreground transition-colors'
+                    ? 'block h-3.5 w-full bg-foreground transition-colors'
                     : isFilled
-                      ? 'block h-3 w-[3.5px] bg-foreground/80 transition-colors group-hover:bg-foreground'
+                      ? 'block h-3.5 w-full bg-foreground/80 transition-colors group-hover:bg-foreground'
                       : 'block h-[2px] w-full bg-foreground/30 transition-colors group-hover:bg-foreground/45'
                 }
               />
