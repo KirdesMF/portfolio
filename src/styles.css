@@ -287,7 +287,7 @@ html[data-palette='prism'] {
 
   body {
     margin: 0;
-    @apply bg-background font-mono text-foreground antialiased;
+    @apply bg-background font-mono text-foreground antialiased select-none;
   }
 
   @supports not (view-transition-name: none) {

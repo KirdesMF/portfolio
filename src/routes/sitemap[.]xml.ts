@@ -1,0 +1,45 @@
+import { createFileRoute } from '@tanstack/react-router'
+
+const SITEMAP_XML = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset
+  xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+  xmlns:xhtml="http://www.w3.org/1999/xhtml"
+>
+  <url>
+    <loc>https://kirdes.me/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kirdes.me/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://kirdes.me/fr" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kirdes.me/" />
+    <changefreq>monthly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://kirdes.me/fr</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kirdes.me/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://kirdes.me/fr" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kirdes.me/" />
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://kirdes.me/llms.txt</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>
+</urlset>
+`
+
+export const Route = createFileRoute('/sitemap.xml')({
+  server: {
+    handlers: {
+      GET: () =>
+        new Response(SITEMAP_XML, {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/xml; charset=utf-8',
+            'Cache-Control': 'public, max-age=3600',
+          },
+        }),
+    },
+  },
+})

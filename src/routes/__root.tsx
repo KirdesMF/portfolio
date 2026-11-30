@@ -12,34 +12,77 @@ import { getPreferences } from '../lib/theme'
 import { REDIRECTS } from '../lib/redirects'
 import { VhsOverlay } from '../components/VhsOverlay'
 
-const SITE_DESCRIPTION =
-  'Cédric Gourville (kirdes) — Design-minded software engineer based in France crafting fullstack web apps, shaders & interactive motion.'
+const SITE_URL = 'https://kirdes.me'
+const OG_IMAGE_URL = `${SITE_URL}/og.jpg`
+
+const SEO_COPY = {
+  en: {
+    title: 'KIRDES.ME — Cédric Gourville | Software & Design Engineer',
+    description:
+      'Cédric Gourville (kirdes) — Design-minded software engineer based in France crafting fullstack web & mobile apps with mindful, interactive motion.',
+    ogLocale: 'en_US',
+    ogLocaleAlternate: 'fr_FR',
+    ogImageAlt:
+      'KIRDES.ME — Cédric Gourville, Software & Design Engineer CRT portfolio',
+    canonical: `${SITE_URL}/`,
+  },
+  fr: {
+    title: 'KIRDES.ME — Cédric Gourville | Ingénieur Software & Design',
+    description:
+      'Cédric Gourville (kirdes) — Ingénieur logiciel basé en France, concevant des apps web & mobiles fullstack avec un motion soigné et interactif.',
+    ogLocale: 'fr_FR',
+    ogLocaleAlternate: 'en_US',
+    ogImageAlt:
+      'KIRDES.ME — Cédric Gourville, portfolio CRT Ingénieur Software & Design',
+    canonical: `${SITE_URL}/fr`,
+  },
+} as const
 
 const STRUCTURED_DATA = JSON.stringify({
   '@context': 'https://schema.org',
   '@graph': [
     {
       '@type': 'Person',
-      '@id': 'https://kirdes.me/#person',
+      '@id': `${SITE_URL}/#person`,
       name: 'Cédric Gourville',
       alternateName: 'kirdes',
-      url: 'https://kirdes.me',
+      url: SITE_URL,
+      image: OG_IMAGE_URL,
       email: 'mailto:hello@kirdes.me',
-      jobTitle: 'Software Engineer',
-      description: SITE_DESCRIPTION,
+      jobTitle: 'Software & Design Engineer',
+      description: SEO_COPY.en.description,
       address: {
         '@type': 'PostalAddress',
         addressCountry: 'FR',
       },
       knowsLanguage: ['en', 'fr'],
+      knowsAbout: [
+        'TypeScript',
+        'React',
+        'TanStack Start',
+        'Fullstack Web Development',
+        'Mobile Apps',
+        'Design Engineering',
+        'Frontend Architecture',
+        'Interactive Motion',
+      ],
       sameAs: Object.values(REDIRECTS),
     },
     {
       '@type': 'WebSite',
-      '@id': 'https://kirdes.me/#website',
+      '@id': `${SITE_URL}/#website`,
       name: 'KIRDES.ME',
-      url: 'https://kirdes.me',
-      author: { '@id': 'https://kirdes.me/#person' },
+      url: SITE_URL,
+      author: { '@id': `${SITE_URL}/#person` },
+      inLanguage: ['en', 'fr'],
+    },
+    {
+      '@type': 'ProfilePage',
+      '@id': `${SITE_URL}/#profilepage`,
+      url: SITE_URL,
+      name: SEO_COPY.en.title,
+      isPartOf: { '@id': `${SITE_URL}/#website` },
+      mainEntity: { '@id': `${SITE_URL}/#person` },
       inLanguage: ['en', 'fr'],
     },
   ],
@@ -47,29 +90,73 @@ const STRUCTURED_DATA = JSON.stringify({
 
 export const Route = createRootRoute({
   loader: () => getPreferences(),
-  head: () => ({
-    meta: [
-      { charSet: 'utf-8' },
-      { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: 'KIRDES.ME' },
-      { name: 'description', content: SITE_DESCRIPTION },
-    ],
-    links: [
-      { rel: 'stylesheet', href: styleCss },
-      {
-        rel: 'alternate',
-        type: 'text/plain',
-        href: '/llms.txt',
-        title: 'LLMs',
-      },
-    ],
-    scripts: [
-      {
-        type: 'application/ld+json',
-        children: STRUCTURED_DATA,
-      },
-    ],
-  }),
+  head: () => {
+    const locale = getLocale() === 'fr' ? 'fr' : 'en'
+    const seo = SEO_COPY[locale]
+
+    return {
+      meta: [
+        { charSet: 'utf-8' },
+        { name: 'viewport', content: 'width=device-width, initial-scale=1' },
+        { title: seo.title },
+        { name: 'description', content: seo.description },
+        { name: 'author', content: 'Cédric Gourville' },
+        { name: 'robots', content: 'index, follow' },
+        {
+          name: 'theme-color',
+          content: '#ffffff',
+          media: '(prefers-color-scheme: light)',
+        },
+        {
+          name: 'theme-color',
+          content: '#1c1c1c',
+          media: '(prefers-color-scheme: dark)',
+        },
+        // Open Graph
+        { property: 'og:type', content: 'website' },
+        { property: 'og:site_name', content: 'KIRDES.ME' },
+        { property: 'og:title', content: seo.title },
+        { property: 'og:description', content: seo.description },
+        { property: 'og:url', content: seo.canonical },
+        { property: 'og:locale', content: seo.ogLocale },
+        { property: 'og:locale:alternate', content: seo.ogLocaleAlternate },
+        { property: 'og:image', content: OG_IMAGE_URL },
+        { property: 'og:image:type', content: 'image/jpeg' },
+        { property: 'og:image:width', content: '1200' },
+        { property: 'og:image:height', content: '630' },
+        { property: 'og:image:alt', content: seo.ogImageAlt },
+        // Twitter / X Card
+        { name: 'twitter:card', content: 'summary_large_image' },
+        { name: 'twitter:site', content: '@kirdes_me' },
+        { name: 'twitter:creator', content: '@kirdes_me' },
+        { name: 'twitter:title', content: seo.title },
+        { name: 'twitter:description', content: seo.description },
+        { name: 'twitter:image', content: OG_IMAGE_URL },
+        { name: 'twitter:image:alt', content: seo.ogImageAlt },
+      ],
+      links: [
+        { rel: 'stylesheet', href: styleCss },
+        { rel: 'canonical', href: seo.canonical },
+        { rel: 'alternate', hrefLang: 'en', href: `${SITE_URL}/` },
+        { rel: 'alternate', hrefLang: 'fr', href: `${SITE_URL}/fr` },
+        { rel: 'alternate', hrefLang: 'x-default', href: `${SITE_URL}/` },
+        { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+        { rel: 'manifest', href: '/site.webmanifest' },
+        {
+          rel: 'alternate',
+          type: 'text/plain',
+          href: '/llms.txt',
+          title: 'LLMs',
+        },
+      ],
+      scripts: [
+        {
+          type: 'application/ld+json',
+          children: STRUCTURED_DATA,
+        },
+      ],
+    }
+  },
   shellComponent: RootDocument,
   notFoundComponent: NotFound,
 })

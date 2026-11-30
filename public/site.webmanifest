@@ -1,0 +1,17 @@
+{
+  "name": "KIRDES.ME — Cédric Gourville",
+  "short_name": "KIRDES.ME",
+  "description": "Design-minded software engineer based in France crafting fullstack web & mobile apps with mindful, interactive motion.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1c1c1c",
+  "theme_color": "#1c1c1c",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

@@ -43,8 +43,44 @@ export function AboutWidget() {
         <div className="flex min-w-0 flex-1 flex-col gap-2 normal-case leading-relaxed tracking-normal text-foreground/75">
           <p>
             {locale === 'fr'
-              ? 'Ingénieur logiciel basé en France. Je conçois des interfaces web fullstack, des shaders et du motion interactif.'
-              : 'Design-minded software engineer based in France. Crafting fullstack web apps, shaders & interactive motion.'}
+              ? 'Ingénieur logiciel basé en France. Je conçois des apps web & mobiles fullstack avec un motion soigné et interactif.'
+              : 'Design-minded software engineer based in France. Crafting fullstack web & mobile apps with mindful, interactive motion.'}
+          </p>
+          <p className="text-foreground/65">
+            {locale === 'fr' ? (
+              <>
+                Précédemment développeur frontend chez{' '}
+                <span className="whitespace-nowrap">
+                  <a
+                    href="https://www.assessfirst.com/"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hover-vhs text-foreground underline decoration-foreground/40 underline-offset-2 transition-colors hover:decoration-foreground"
+                  >
+                    AssessFirst
+                  </a>
+                  ,
+                </span>{' '}
+                je recherche ma prochaine opportunité en CDI ou en freelance.
+              </>
+            ) : (
+              <>
+                Previously Frontend Engineer at{' '}
+                <span className="whitespace-nowrap">
+                  <a
+                    href="https://www.assessfirst.com/"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hover-vhs text-foreground underline decoration-foreground/40 underline-offset-2 transition-colors hover:decoration-foreground"
+                  >
+                    AssessFirst
+                  </a>
+                  ,
+                </span>{' '}
+                I&apos;m looking for my next full-time role or freelance
+                mission.
+              </>
+            )}
           </p>
           <p className="text-foreground/65">
             {locale === 'fr' ? (
@@ -55,7 +91,7 @@ export function AboutWidget() {
                     href="/github"
                     target="_blank"
                     rel="noreferrer"
-                    className="hover-vhs text-foreground"
+                    className="hover-vhs text-foreground underline decoration-foreground/40 underline-offset-2 transition-colors hover:decoration-foreground"
                   >
                     GitHub
                   </a>
@@ -67,7 +103,7 @@ export function AboutWidget() {
                     href="/x"
                     target="_blank"
                     rel="noreferrer"
-                    className="hover-vhs text-foreground"
+                    className="hover-vhs text-foreground underline decoration-foreground/40 underline-offset-2 transition-colors hover:decoration-foreground"
                   >
                     X
                   </a>
@@ -77,7 +113,7 @@ export function AboutWidget() {
                   href="/linkedin"
                   target="_blank"
                   rel="noreferrer"
-                  className="hover-vhs text-foreground"
+                  className="hover-vhs text-foreground underline decoration-foreground/40 underline-offset-2 transition-colors hover:decoration-foreground"
                 >
                   LinkedIn
                 </a>{' '}
@@ -85,7 +121,7 @@ export function AboutWidget() {
                 <span className="whitespace-nowrap">
                   <a
                     href="mailto:hello@kirdes.me"
-                    className="hover-vhs text-foreground"
+                    className="hover-vhs text-foreground underline decoration-foreground/40 underline-offset-2 transition-colors hover:decoration-foreground"
                   >
                     par email
                   </a>
@@ -100,7 +136,7 @@ export function AboutWidget() {
                     href="/github"
                     target="_blank"
                     rel="noreferrer"
-                    className="hover-vhs text-foreground"
+                    className="hover-vhs text-foreground underline decoration-foreground/40 underline-offset-2 transition-colors hover:decoration-foreground"
                   >
                     GitHub
                   </a>
@@ -112,7 +148,7 @@ export function AboutWidget() {
                     href="/x"
                     target="_blank"
                     rel="noreferrer"
-                    className="hover-vhs text-foreground"
+                    className="hover-vhs text-foreground underline decoration-foreground/40 underline-offset-2 transition-colors hover:decoration-foreground"
                   >
                     X
                   </a>
@@ -122,7 +158,7 @@ export function AboutWidget() {
                   href="/linkedin"
                   target="_blank"
                   rel="noreferrer"
-                  className="hover-vhs text-foreground"
+                  className="hover-vhs text-foreground underline decoration-foreground/40 underline-offset-2 transition-colors hover:decoration-foreground"
                 >
                   LinkedIn
                 </a>{' '}
@@ -130,7 +166,7 @@ export function AboutWidget() {
                 <span className="whitespace-nowrap">
                   <a
                     href="mailto:hello@kirdes.me"
-                    className="hover-vhs text-foreground"
+                    className="hover-vhs text-foreground underline decoration-foreground/40 underline-offset-2 transition-colors hover:decoration-foreground"
                   >
                     email me
                   </a>

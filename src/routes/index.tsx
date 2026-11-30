@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useHotkey } from '@tanstack/react-hotkeys'
 import { createFileRoute } from '@tanstack/react-router'
+import { createServerFn } from '@tanstack/react-start'
 import { useStore } from '@tanstack/react-store'
 import { AudioMeterButton } from '../components/AudioMeterButton'
-import { CopyrightScramble } from '../components/CopyrightScramble'
 import { CopyEmailButton } from '../components/CopyEmailButton'
 import { DisabledMenuItem } from '../components/DisabledMenuItem'
 import { GlitchGraffiti } from '../components/GlitchGraffiti'
@@ -152,13 +152,20 @@ function WeatherToggleButton({ weather }: { weather: WeatherData | null }) {
   )
 }
 
+const getServerYear = createServerFn({ method: 'GET' }).handler(() =>
+  new Date().getFullYear(),
+)
+
 export const Route = createFileRoute('/')({
-  loader: () => getWeather(),
+  loader: async () => {
+    const [weather, year] = await Promise.all([getWeather(), getServerYear()])
+    return { weather, year }
+  },
   component: Home,
 })
 
 function Home() {
-  const weather = Route.useLoaderData()
+  const { weather, year } = Route.useLoaderData()
   const paused = useStore(desktopStore, (s) => s.paused)
   const hasOpenWidget = useStore(desktopStore, (s) =>
     Object.values(s.widgets).some(Boolean),
@@ -210,7 +217,7 @@ function Home() {
       <MousePosition glitching={glitchSlot === 5} />
       <WidgetDock weather={weather} />
 
-      {/* Top row: title + socials left, VCR play/pause + counter + artifact right */}
+      {/* Top row: title + socials left, status counter + viewport stats + artifact right */}
       <header className="animate-vhs-cut-in relative z-10 flex items-start justify-between gap-3">
         <div
           className={[
@@ -267,17 +274,10 @@ function Home() {
         <div className="flex shrink-0 flex-col items-end gap-2">
           <div className={glitchSlot === 1 ? 'animate-vhs-glitch' : undefined}>
             <div className="animate-boil flex flex-col items-end gap-1 text-right">
-              <div className="flex items-center gap-2 sm:gap-2.5">
-                <PlayTransportButton />
-                <SineWaveButton />
-              </div>
               <TapeCounter />
               <div className="hidden sm:block">
                 <ViewportStats />
               </div>
-              <ZoomControl />
-              <CursorToggleButton />
-              <AudioMeterButton />
             </div>
           </div>
           <div className="hidden sm:block">
@@ -286,7 +286,7 @@ function Home() {
         </div>
       </header>
 
-      {/* Bottom row: left controls, right live info */}
+      {/* Bottom row: left controls & settings, right live info */}
       <footer className="animate-vhs-cut-in relative z-10 flex items-end justify-between gap-3 sm:gap-6">
         <div
           className={[
@@ -295,9 +295,18 @@ function Home() {
           ].join(' ')}
         >
           <div className="animate-boil flex flex-col items-start gap-1 sm:gap-1.5">
-            <LocaleToggle />
-            <ThemeToggle />
-            <PaletteToggle />
+            <div className="flex items-center gap-2 sm:gap-2.5">
+              <PlayTransportButton />
+              <SineWaveButton />
+            </div>
+            <AudioMeterButton />
+            <ZoomControl />
+            <CursorToggleButton />
+            <div className="mt-1 flex flex-col items-start gap-1 sm:mt-1.5 sm:gap-1.5">
+              <LocaleToggle />
+              <ThemeToggle />
+              <PaletteToggle />
+            </div>
           </div>
         </div>
 
@@ -315,7 +324,9 @@ function Home() {
             <span className="whitespace-nowrap tabular-nums text-foreground/45">
               {COORDINATES}
             </span>
-            <CopyrightScramble />
+            <span className="whitespace-nowrap tabular-nums text-foreground/45">
+              © {year} CEDRIC GOURVILLE
+            </span>
           </div>
         </div>
       </footer>

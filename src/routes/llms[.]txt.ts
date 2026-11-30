@@ -3,14 +3,15 @@ import { REDIRECTS } from '../lib/redirects'
 
 const LLMS_TXT = `# KIRDES.ME — Cédric Gourville
 
-> Design-minded software engineer based in France. Crafting fullstack web apps, shaders, and interactive motion.
+> Design-minded software engineer based in France. Crafting fullstack web & mobile apps with mindful, interactive motion.
 
 ## About
 
 - Name: Cédric Gourville (kirdes)
 - Role: Software Engineer / Design Engineer / Fullstack Engineer / Creative Developer
+- Experience: Previously Frontend Engineer at AssessFirst (3 years)
 - Location: France (Europe/Paris timezone)
-- Status: Available for work & collaborations
+- Status: Looking for next full-time role or freelance mission
 - Languages: English, French
 
 ## Links
