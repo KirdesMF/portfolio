@@ -15,6 +15,7 @@ const BackdropUniforms = d.struct({
   glitch: d.vec4f, // strength (0..1), band1Y, band2Y, seed
   opts: d.vec4f, // isPrism (0 or 1), pupilType (0..5), themeWave (0..1), zoom
   signal: d.vec4f, // freq, amp, noise, 0
+  magnet: d.vec4f, // normX, normY, strength (0..1), degaussPhase (0..1)
 })
 
 const SHADER_WGSL = /* wgsl */ `
@@ -25,6 +26,7 @@ struct BackdropUniforms {
   glitch: vec4f,
   opts: vec4f,
   signal: vec4f,
+  magnet: vec4f,
 };
 
 @group(0) @binding(0) var<uniform> u: BackdropUniforms;
@@ -323,9 +325,44 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
     wavePush = radialDir * (waveMask * 0.075);
   }
 
-  let basePos = centered + (wakeDir * 0.045 + wakeSwirl * 0.03) * wakeFalloff - wavePush;
+  // CRT Magnet + Degauss beam deflection (click & drag on background)
+  let magPos = vec2f((u.magnet.x - 0.5) * aspect, u.magnet.y - 0.5);
+  let magStrength = u.magnet.z;
+  let degPhase = u.magnet.w;
+  let toMag = centered - magPos;
+  let magDist = length(toMag);
+  let magDir = toMag / max(magDist, 0.001);
+  let magTang = vec2f(-magDir.y, magDir.x);
 
-  let ditherScale = select(1.0, 2.0, bandMask > 0.28 || waveMask > 0.28);
+  var magField = 0.0;
+  var magWarp = vec2f(0.0, 0.0);
+  var magRing = 0.0;
+  if (magStrength > 0.001) {
+    magField = exp(-magDist * magDist * 8.5) * magStrength;
+    let poleSmooth = smoothstep(0.0, 0.065, magDist);
+    // Lorentz pull + subtle vortex twist around the magnet pole
+    magWarp = (-magDir * 0.11 + magTang * 0.06) * magField * poleSmooth;
+    // Crisp magnetic field ring so the effect reads clearly even over sparse background
+    let ringDelta = magDist - (0.085 + 0.015 * sin(time * 7.0));
+    magRing = exp(-ringDelta * ringDelta * 420.0) * magStrength;
+  }
+
+  var degRing = 0.0;
+  var degWarp = vec2f(0.0, 0.0);
+  if (degPhase > 0.001) {
+    let degDecay = (1.0 - degPhase) * (1.0 - degPhase);
+    let degRadius = degPhase * 1.15;
+    let dRing = magDist - degRadius;
+    degRing = exp(-dRing * dRing * 48.0) * degDecay;
+    let wobble = sin(degPhase * 30.0 - magDist * 14.0) * degDecay;
+    degWarp = magDir * (degRing * 0.065 + wobble * 0.018) + vec2f(wobble * 0.022, 0.0);
+  }
+
+  let crtWarp = magWarp + degWarp;
+  let warpedCentered = centered + crtWarp;
+  let basePos = warpedCentered + (wakeDir * 0.045 + wakeSwirl * 0.03) * wakeFalloff - wavePush;
+
+  let ditherScale = select(1.0, 2.0, bandMask > 0.28 || waveMask > 0.28 || degRing > 0.24);
   let dither = bayer4(floor(in.pos.xy / ditherScale));
 
   let zoom = max(0.25, u.opts.w);
@@ -336,7 +373,8 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
   let rBase = length(basePos / celZoom + cursorCentered * 0.055);
   // Atmospheric moonlight/sunlight scatter brightening the inner smoke walls
   let scatter = exp(-rBase * rBase * 12.0) * mix(0.5, 0.24, isLight);
-  let smokeWithScatter = (smokePair.x * (1.0 + scatter) + smokePair.y * 0.35) * u.signal.y + waveMask * 0.34;
+  let magGlow = magRing * 0.42 + magField * 0.18 + degRing * 0.36;
+  let smokeWithScatter = (smokePair.x * (1.0 + scatter) + smokePair.y * 0.35) * u.signal.y + waveMask * 0.34 + magGlow;
   let luminance = clamp(smokeWithScatter * wakeAtten, 0.0, 1.0);
   var bit = step(dither, luminance);
 
@@ -393,10 +431,19 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
     }
   }
 
+  // CRT Magnet & Degauss phosphor purity misconvergence (spectral R/G/B rainbow shift)
+  let purityAmt = clamp(magField * 0.85 + magRing * 0.95 + degRing * 0.9, 0.0, 1.0);
+  if (purityAmt > 0.04 && bit > 0.5) {
+    let purityPhase = atan2(toMag.y, toMag.x) * 0.15915494 + magDist * 2.4 - time * 0.25;
+    let purityRgb = prismRgb(purityPhase, isLight);
+    rgb = mix(rgb, purityRgb, purityAmt * mix(0.82, 0.72, isLight));
+    alpha = min(0.48, alpha * (1.0 + purityAmt * 0.35));
+  }
+
   // Subtle small moon (dark) / airy sun with beams (light) veiled by near foreground smoke + VHS glitch
   let celGlitch = u.fgColor.w;
   let celSeed = u.cursor.w;
-  var celPos = centered / celZoom + cursorCentered * 0.055;
+  var celPos = warpedCentered / celZoom + cursorCentered * 0.055;
   var celSliceTear = 0.0;
 
   if (celGlitch > 0.01) {
@@ -473,20 +520,24 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
     rgb = u.fgColor.rgb;
   }
 
-  // Obvious cyan/magenta RGB chromatic split on the eyeball while glitching
-  if (celGlitch > 0.05) {
-    let split = 0.024 * celGlitch;
-    let celCyan = sampleEyeball(celPos + vec2f(split, 0.0), cursorCentered, time, pupilType, isLight);
-    let celMag = sampleEyeball(celPos - vec2f(split, 0.0), cursorCentered, time, pupilType, isLight);
+  // Obvious cyan/magenta RGB chromatic split on the eyeball while glitching or under CRT magnet/degauss
+  let eyeChroma = max(celGlitch, clamp(magField * 1.15 + degRing * 1.2, 0.0, 1.0));
+  if (eyeChroma > 0.05) {
+    let split = 0.024 * eyeChroma;
+    let splitAxis = select(vec2f(1.0, 0.0), magDir, magField + degRing > celGlitch);
+    let celCyan = sampleEyeball(celPos + splitAxis * split, cursorCentered, time, pupilType, isLight);
+    let celMag = sampleEyeball(celPos - splitAxis * split, cursorCentered, time, pupilType, isLight);
     let cyanBit = max(0.0, step(celDither, celCyan) - celBit);
     let magBit = max(0.0, step(celDither, celMag) - celBit);
 
     if (cyanBit > 0.5) {
-      rgb = mix(rgb, vec3f(0.22, 0.9, 0.98), 0.85);
-      alpha = max(alpha, 0.42 * celGlitch);
+      let cyanCol = mix(vec3f(0.22, 0.9, 0.98), vec3f(0.08, 0.52, 0.78), isLight);
+      rgb = mix(rgb, cyanCol, 0.85);
+      alpha = max(alpha, 0.42 * eyeChroma);
     } else if (magBit > 0.5) {
-      rgb = mix(rgb, vec3f(0.98, 0.3, 0.56), 0.85);
-      alpha = max(alpha, 0.42 * celGlitch);
+      let magCol = mix(vec3f(0.98, 0.3, 0.56), vec3f(0.84, 0.16, 0.42), isLight);
+      rgb = mix(rgb, magCol, 0.85);
+      alpha = max(alpha, 0.42 * eyeChroma);
     }
   }
 
@@ -612,6 +663,21 @@ export function GpuBackdrop() {
         let themeWave = 0
         let pupilType = 0
 
+        // CRT Magnet + Degauss state
+        let magnetActive = false
+        let magnetPointerId: number | null = null
+        let magnetDownX = 0
+        let magnetDownY = 0
+        let magnetDownTime = 0
+        let magnetMoved = false
+        let suppressNextClick = false
+        let magnetX = 0.5
+        let magnetY = 0.5
+        let magnetTargetX = 0.5
+        let magnetTargetY = 0.5
+        let magnetStrength = 0
+        let degaussPhase = 0
+
         const readZoom = () => {
           const z = Number(document.documentElement.dataset.vhsZoom)
           return Number.isFinite(z) && z > 0 ? z : 1
@@ -638,6 +704,7 @@ export function GpuBackdrop() {
             ),
             opts: d.vec4f(isPrism, pupilType, themeWave, zoom),
             signal: d.vec4f(signal.freq, signal.amp, signal.noise, 0),
+            magnet: d.vec4f(magnetX, magnetY, magnetStrength, degaussPhase),
           })
 
           const encoder = device.createCommandEncoder()
@@ -715,6 +782,17 @@ export function GpuBackdrop() {
             themeWave += dt * 1.45
             if (themeWave >= 1) themeWave = 0
           }
+          if (magnetActive) {
+            magnetX += (magnetTargetX - magnetX) * Math.min(1, dt * 18)
+            magnetY += (magnetTargetY - magnetY) * Math.min(1, dt * 18)
+            magnetStrength = Math.min(1, magnetStrength + dt * 8.5)
+          } else if (magnetStrength > 0) {
+            magnetStrength = Math.max(0, magnetStrength - dt * 9.5)
+          }
+          if (degaussPhase > 0) {
+            degaussPhase += dt * 1.65
+            if (degaussPhase >= 1) degaussPhase = 0
+          }
 
           drawOnce()
         }
@@ -749,6 +827,10 @@ export function GpuBackdrop() {
           speed = Number(document.documentElement.dataset.vhsSpeed) || 1
           isLight = readIsLight()
           isPrism = document.documentElement.dataset.palette === 'prism' ? 1 : 0
+          if (paused || reducedMotion.matches) {
+            magnetActive = false
+            magnetPointerId = null
+          }
           syncLoop(true)
         }
 
@@ -789,16 +871,79 @@ export function GpuBackdrop() {
           document.body.style.cursor = next ? 'pointer' : ''
         }
 
+        const releaseMagnet = () => {
+          if (!magnetActive) return
+          const heldMs = performance.now() - magnetDownTime
+          const shouldDegauss =
+            magnetStrength > 0.14 && (magnetMoved || heldMs > 160)
+          if (magnetMoved || heldMs > 220) {
+            suppressNextClick = true
+          }
+          magnetActive = false
+          magnetPointerId = null
+          if (shouldDegauss && shouldRunLoop()) {
+            degaussPhase = 0.001
+            vhsAudio.playDegauss()
+          }
+        }
+
+        const onPointerDown = (e: PointerEvent) => {
+          if (e.button !== 0 || isInteractiveTarget(e.target)) return
+          if (!shouldRunLoop()) return
+          magnetActive = true
+          magnetPointerId = e.pointerId
+          magnetDownX = e.clientX
+          magnetDownY = e.clientY
+          magnetDownTime = performance.now()
+          magnetMoved = false
+          suppressNextClick = false
+          const nx = e.clientX / Math.max(1, width)
+          const ny = e.clientY / Math.max(1, height)
+          magnetTargetX = nx
+          magnetTargetY = ny
+          if (magnetStrength < 0.05) {
+            magnetX = nx
+            magnetY = ny
+          }
+          degaussPhase = 0
+        }
+
         const onPointerMove = (e: PointerEvent) => {
           idleTime = 0
           nextGlanceAt = 5
-          targetCursorX = e.clientX / Math.max(1, width)
-          targetCursorY = e.clientY / Math.max(1, height)
+          const nx = e.clientX / Math.max(1, width)
+          const ny = e.clientY / Math.max(1, height)
+          targetCursorX = nx
+          targetCursorY = ny
           wakeStrength = Math.min(1, wakeStrength + 0.28)
-          setEyeCursor(!isInteractiveTarget(e.target) && isOverEye(e.clientX, e.clientY))
+          if (magnetActive && e.pointerId === magnetPointerId) {
+            magnetTargetX = nx
+            magnetTargetY = ny
+            if (
+              !magnetMoved &&
+              Math.hypot(e.clientX - magnetDownX, e.clientY - magnetDownY) > 6
+            ) {
+              magnetMoved = true
+            }
+          }
+          setEyeCursor(
+            !magnetActive &&
+              !isInteractiveTarget(e.target) &&
+              isOverEye(e.clientX, e.clientY),
+          )
+        }
+
+        const onPointerUp = (e: PointerEvent) => {
+          if (magnetActive && e.pointerId === magnetPointerId) {
+            releaseMagnet()
+          }
         }
 
         const onClick = (e: MouseEvent) => {
+          if (suppressNextClick) {
+            suppressNextClick = false
+            return
+          }
           if (e.button !== 0 || isInteractiveTarget(e.target)) return
           if (!isOverEye(e.clientX, e.clientY)) return
           pupilType = (pupilType + 1) % PUPIL_COUNT
@@ -811,7 +956,11 @@ export function GpuBackdrop() {
           }
         }
 
+        window.addEventListener('pointerdown', onPointerDown, { passive: true })
         window.addEventListener('pointermove', onPointerMove, { passive: true })
+        window.addEventListener('pointerup', onPointerUp, { passive: true })
+        window.addEventListener('pointercancel', onPointerUp, { passive: true })
+        window.addEventListener('blur', releaseMagnet)
         window.addEventListener('click', onClick)
 
         // Mobile gyroscope tilt -> drives 3D smoke depth-parallax & eyeball gaze
@@ -988,7 +1137,11 @@ export function GpuBackdrop() {
           darkMedia.removeEventListener('change', refreshState)
           reducedMotion.removeEventListener('change', refreshState)
           window.removeEventListener('resize', resize)
+          window.removeEventListener('pointerdown', onPointerDown)
           window.removeEventListener('pointermove', onPointerMove)
+          window.removeEventListener('pointerup', onPointerUp)
+          window.removeEventListener('pointercancel', onPointerUp)
+          window.removeEventListener('blur', releaseMagnet)
           window.removeEventListener('click', onClick)
           removeGyroUnlock?.()
           if (gyroAttached) {

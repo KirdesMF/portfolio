@@ -90,6 +90,29 @@ function BioMenuButton() {
   )
 }
 
+function StatusMenuButton() {
+  const open = useStore(desktopStore, (s) => s.widgets.status)
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      onClick={() => toggleWidget('status')}
+      className={
+        open
+          ? 'group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer uppercase text-foreground'
+          : 'group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer uppercase text-foreground/55 transition-colors hover:text-foreground'
+      }
+    >
+      <span className="vhs-strike">STATUS</span>
+      {open && (
+        <span aria-hidden="true" className="ml-1.5 text-foreground/50">
+          [*]
+        </span>
+      )}
+    </button>
+  )
+}
+
 function ComingSoonMenuButton({
   id,
   label,
@@ -145,7 +168,7 @@ function WeatherToggleButton({ weather }: { weather: WeatherData | null }) {
           [*]
         </span>
       )}
-      <span className="vhs-strike">
+      <span>
         {conditionLabel} · {weather ? `${weather.temperature}°C` : '--°C'}
       </span>
     </button>
@@ -265,6 +288,7 @@ function Home() {
               className="mt-1 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[11px] uppercase tracking-wider sm:mt-3 sm:flex-col sm:items-start sm:gap-1 sm:text-xs"
             >
               <BioMenuButton />
+              <StatusMenuButton />
               <ComingSoonMenuButton id="lab" label="LAB" />
               <ComingSoonMenuButton id="work" label="WORK" />
             </nav>

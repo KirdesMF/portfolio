@@ -14,12 +14,13 @@ const PANEL_PADDING = 12
 
 interface WidgetShellProps {
   id: WidgetId
-  title: string
+  title: ReactNode
   ariaLabel: string
   width: number
   fallbackPos?: { x: number; y: number }
   getInitialPos: (panelWidth: number) => { x: number; y: number }
   headerExtra?: ReactNode
+  minimizable?: boolean
   children: ReactNode
 }
 
@@ -31,6 +32,7 @@ export function WidgetShell({
   fallbackPos = { x: 32, y: 240 },
   getInitialPos,
   headerExtra,
+  minimizable = true,
   children,
 }: WidgetShellProps) {
   const open = useStore(desktopStore, (s) => s.widgets[id])
@@ -157,9 +159,7 @@ export function WidgetShell({
         isMobile
           ? [
               'pointer-events-auto w-full',
-              expanded
-                ? 'order-2 border-foreground/30'
-                : 'order-1 border-foreground/20',
+              expanded ? 'border-foreground/30' : 'border-foreground/20',
             ].join(' ')
           : [
               'fixed hidden md:block',
@@ -197,16 +197,18 @@ export function WidgetShell({
 
           <div className="flex items-center gap-2 text-foreground/50">
             {expanded && headerExtra}
-            <button
-              type="button"
-              onClick={() => toggleWidgetMinimized(id)}
-              aria-label={
-                expanded ? `Minimize ${labelLower}` : `Expand ${labelLower}`
-              }
-              className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer transition-colors hover:text-foreground"
-            >
-              {expanded ? '[_]' : '[+]'}
-            </button>
+            {minimizable && (
+              <button
+                type="button"
+                onClick={() => toggleWidgetMinimized(id)}
+                aria-label={
+                  expanded ? `Minimize ${labelLower}` : `Expand ${labelLower}`
+                }
+                className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer transition-colors hover:text-foreground"
+              >
+                {expanded ? '[_]' : '[+]'}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => closeWidget(id)}

@@ -4,6 +4,7 @@ import type { WeatherData } from '../lib/weather'
 import { AboutWidget } from './AboutWidget'
 import { ComingSoonWidget } from './ComingSoonWidget'
 import { OscilloscopeWidget } from './OscilloscopeWidget'
+import { StatusWidget } from './StatusWidget'
 import { WeatherWidget } from './WeatherWidget'
 
 interface WidgetDockProps {
@@ -20,6 +21,7 @@ export function WidgetDock({ weather }: WidgetDockProps) {
     <>
       <OscilloscopeWidget />
       <AboutWidget />
+      <StatusWidget />
       <WeatherWidget weather={weather} />
       <ComingSoonWidget id="lab" title="LAB" />
       <ComingSoonWidget id="work" title="WORK" />

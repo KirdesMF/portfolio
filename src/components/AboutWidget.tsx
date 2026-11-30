@@ -33,8 +33,19 @@ export function AboutWidget() {
   return (
     <WidgetShell
       id="bio"
-      title="BIO"
-      ariaLabel="Bio"
+      title={
+        <span className="flex items-baseline gap-1.5">
+          <span>BIO</span>
+          <span aria-hidden="true" className="text-foreground/35">
+            ·
+          </span>
+          <span>CEDRIC</span>
+          <span className="normal-case tracking-normal text-foreground/45">
+            /se.dʁik/
+          </span>
+        </span>
+      }
+      ariaLabel="Bio — Cedric"
       width={PANEL_WIDTH}
       fallbackPos={{ x: 32, y: 320 }}
       getInitialPos={getInitialAboutPos}

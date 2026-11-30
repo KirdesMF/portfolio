@@ -24,8 +24,10 @@ function randRange(min: number, max: number) {
   return min + Math.random() * (max - min)
 }
 
+const GLYPH_COUNT = 10
+
 function GraffitiGlyph({ index }: { index: number }) {
-  switch (index % 5) {
+  switch (index % GLYPH_COUNT) {
     case 0:
       // Rough Basquiat-style 3-point graffiti crown
       return (
@@ -107,7 +109,7 @@ function GraffitiGlyph({ index }: { index: number }) {
           />
         </g>
       )
-    default:
+    case 4:
       // Frantic hand-drawn coil / scribble tag + stray cross marks
       return (
         <g strokeLinecap="round" strokeLinejoin="round">
@@ -118,6 +120,119 @@ function GraffitiGlyph({ index }: { index: number }) {
           <path d="M 82 18 L 94 30 M 94 18 L 82 30" strokeWidth="1.9" />
           <path d="M 14 82 L 26 92 M 26 82 L 14 92" strokeWidth="1.6" />
           <path d="M 78 88 Q 88 86 96 90" strokeWidth="1.8" />
+        </g>
+      )
+    case 5:
+      // Raw hand-scratched zine heart + double contour & spark ticks
+      return (
+        <g strokeLinecap="round" strokeLinejoin="round">
+          <path
+            d="M 54 90 C 32 72 12 56 14 36 C 15 21 29 14 42 20 C 48 23 52 29 54 35 C 57 28 62 21 70 19 C 83 16 95 25 94 39 C 93 58 72 73 54 90 Z"
+            strokeWidth="2.3"
+          />
+          <path
+            d="M 54 83 C 36 68 20 54 21 38 C 22 27 32 22 41 26 C 47 29 51 34 54 40 C 57 33 62 27 69 25 C 79 23 87 30 86 41 C 85 56 68 69 54 83"
+            strokeWidth="1.15"
+            strokeOpacity="0.6"
+          />
+          <path
+            d="M 27 36 L 34 29 M 26 45 L 36 35"
+            strokeWidth="1.3"
+            strokeOpacity="0.55"
+          />
+          <path
+            d="M 14 16 L 20 22 M 88 12 L 94 18 M 94 12 L 88 18 M 82 82 L 90 86"
+            strokeWidth="1.6"
+          />
+        </g>
+      )
+    case 6:
+      // Sketchy VHS / audio cassette doodle
+      return (
+        <g strokeLinecap="round" strokeLinejoin="round">
+          <path
+            d="M 12 28 L 96 25 L 94 80 L 14 82 Z"
+            strokeWidth="2.3"
+          />
+          <path
+            d="M 17 33 L 91 31 L 89 75 L 18 76"
+            strokeWidth="1.1"
+            strokeOpacity="0.55"
+          />
+          <circle cx="36" cy="52" r="10" strokeWidth="2.0" />
+          <circle cx="72" cy="51" r="10" strokeWidth="2.0" />
+          <path
+            d="M 33 49 L 39 55 M 39 49 L 33 55 M 69 48 L 75 54 M 75 48 L 69 54"
+            strokeWidth="1.5"
+          />
+          <path d="M 46 52 L 62 51" strokeWidth="1.5" strokeDasharray="3 3" />
+          <path d="M 32 80 L 38 69 L 70 69 L 76 79" strokeWidth="1.8" />
+        </g>
+      )
+    case 7:
+      // Punk X-eyes zine smiley
+      return (
+        <g strokeLinecap="round" strokeLinejoin="round">
+          <path
+            d="M 54 14 C 78 13 94 31 92 54 C 90 77 73 93 52 92 C 29 91 14 74 16 52 C 17 29 33 15 54 14 Z"
+            strokeWidth="2.3"
+          />
+          <path
+            d="M 34 38 L 45 49 M 45 38 L 34 49 M 63 37 L 74 48 M 74 37 L 63 48"
+            strokeWidth="2.2"
+          />
+          <path
+            d="M 30 64 Q 54 81 78 62"
+            strokeWidth="2.3"
+          />
+          <path
+            d="M 28 60 L 33 67 M 76 58 L 80 65"
+            strokeWidth="1.6"
+          />
+        </g>
+      )
+    case 8:
+      // Hand-scratched crescent moon + tiny zine sparkles
+      return (
+        <g strokeLinecap="round" strokeLinejoin="round">
+          <path
+            d="M 66 14 C 40 16 20 36 22 60 C 24 82 44 95 68 90 C 49 84 40 68 43 49 C 46 32 55 21 66 14 Z"
+            strokeWidth="2.3"
+          />
+          <path
+            d="M 59 22 C 39 26 27 42 29 60 C 31 75 43 85 59 86"
+            strokeWidth="1.15"
+            strokeOpacity="0.6"
+          />
+          <path
+            d="M 78 26 L 78 38 M 72 32 L 84 32 M 88 54 L 88 62 M 84 58 L 92 58"
+            strokeWidth="1.8"
+          />
+          <circle cx="72" cy="64" r="2.1" fill="currentColor" stroke="none" />
+        </g>
+      )
+    default:
+      // Raw Basquiat-style sketchy skull + cross ticks
+      return (
+        <g strokeLinecap="round" strokeLinejoin="round">
+          <path
+            d="M 26 62 C 18 44 26 16 54 15 C 82 14 90 42 82 61 L 75 69 L 73 88 L 35 88 L 33 70 Z"
+            strokeWidth="2.3"
+          />
+          <path
+            d="M 38 44 L 48 54 M 48 44 L 38 54 M 60 44 L 70 54 M 70 44 L 60 54"
+            strokeWidth="2.1"
+          />
+          <path d="M 54 58 L 50 66 L 58 66 Z" strokeWidth="1.7" />
+          <path
+            d="M 44 76 L 44 88 M 54 76 L 54 88 M 64 76 L 64 88"
+            strokeWidth="1.9"
+          />
+          <path
+            d="M 14 26 L 22 30 M 86 24 L 94 20"
+            strokeWidth="1.5"
+            strokeOpacity="0.65"
+          />
         </g>
       )
   }
@@ -156,7 +271,7 @@ export function GlitchGraffiti() {
       const maxCount = noise > 0.45 ? 4 : 3
       const count = 2 + Math.floor(Math.random() * (maxCount - 1))
       const zoneOrder = shuffleIndices(SAFE_ZONES.length)
-      const glyphOrder = shuffleIndices(5)
+      const glyphOrder = shuffleIndices(GLYPH_COUNT)
 
       const next: GraffitiFlash[] = []
       let maxDelay = 0

@@ -2,7 +2,7 @@ import { Store } from '@tanstack/react-store'
 import { vhsAudio, type VhsAudioMode } from './vhs-audio'
 import { clearVhsSignal } from './vhs-signal'
 
-export type WidgetId = 'bio' | 'osc' | 'wx' | 'lab' | 'work'
+export type WidgetId = 'bio' | 'status' | 'osc' | 'wx' | 'lab' | 'work'
 
 export const PLAYBACK_SPEEDS = [0.5, 1, 2, 4] as const
 export type PlaybackSpeed = (typeof PLAYBACK_SPEEDS)[number]
@@ -27,6 +27,7 @@ export interface DesktopState {
 const INITIAL_STATE: DesktopState = {
   widgets: {
     bio: true,
+    status: true,
     osc: false,
     wx: false,
     lab: false,
@@ -34,6 +35,7 @@ const INITIAL_STATE: DesktopState = {
   },
   minimized: {
     bio: false,
+    status: false,
     osc: false,
     wx: false,
     lab: false,
@@ -51,7 +53,14 @@ const INITIAL_STATE: DesktopState = {
 
 export const desktopStore = new Store<DesktopState>(INITIAL_STATE)
 
-const WIDGET_ORDER: readonly WidgetId[] = ['bio', 'osc', 'wx', 'lab', 'work']
+const WIDGET_ORDER: readonly WidgetId[] = [
+  'bio',
+  'status',
+  'osc',
+  'wx',
+  'lab',
+  'work',
+]
 
 export function selectWidgetExpanded(state: DesktopState, id: WidgetId) {
   if (!state.widgets[id]) return false
@@ -222,11 +231,11 @@ export function initDesktopDom() {
   const syncMobile = (mobile: boolean, isInitial: boolean) => {
     desktopStore.setState((state) => {
       if (isInitial && mobile) {
-        // Start with BIO closed on mobile so the eyeball & HUD aren't buried on first visit
+        // Start with BIO and STATUS closed on mobile so the eyeball & HUD aren't buried on first visit
         return {
           ...state,
           isMobile: true,
-          widgets: { ...state.widgets, bio: false },
+          widgets: { ...state.widgets, bio: false, status: false },
           mobileExpanded: null,
         }
       }
