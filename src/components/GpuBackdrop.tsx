@@ -1,19 +1,19 @@
 import { useEffect, useRef } from 'react'
 import tgpu from 'typegpu'
 import * as d from 'typegpu/data'
+import { cycleArtifact, desktopStore } from '../lib/desktop-store'
 import { vhsAudio } from '../lib/vhs-audio'
 import { readVhsSignal } from '../lib/vhs-signal'
 
 const TARGET_FPS = 30
 const FRAME_MS = 1000 / TARGET_FPS
-const PUPIL_COUNT = 6
 
 const BackdropUniforms = d.struct({
   res: d.vec4f, // width, height, simTime, isLight
   fgColor: d.vec4f, // r, g, b, celestialGlitch (0..1)
   cursor: d.vec4f, // normX, normY, wakeStrength (0..1), celestialSeed
   glitch: d.vec4f, // strength (0..1), band1Y, band2Y, seed
-  opts: d.vec4f, // isPrism (0 or 1), pupilType (0..5), themeWave (0..1), zoom
+  opts: d.vec4f, // isPrism (0 or 1), artifactType (0..4), themeWave (0..1), zoom
   signal: d.vec4f, // freq, amp, noise, 0
   magnet: d.vec4f, // normX, normY, strength (0..1), degaussPhase (0..1)
 })
@@ -120,7 +120,6 @@ fn sampleEyeball(
   p: vec2f,
   cursorCentered: vec2f,
   time: f32,
-  pupilType: u32,
   isLight: f32,
 ) -> f32 {
   let r = length(p);
@@ -144,7 +143,7 @@ fn sampleEyeball(
   let cosTheta = clamp(dot(n, gazeDir), -1.0, 1.0);
   let theta = acos(cosTheta);
 
-  // Local tangent basis around gazeDir for 3D-locked radial iris fibers & custom pupil shapes
+  // Local tangent basis around gazeDir for 3D-locked radial iris fibers & cat slit pupil
   let right = normalize(cross(vec3f(0.0, 1.0, 0.0), gazeDir));
   let up = cross(gazeDir, right);
   let lx = dot(n, right);
@@ -162,35 +161,10 @@ fn sampleEyeball(
   let irisMask = 1.0 - smoothstep(irisR - 0.045, irisR, theta);
   let limbal = smoothstep(irisR - 0.1, irisR - 0.015, theta) * irisMask;
 
-  // Custom 3D-projected pupil shapes (0 = vertical cat slit default)
-  var pupilMask = 0.0;
+  // Vertical cat slit pupil
   let pulse = sin(time * 0.9) * 0.012;
-  if (pupilType == 0u) {
-    // Vertical cat slit (default)
-    let slit = length(vec2f(lx * (3.6 - pulse * 8.0), ly * 1.05));
-    pupilMask = 1.0 - smoothstep(0.32, 0.37, slit);
-  } else if (pupilType == 1u) {
-    // Classic round pupil
-    let pr = 0.2 + pulse;
-    pupilMask = 1.0 - smoothstep(pr - 0.025, pr, theta);
-  } else if (pupilType == 2u) {
-    // Horizontal goat bar
-    let bar = max(abs(lx) - 0.19, abs(ly) * 2.6 - 0.14);
-    pupilMask = 1.0 - smoothstep(0.05, 0.09, bar);
-  } else if (pupilType == 3u) {
-    // Cross / + reticle pupil
-    let hBar = max(abs(lx) - 0.24, abs(ly) - 0.055);
-    let vBar = max(abs(ly) - 0.24, abs(lx) - 0.055);
-    pupilMask = 1.0 - smoothstep(0.0, 0.035, min(hBar, vBar));
-  } else if (pupilType == 4u) {
-    // Diamond / 4-point star
-    let dia = abs(lx) + abs(ly) - (0.28 + pulse);
-    pupilMask = 1.0 - smoothstep(-0.02, 0.03, dia);
-  } else {
-    // Hollow eclipse ring pupil
-    let ring = abs(theta - (0.21 + pulse));
-    pupilMask = 1.0 - smoothstep(0.035, 0.065, ring);
-  }
+  let slit = length(vec2f(lx * (3.6 - pulse * 8.0), ly * 1.05));
+  let pupilMask = 1.0 - smoothstep(0.32, 0.37, slit);
 
   let collarette = exp(-pow((theta - 0.25) * 16.0, 2.0)) * 0.3;
   let specHalf = normalize(keyLight + vec3f(0.0, 0.0, 1.0));
@@ -219,6 +193,126 @@ fn sampleEyeball(
     ink = mix(ink, 0.96, pupilMask);
     ink = mix(ink, 0.02, smoothstep(0.18, 0.65, spec));
     return max(halo, clamp(ink, 0.02, 0.96) * edge);
+  }
+}
+
+fn rot2(v: vec2f, a: f32) -> vec2f {
+  let c = cos(a);
+  let s = sin(a);
+  return vec2f(v.x * c - v.y * s, v.x * s + v.y * c);
+}
+
+fn sdArtifactShape(pIn: vec3f, artifactType: u32, spinY: f32, tiltX: f32) -> f32 {
+  var q = vec3f(pIn.x, -pIn.y, pIn.z);
+  // Match WireframeArtifact's subtle counter-clockwise axis tilt (-6° to -8°)
+  let rollZ = select(0.12, 0.16, artifactType == 4u);
+  let rz = rot2(q.xy, -rollZ);
+  q = vec3f(rz.x, rz.y, q.z);
+  let rx = rot2(vec2f(q.y, q.z), tiltX);
+  q = vec3f(q.x, rx.x, rx.y);
+  let ry = rot2(vec2f(q.x, q.z), spinY);
+  q = vec3f(ry.x, q.y, ry.y);
+
+  if (artifactType == 1u) {
+    // Brilliant-cut 8-facet gem (flat crown table -> girdle -> pointed pavilion)
+    let m = max(abs(q.x), abs(q.z));
+    let oct = (abs(q.x) + abs(q.z)) * 0.70710678;
+    let rFacet = max(m, oct);
+    let dTop = q.y - 0.44;
+    let dCrown = (rFacet - 0.92) * 0.6 + (q.y - 0.14) * 0.8;
+    let dPavilion = rFacet * 0.722 - (q.y + 0.82) * 0.692;
+    return max(dTop, max(dCrown, dPavilion));
+  } else if (artifactType == 2u) {
+    // Octahedron / losange diamond
+    return (abs(q.x) + abs(q.y) * 0.86 + abs(q.z) - 0.92) * 0.57735027;
+  } else if (artifactType == 3u) {
+    // Round-base cone (matches the elliptical base on WireframeArtifact)
+    let rCyl = length(q.xz);
+    let dSide = rCyl * 0.8517 + (q.y - 0.72) * 0.5241;
+    let dBase = -0.58 - q.y;
+    return max(dSide, dBase);
+  } else {
+    // Beveled cylinder
+    let d2 = abs(vec2f(length(q.xz), q.y)) - vec2f(0.65, 0.59);
+    return min(max(d2.x, d2.y), 0.0) + length(max(d2, vec2f(0.0, 0.0))) - 0.03;
+  }
+}
+
+fn sampleArtifact(
+  p: vec2f,
+  cursorCentered: vec2f,
+  time: f32,
+  artifactType: u32,
+  isLight: f32,
+) -> f32 {
+  if (artifactType == 0u) {
+    return sampleEyeball(p, cursorCentered, time, isLight);
+  }
+
+  let r = length(p);
+  let halo = exp(-r * r * 46.0) * mix(0.16, 0.08, isLight);
+  if (r >= 0.115) {
+    return halo;
+  }
+
+  let spinY = time * 0.6 + tanh(cursorCentered.x * 1.5) * 0.55;
+  let tiltX = 0.24 - tanh(cursorCentered.y * 1.5) * 0.42;
+
+  let ro = vec3f(p / 0.088, 2.2);
+  let rd = vec3f(0.0, 0.0, -1.0);
+  var t = 0.0;
+  var hit = false;
+
+  for (var i = 0; i < 22; i++) {
+    let pos = ro + rd * t;
+    let dist = sdArtifactShape(pos, artifactType, spinY, tiltX);
+    if (dist < 0.004) {
+      hit = true;
+      break;
+    }
+    t += dist;
+    if (t > 4.2) {
+      break;
+    }
+  }
+
+  if (!hit) {
+    return halo;
+  }
+
+  let hitPos = ro + rd * t;
+  let eps = 0.004;
+  let n = normalize(vec3f(
+    sdArtifactShape(hitPos + vec3f(eps, 0.0, 0.0), artifactType, spinY, tiltX) -
+      sdArtifactShape(hitPos - vec3f(eps, 0.0, 0.0), artifactType, spinY, tiltX),
+    sdArtifactShape(hitPos + vec3f(0.0, eps, 0.0), artifactType, spinY, tiltX) -
+      sdArtifactShape(hitPos - vec3f(0.0, eps, 0.0), artifactType, spinY, tiltX),
+    sdArtifactShape(hitPos + vec3f(0.0, 0.0, eps), artifactType, spinY, tiltX) -
+      sdArtifactShape(hitPos - vec3f(0.0, 0.0, eps), artifactType, spinY, tiltX),
+  ));
+
+  let keyLight = normalize(vec3f(-0.34, -0.42, 0.84));
+  let fillLight = normalize(vec3f(0.55, 0.25, 0.45));
+  let diffuse = max(0.0, dot(n, keyLight));
+  let fill = max(0.0, dot(n, fillLight)) * 0.22;
+  let rim = pow(1.0 - max(0.0, n.z), 2.4) * 0.48;
+  let specHalf = normalize(keyLight + vec3f(0.0, 0.0, 1.0));
+  let spec = pow(max(0.0, dot(n, specHalf)), 34.0);
+
+  // Subtle radial ribs on cone & cylinder so their spin reads clearly in Bayer dither
+  var detail = 0.0;
+  if (artifactType == 3u || artifactType == 4u) {
+    let ry = rot2(vec2f(hitPos.x, hitPos.z), spinY);
+    let ribs = select(8.0, 5.0, artifactType == 3u);
+    detail = sin(atan2(ry.y, ry.x) * ribs) * 0.09;
+  }
+
+  if (isLight < 0.5) {
+    let shade = clamp(0.14 + pow(diffuse, 0.85) * 0.68 + fill + rim + detail, 0.06, 0.94);
+    return max(halo, max(shade, spec * 0.96));
+  } else {
+    let ink = clamp(0.08 + (1.0 - pow(diffuse, 0.85)) * 0.58 + rim * 0.72 - fill * 0.5 - detail, 0.06, 0.92);
+    return max(halo, mix(ink, 0.04, smoothstep(0.22, 0.72, spec)));
   }
 }
 
@@ -458,8 +552,8 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
 
   let celDither = bayer4(floor(in.pos.xy));
   let fgOcclusion = 1.0 - clamp(smokePair.y * 1.45, 0.0, 0.72);
-  let pupilType = u32(round(u.opts.y));
-  let celLum = sampleEyeball(celPos, cursorCentered, time, pupilType, isLight) * fgOcclusion;
+  let artifactType = u32(round(u.opts.y));
+  let celLum = sampleArtifact(celPos, cursorCentered, time, artifactType, isLight) * fgOcclusion;
   var celBit = step(celDither, celLum);
 
   // During glitch, break torn strips into compact 3x3 ASCII glyphs
@@ -481,8 +575,8 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
     // Optical prism dispersion: luminous pearl core + warm/cool spectral split on rim & halo
     let dispDir = normalize(cursorCentered + vec2f(0.18, -0.12));
     let disp = dispDir * 0.014;
-    let rLum = sampleEyeball(celPos + disp, cursorCentered, time, pupilType, isLight) * fgOcclusion;
-    let bLum = sampleEyeball(celPos - disp, cursorCentered, time, pupilType, isLight) * fgOcclusion;
+    let rLum = sampleArtifact(celPos + disp, cursorCentered, time, artifactType, isLight) * fgOcclusion;
+    let bLum = sampleArtifact(celPos - disp, cursorCentered, time, artifactType, isLight) * fgOcclusion;
     let rBit = step(celDither, rLum);
     let bBit = step(celDither, bLum);
     let prismHit = max(celBit, max(rBit, bBit));
@@ -520,13 +614,13 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
     rgb = u.fgColor.rgb;
   }
 
-  // Obvious cyan/magenta RGB chromatic split on the eyeball while glitching or under CRT magnet/degauss
+  // Obvious cyan/magenta RGB chromatic split on the artifact while glitching or under CRT magnet/degauss
   let eyeChroma = max(celGlitch, clamp(magField * 1.15 + degRing * 1.2, 0.0, 1.0));
   if (eyeChroma > 0.05) {
     let split = 0.024 * eyeChroma;
     let splitAxis = select(vec2f(1.0, 0.0), magDir, magField + degRing > celGlitch);
-    let celCyan = sampleEyeball(celPos + splitAxis * split, cursorCentered, time, pupilType, isLight);
-    let celMag = sampleEyeball(celPos - splitAxis * split, cursorCentered, time, pupilType, isLight);
+    let celCyan = sampleArtifact(celPos + splitAxis * split, cursorCentered, time, artifactType, isLight);
+    let celMag = sampleArtifact(celPos - splitAxis * split, cursorCentered, time, artifactType, isLight);
     let cyanBit = max(0.0, step(celDither, celCyan) - celBit);
     let magBit = max(0.0, step(celDither, celMag) - celBit);
 
@@ -661,7 +755,7 @@ export function GpuBackdrop() {
         let celGlitchSeed = 0
         let celGlitchTimer = 0
         let themeWave = 0
-        let pupilType = 0
+        let artifactType = desktopStore.state.artifactIndex
 
         // CRT Magnet + Degauss state
         let magnetActive = false
@@ -702,7 +796,7 @@ export function GpuBackdrop() {
               glitchBand2,
               glitchSeed,
             ),
-            opts: d.vec4f(isPrism, pupilType, themeWave, zoom),
+            opts: d.vec4f(isPrism, artifactType, themeWave, zoom),
             signal: d.vec4f(signal.freq, signal.amp, signal.noise, 0),
             magnet: d.vec4f(magnetX, magnetY, magnetStrength, degaussPhase),
           })
@@ -946,14 +1040,8 @@ export function GpuBackdrop() {
           }
           if (e.button !== 0 || isInteractiveTarget(e.target)) return
           if (!isOverEye(e.clientX, e.clientY)) return
-          pupilType = (pupilType + 1) % PUPIL_COUNT
           vhsAudio.playEyeBlip()
-          if (shouldRunLoop()) {
-            celGlitchStrength = 0.85
-            celGlitchSeed = Math.random() * 100
-          } else {
-            drawOnce()
-          }
+          cycleArtifact(true)
         }
 
         window.addEventListener('pointerdown', onPointerDown, { passive: true })
@@ -1119,10 +1207,20 @@ export function GpuBackdrop() {
             drawOnce()
           }
         }
+        const onArtifact = () => {
+          artifactType = desktopStore.state.artifactIndex
+          if (shouldRunLoop()) {
+            celGlitchStrength = 0.85
+            celGlitchSeed = Math.random() * 100
+          } else {
+            drawOnce()
+          }
+        }
         window.addEventListener('vhs:burst', onBurst)
         window.addEventListener('vhs:theme-wave', onThemeWave)
         window.addEventListener('vhs:signal', onSignal)
         window.addEventListener('vhs:zoom', onZoom)
+        window.addEventListener('vhs:artifact', onArtifact)
 
         cleanup = () => {
           stopLoop()
@@ -1132,6 +1230,7 @@ export function GpuBackdrop() {
           window.removeEventListener('vhs:theme-wave', onThemeWave)
           window.removeEventListener('vhs:signal', onSignal)
           window.removeEventListener('vhs:zoom', onZoom)
+          window.removeEventListener('vhs:artifact', onArtifact)
           document.removeEventListener('visibilitychange', onVisibility)
           observer.disconnect()
           darkMedia.removeEventListener('change', refreshState)

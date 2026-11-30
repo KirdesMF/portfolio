@@ -4,6 +4,15 @@ import { clearVhsSignal } from './vhs-signal'
 
 export type WidgetId = 'bio' | 'status' | 'osc' | 'wx' | 'lab' | 'work'
 
+export const ARTIFACT_NAMES = [
+  'planet',
+  'gem',
+  'diamond',
+  'pyramid',
+  'cylinder',
+] as const
+export type ArtifactName = (typeof ARTIFACT_NAMES)[number]
+
 export const PLAYBACK_SPEEDS = [0.5, 1, 2, 4] as const
 export type PlaybackSpeed = (typeof PLAYBACK_SPEEDS)[number]
 
@@ -22,6 +31,7 @@ export interface DesktopState {
   zoom: number
   showMousePos: boolean
   audioMode: VhsAudioMode
+  artifactIndex: number
 }
 
 const INITIAL_STATE: DesktopState = {
@@ -49,6 +59,7 @@ const INITIAL_STATE: DesktopState = {
   zoom: 1,
   showMousePos: true,
   audioMode: 'off',
+  artifactIndex: 0,
 }
 
 export const desktopStore = new Store<DesktopState>(INITIAL_STATE)
@@ -213,6 +224,18 @@ export function cycleAudioMode() {
     prev === 'off' ? 'sfx' : prev === 'sfx' ? 'all' : 'off'
   desktopStore.setState((state) => ({ ...state, audioMode: next }))
   vhsAudio.setMode(next)
+}
+
+export function cycleArtifact(manual = false) {
+  desktopStore.setState((state) => ({
+    ...state,
+    artifactIndex: (state.artifactIndex + 1) % ARTIFACT_NAMES.length,
+  }))
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('vhs:artifact', { detail: { manual } }),
+    )
+  }
 }
 
 let mobileMediaCleanup: (() => void) | null = null

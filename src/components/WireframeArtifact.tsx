@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '@tanstack/react-store'
-import { desktopStore } from '../lib/desktop-store'
+import {
+  ARTIFACT_NAMES,
+  cycleArtifact,
+  desktopStore,
+} from '../lib/desktop-store'
+import { vhsAudio } from '../lib/vhs-audio'
 
 const CX = 64
 const CY = 44
@@ -136,14 +141,7 @@ const CYLINDER_RIBS = Array.from({ length: 6 }, (_, i) => ({
   initialD: buildCylinderRib(-Math.PI / 2 + (Math.PI * (i + 0.5)) / 6),
 }))
 
-const ARTIFACT_NAMES = [
-  'planet',
-  'gem',
-  'diamond',
-  'pyramid',
-  'cylinder',
-] as const
-const AUTO_CYCLE_MS = 7500
+const AUTO_CYCLE_MS = 9000
 
 export function WireframeArtifact({
   externalGlitch = false,
@@ -151,10 +149,21 @@ export function WireframeArtifact({
   externalGlitch?: boolean
 }) {
   const speed = useStore(desktopStore, (s) => s.speed)
+  const index = useStore(desktopStore, (s) => s.artifactIndex)
   const svgRef = useRef<SVGSVGElement>(null)
   const glitchTimeoutRef = useRef<number | null>(null)
-  const [index, setIndex] = useState(0)
   const [glitching, setGlitching] = useState(false)
+
+  const flashGlitch = () => {
+    setGlitching(true)
+    if (glitchTimeoutRef.current !== null) {
+      window.clearTimeout(glitchTimeoutRef.current)
+    }
+    glitchTimeoutRef.current = window.setTimeout(() => {
+      setGlitching(false)
+      glitchTimeoutRef.current = null
+    }, 240)
+  }
 
   useEffect(() => {
     const svg = svgRef.current
@@ -194,22 +203,26 @@ export function WireframeArtifact({
     }
   }, [index, speed])
 
+  // Flash glitch whenever the artifact switches (from wireframe click, center click, or auto-cycle)
+  useEffect(() => {
+    const onArtifact = () => {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+      flashGlitch()
+    }
+    window.addEventListener('vhs:artifact', onArtifact)
+    return () => window.removeEventListener('vhs:artifact', onArtifact)
+  }, [])
+
   // Auto-cycle through artifacts in a loop (resets after manual clicks, pauses on PAUSE)
   useEffect(() => {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
     if (reducedMotion.matches) return
 
     const id = window.setInterval(() => {
-      if (document.documentElement.dataset.vhs === 'paused') return
-      setIndex((prev) => (prev + 1) % ARTIFACT_NAMES.length)
-      setGlitching(true)
-      if (glitchTimeoutRef.current !== null) {
-        window.clearTimeout(glitchTimeoutRef.current)
+      if (document.hidden || document.documentElement.dataset.vhs === 'paused') {
+        return
       }
-      glitchTimeoutRef.current = window.setTimeout(() => {
-        setGlitching(false)
-        glitchTimeoutRef.current = null
-      }, 240)
+      cycleArtifact(false)
     }, AUTO_CYCLE_MS / speed)
 
     return () => {
@@ -226,16 +239,9 @@ export function WireframeArtifact({
   }, [])
 
   const handleCycle = () => {
-    setIndex((prev) => (prev + 1) % ARTIFACT_NAMES.length)
-    setGlitching(true)
+    vhsAudio.playEyeBlip()
+    cycleArtifact(true)
     window.dispatchEvent(new Event('vhs:burst'))
-    if (glitchTimeoutRef.current !== null) {
-      window.clearTimeout(glitchTimeoutRef.current)
-    }
-    glitchTimeoutRef.current = window.setTimeout(() => {
-      setGlitching(false)
-      glitchTimeoutRef.current = null
-    }, 240)
   }
 
   const mode = ARTIFACT_NAMES[index]
