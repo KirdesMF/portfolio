@@ -34,6 +34,7 @@ import {
   type WeatherCondition,
   type WeatherData,
 } from '../lib/weather'
+import { getVisitCount } from '../lib/visits'
 import { m } from '../paraglide/messages.js'
 
 const SOCIAL_LINKS = [
@@ -181,14 +182,18 @@ const getServerYear = createServerFn({ method: 'GET' }).handler(() =>
 
 export const Route = createFileRoute('/')({
   loader: async () => {
-    const [weather, year] = await Promise.all([getWeather(), getServerYear()])
-    return { weather, year }
+    const [weather, year, visits] = await Promise.all([
+      getWeather(),
+      getServerYear(),
+      getVisitCount(),
+    ])
+    return { weather, year, visits }
   },
   component: Home,
 })
 
 function Home() {
-  const { weather, year } = Route.useLoaderData()
+  const { weather, year, visits } = Route.useLoaderData()
   const paused = useStore(desktopStore, (s) => s.paused)
   const hasOpenWidget = useStore(desktopStore, (s) =>
     Object.values(s.widgets).some(Boolean),
@@ -299,6 +304,13 @@ function Home() {
           <div className={glitchSlot === 1 ? 'animate-vhs-glitch' : undefined}>
             <div className="animate-boil flex flex-col items-end gap-1 text-right">
               <TapeCounter />
+              <span
+                aria-label={`Total visits: ${visits}`}
+                className="whitespace-nowrap text-[10px] uppercase tabular-nums tracking-wider text-foreground/45 sm:text-[11px]"
+              >
+                <span className="mr-1.5 text-foreground/30">VISITS</span>
+                {String(visits).padStart(5, '0')}
+              </span>
               <div className="hidden sm:block">
                 <ViewportStats />
               </div>
