@@ -304,6 +304,9 @@ function Home() {
           <div className={glitchSlot === 1 ? 'animate-vhs-glitch' : undefined}>
             <div className="animate-boil flex flex-col items-end gap-1 text-right">
               <TapeCounter />
+              <div className="hidden sm:block">
+                <ViewportStats />
+              </div>
               <span
                 aria-label={`Total visits: ${visits}`}
                 className="whitespace-nowrap text-[10px] uppercase tabular-nums tracking-wider text-foreground/45 sm:text-[11px]"
@@ -311,9 +314,6 @@ function Home() {
                 <span className="mr-1.5 text-foreground/30">VISITS</span>
                 {String(visits).padStart(5, '0')}
               </span>
-              <div className="hidden sm:block">
-                <ViewportStats />
-              </div>
             </div>
           </div>
           <div className="hidden sm:block">

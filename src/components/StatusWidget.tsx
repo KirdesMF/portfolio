@@ -7,36 +7,11 @@ const PANEL_PADDING = 12
 const STACK_GAP = 12
 
 function getInitialStatusPos(panelWidth: number) {
-  const bioEl = document.querySelector<HTMLElement>(
-    '[role="dialog"][aria-label="Bio — Cedric"]',
-  )
-  if (bioEl) {
-    const rect = bioEl.getBoundingClientRect()
-    if (rect.width > 0 && rect.height > 0) {
-      return {
-        x: Math.max(
-          PANEL_PADDING,
-          Math.min(
-            window.innerWidth - panelWidth - PANEL_PADDING,
-            Math.round(rect.left),
-          ),
-        ),
-        y: Math.max(
-          72,
-          Math.min(
-            window.innerHeight - 96,
-            Math.round(rect.bottom + STACK_GAP),
-          ),
-        ),
-      }
-    }
-  }
-
   const eyeOffsetX = Math.round(Math.min(window.innerHeight * 0.11, 96))
-  const x = Math.max(
+  const bioX = Math.max(
     PANEL_PADDING,
     Math.min(
-      window.innerWidth - panelWidth - PANEL_PADDING,
+      window.innerWidth - BIO_WIDTH - PANEL_PADDING,
       Math.round(window.innerWidth * 0.5 - BIO_WIDTH - eyeOffsetX),
     ),
   )
@@ -47,7 +22,26 @@ function getInitialStatusPos(panelWidth: number) {
       Math.round(window.innerHeight * 0.5 - 155),
     ),
   )
-  const y = Math.min(window.innerHeight - 96, bioY + 236)
+
+  const bioEl = document.querySelector<HTMLElement>(
+    '[role="dialog"][aria-label="Bio — Cedric"]',
+  )
+  const bioHeight =
+    bioEl && bioEl.offsetHeight > 0 ? bioEl.offsetHeight : 224
+
+  // Align right edge flush with BIO's right edge, directly underneath BIO
+  const x = Math.max(
+    PANEL_PADDING,
+    Math.min(
+      window.innerWidth - panelWidth - PANEL_PADDING,
+      bioX + BIO_WIDTH - panelWidth,
+    ),
+  )
+  const y = Math.max(
+    72,
+    Math.min(window.innerHeight - 96, Math.round(bioY + bioHeight + STACK_GAP)),
+  )
+
   return { x, y }
 }
 

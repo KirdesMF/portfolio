@@ -6,8 +6,10 @@
     }
   </style>
   <rect width="64" height="64" fill="var(--bg)" />
-  <rect x="4" y="4" width="56" height="56" stroke="var(--fg)" stroke-width="2" stroke-opacity="0.35" />
-  <circle cx="32" cy="32" r="17" stroke="var(--fg)" stroke-width="2.5" />
-  <circle cx="32" cy="32" r="7.5" fill="var(--fg)" />
-  <circle cx="35.5" cy="28.5" r="2.2" fill="var(--bg)" />
+  <g transform="rotate(-6 32 32)" stroke="var(--fg)" stroke-linejoin="round" stroke-linecap="round">
+    <polygon points="32,7 53,32 32,57 11,32" stroke-width="3" />
+    <ellipse cx="32" cy="32" rx="21" ry="6.5" stroke-width="2" stroke-opacity="0.45" />
+    <path d="M 32 7 L 24 32 L 32 57" stroke-width="2.2" stroke-opacity="0.7" />
+    <path d="M 32 7 L 41 32 L 32 57" stroke-width="2.2" stroke-opacity="0.85" />
+  </g>
 </svg>
