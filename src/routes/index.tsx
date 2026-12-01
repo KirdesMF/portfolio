@@ -11,6 +11,7 @@ import { GpuBackdrop } from '../components/GpuBackdrop'
 import { LiveClock } from '../components/LiveClock'
 import { LocaleToggle } from '../components/LocaleToggle'
 import { MousePosition } from '../components/MousePosition'
+import { MusicHudLine } from '../components/MusicHudLine'
 import { PaletteToggle } from '../components/PaletteToggle'
 import { PlayTransportButton } from '../components/PlayTransportButton'
 import { RoleScramble } from '../components/RoleScramble'
@@ -303,17 +304,17 @@ function Home() {
         <div className="flex shrink-0 flex-col items-end gap-2">
           <div className={glitchSlot === 1 ? 'animate-vhs-glitch' : undefined}>
             <div className="animate-boil flex flex-col items-end gap-1 text-right">
+              <div className="flex items-center gap-2 sm:gap-2.5">
+                <PlayTransportButton />
+                <SineWaveButton />
+              </div>
               <TapeCounter />
               <div className="hidden sm:block">
                 <ViewportStats />
               </div>
-              <span
-                aria-label={`Total visits: ${visits}`}
-                className="whitespace-nowrap text-[10px] uppercase tabular-nums tracking-wider text-foreground/45 sm:text-[11px]"
-              >
-                <span className="mr-1.5 text-foreground/30">VISITS</span>
-                {String(visits).padStart(5, '0')}
-              </span>
+              <AudioMeterButton />
+              <ZoomControl />
+              <CursorToggleButton />
             </div>
           </div>
           <div className="hidden sm:block">
@@ -322,7 +323,7 @@ function Home() {
         </div>
       </header>
 
-      {/* Bottom row: left controls & settings, right live info */}
+      {/* Bottom row: left music & preferences, right live info */}
       <footer className="animate-vhs-cut-in relative z-10 flex items-end justify-between gap-3 sm:gap-6">
         <div
           className={[
@@ -331,13 +332,7 @@ function Home() {
           ].join(' ')}
         >
           <div className="animate-boil flex flex-col items-start gap-1 sm:gap-1.5">
-            <div className="flex items-center gap-2 sm:gap-2.5">
-              <PlayTransportButton />
-              <SineWaveButton />
-            </div>
-            <AudioMeterButton />
-            <ZoomControl />
-            <CursorToggleButton />
+            <MusicHudLine />
             <div className="mt-1 flex flex-col items-start gap-1 sm:mt-1.5 sm:gap-1.5">
               <LocaleToggle />
               <ThemeToggle />
@@ -359,6 +354,13 @@ function Home() {
             <LiveClock />
             <span className="whitespace-nowrap tabular-nums text-foreground/45">
               {COORDINATES}
+            </span>
+            <span
+              aria-label={`Total visits: ${visits}`}
+              className="whitespace-nowrap tabular-nums text-foreground/45"
+            >
+              <span className="mr-1.5 text-foreground/30">VISITS</span>
+              {String(visits).padStart(5, '0')}
             </span>
             <span className="whitespace-nowrap tabular-nums text-foreground/45">
               © {year} CEDRIC GOURVILLE

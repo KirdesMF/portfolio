@@ -1,6 +1,43 @@
 import { readVhsSignal, type VhsSignalState } from './vhs-signal'
 
-export type VhsAudioMode = 'off' | 'sfx' | 'all'
+export type VhsAudioMode = 'off' | 'on'
+
+export interface MusicTrack {
+  id: string
+  title: string
+  src: string
+}
+
+export const MUSIC_TRACKS: readonly MusicTrack[] = [
+  {
+    id: 'half-read-novel',
+    title: 'HALF READ NOVEL',
+    src: '/music/Half_Read_Novel.mp3',
+  },
+  {
+    id: 'midnight-commute',
+    title: 'MIDNIGHT COMMUTE',
+    src: '/music/Midnight_Commute.mp3',
+  },
+  {
+    id: 'after-the-last-streetlight',
+    title: 'AFTER THE LAST STREETLIGHT',
+    src: '/music/After_The_Last_Streetlight.mp3',
+  },
+  {
+    id: 'lavender-hour',
+    title: 'LAVENDER HOUR',
+    src: '/music/Lavender_Hour.mp3',
+  },
+]
+
+export interface MusicFeatures {
+  active: boolean
+  bass: number
+  level: number
+  spike: number
+  bands: Float32Array
+}
 
 class VhsAudioEngine {
   private ctx: AudioContext | null = null
@@ -14,6 +51,30 @@ class VhsAudioEngine {
 
   private synthOsc: OscillatorNode | null = null
   private synthGain: GainNode | null = null
+
+  // Vintage VHS/CRT music deck chain
+  private musicEl: HTMLAudioElement | null = null
+  private musicSource: MediaElementAudioSourceNode | null = null
+  private musicFilter: BiquadFilterNode | null = null
+  private musicWowGain: GainNode | null = null
+  private musicGain: GainNode | null = null
+  private musicAnalyser: AnalyserNode | null = null
+  private freqBins: Uint8Array<ArrayBuffer> | null = null
+  private musicPlaying = false
+  private trackIndex = 0
+  private onTrackAutoAdvance: ((nextIndex: number) => void) | null = null
+
+  // Real-time beat/transient tracking (reused object to avoid per-frame allocations)
+  private avgEnergy = 0
+  private avgBass = 0
+  private lastSampleAt = 0
+  private readonly features: MusicFeatures = {
+    active: false,
+    bass: 0,
+    level: 0,
+    spike: 0,
+    bands: new Float32Array(5),
+  }
 
   private mode: VhsAudioMode = 'off'
   private paused = false
@@ -127,11 +188,136 @@ class VhsAudioEngine {
   }
 
   private get sfxEnabled() {
-    return this.mode !== 'off'
+    return this.mode === 'on'
   }
 
   private get ambientEnabled() {
-    return this.mode === 'all'
+    return this.mode === 'on'
+  }
+
+  isMusicRunning() {
+    return (
+      this.musicPlaying &&
+      !this.paused &&
+      typeof document !== 'undefined' &&
+      !document.hidden
+    )
+  }
+
+  isMusicAudible() {
+    return this.isMusicRunning()
+  }
+
+  private ensureMusicChain() {
+    if (typeof window === 'undefined') return null
+    const ctx = this.ensureContext()
+    if (!ctx) return null
+    if (!this.musicEl) {
+      const audio = new Audio()
+      audio.crossOrigin = 'anonymous'
+      audio.preload = 'auto'
+      audio.src = MUSIC_TRACKS[this.trackIndex]?.src ?? MUSIC_TRACKS[0].src
+      const pitchAudio = audio as HTMLAudioElement & {
+        preservesPitch?: boolean
+        webkitPreservesPitch?: boolean
+        mozPreservesPitch?: boolean
+      }
+      pitchAudio.preservesPitch = false
+      pitchAudio.webkitPreservesPitch = false
+      pitchAudio.mozPreservesPitch = false
+
+      audio.addEventListener('ended', () => {
+        if (!this.musicPlaying) return
+        const next = (this.trackIndex + 1) % MUSIC_TRACKS.length
+        this.trackIndex = next
+        audio.src = MUSIC_TRACKS[next].src
+        audio.currentTime = 0
+        this.applyMusicPlaybackRate()
+        void audio.play().catch(() => {})
+        this.onTrackAutoAdvance?.(next)
+      })
+
+      // 1. High-pass trims modern sub-bass boom like an old cassette / CRT speaker
+      const musicHighpass = ctx.createBiquadFilter()
+      musicHighpass.type = 'highpass'
+      musicHighpass.frequency.value = 125
+      musicHighpass.Q.value = 0.65
+
+      // 2. Warm analog midrange bump
+      const musicWarmth = ctx.createBiquadFilter()
+      musicWarmth.type = 'peaking'
+      musicWarmth.frequency.value = 1050
+      musicWarmth.Q.value = 0.85
+      musicWarmth.gain.value = 2.6
+
+      // 3. Soft magnetic tape saturation (gentle tanh soft-clipping)
+      const musicSaturator = ctx.createWaveShaper()
+      const curveLen = 1024
+      const curve = new Float32Array(curveLen)
+      const drive = 1.65
+      const norm = Math.tanh(drive)
+      for (let i = 0; i < curveLen; i++) {
+        const x = (i * 2) / (curveLen - 1) - 1
+        curve[i] = Math.tanh(x * drive) / norm
+      }
+      musicSaturator.curve = curve
+      musicSaturator.oversample = '2x'
+
+      // 4. Vintage VHS low-pass roll-off (swept live by OSC -> FREQ)
+      this.musicFilter = ctx.createBiquadFilter()
+      this.musicFilter.type = 'lowpass'
+      this.musicFilter.frequency.value = 4600
+      this.musicFilter.Q.value = 0.85
+
+      // 5. Subtle analog tape wow/flutter pitch drift via modulated micro-delay
+      const musicDelay = ctx.createDelay(0.05)
+      musicDelay.delayTime.value = 0.012
+      const wowLfo = ctx.createOscillator()
+      wowLfo.type = 'sine'
+      wowLfo.frequency.value = 0.48
+      this.musicWowGain = ctx.createGain()
+      this.musicWowGain.gain.value = 0.0006
+      wowLfo.connect(this.musicWowGain)
+      this.musicWowGain.connect(musicDelay.delayTime)
+      wowLfo.start()
+
+      this.musicGain = ctx.createGain()
+      this.musicGain.gain.value = 0.0001
+
+      this.musicAnalyser = ctx.createAnalyser()
+      this.musicAnalyser.fftSize = 256
+      this.musicAnalyser.minDecibels = -78
+      this.musicAnalyser.maxDecibels = -18
+      this.musicAnalyser.smoothingTimeConstant = 0.62
+      this.freqBins = new Uint8Array(this.musicAnalyser.frequencyBinCount)
+
+      this.musicSource = ctx.createMediaElementSource(audio)
+      this.musicSource.connect(musicHighpass)
+      musicHighpass.connect(musicWarmth)
+      musicWarmth.connect(musicSaturator)
+      musicSaturator.connect(this.musicFilter)
+      this.musicFilter.connect(musicDelay)
+      musicDelay.connect(this.musicGain)
+      this.musicGain.connect(this.musicAnalyser)
+      this.musicAnalyser.connect(ctx.destination)
+
+      this.musicEl = audio
+    }
+    return this.musicEl
+  }
+
+  private applyMusicPlaybackRate() {
+    if (!this.musicEl) return
+    const pitchAudio = this.musicEl as HTMLAudioElement & {
+      preservesPitch?: boolean
+      webkitPreservesPitch?: boolean
+      mozPreservesPitch?: boolean
+    }
+    pitchAudio.preservesPitch = false
+    pitchAudio.webkitPreservesPitch = false
+    pitchAudio.mozPreservesPitch = false
+    // Clamp to 0.5x..2.0x so cassette pitch-shift stays musical even at 4x VHS FF
+    this.musicEl.playbackRate = Math.max(0.5, Math.min(2.0, this.speed))
   }
 
   private syncContinuous() {
@@ -142,9 +328,17 @@ class VhsAudioEngine {
     const active = this.sfxEnabled && !document.hidden
     this.masterGain.gain.setTargetAtTime(active ? 0.34 : 0.0001, now, 0.04)
 
+    const musicAudible = this.isMusicAudible()
     const runningAmbient = active && this.ambientEnabled && !this.paused
-    // Tape hiss scales gently with NOISE gauge
-    const hissLevel = runningAmbient ? 0.022 + this.signal.noise * 0.075 : 0.0001
+
+    // Tape hiss: full ambient when idle; subtle warm tape floor under music,
+    // scaling up as the user cranks OSC -> NOISE
+    let hissLevel = 0.0001
+    if (musicAudible) {
+      hissLevel = 0.009 + this.signal.noise * 0.072
+    } else if (runningAmbient) {
+      hissLevel = 0.022 + this.signal.noise * 0.075
+    }
     this.tapeGain.gain.setTargetAtTime(hissLevel, now, 0.08)
     if (this.tapeSource) {
       this.tapeSource.playbackRate.setTargetAtTime(
@@ -154,38 +348,191 @@ class VhsAudioEngine {
       )
     }
 
-    // Subtle CRT transformer hum
-    this.humGain.gain.setTargetAtTime(runningAmbient ? 0.012 : 0.0001, now, 0.1)
+    // Duck 58Hz CRT hum & OSC sine drone while music plays so nothing clashes harmonically
+    this.humGain.gain.setTargetAtTime(
+      runningAmbient && !musicAudible ? 0.012 : 0.0001,
+      now,
+      0.1,
+    )
 
-    // OSC live sine drone (active only while ambient is on, OSC is open & playing)
+    // OSC live sine drone (active only while ambient is on, OSC is open, playing & no music)
     if (this.synthOsc) {
       const freqNorm = Math.max(0, Math.min(1, (this.signal.freq - 0.25) / 2.75))
       const pitch = (78 + freqNorm * 190) * Math.pow(this.speed, 0.28)
       this.synthOsc.frequency.setTargetAtTime(pitch, now, 0.05)
     }
     const oscLevel =
-      runningAmbient && this.scopeOpen
+      runningAmbient && !musicAudible && this.scopeOpen
         ? Math.max(0.008, Math.min(0.065, this.signal.amp * 0.036))
         : 0.0001
     this.synthGain.gain.setTargetAtTime(oscLevel, now, 0.08)
+
+    // Sync music bus: OSC FREQ -> vintage low-pass cutoff, OSC NOISE -> tape wow depth,
+    // OSC AMP -> gain, SPEED -> cassette pitch
+    if (this.musicFilter) {
+      const freqClamped = Math.max(0.25, Math.min(3.0, this.signal.freq))
+      // freq=0.25 -> ~620Hz AM radio, freq=1.0 -> ~4.6kHz vintage VHS tape, freq>=2.0 -> ~11.5kHz
+      const norm = Math.min(1, (freqClamped - 0.25) / 1.75)
+      const cutoff = 620 * Math.pow(11500 / 620, Math.pow(norm, 0.72))
+      this.musicFilter.frequency.setTargetAtTime(cutoff, now, 0.06)
+    }
+    if (this.musicWowGain) {
+      const wowDepth = 0.00055 + Math.min(1, this.signal.noise) * 0.0016
+      this.musicWowGain.gain.setTargetAtTime(wowDepth, now, 0.08)
+    }
+    if (this.musicGain) {
+      const ampScale = Math.max(0.25, Math.min(1.45, 0.55 + this.signal.amp * 0.45))
+      const targetGain = musicAudible ? Math.min(0.85, 0.52 * ampScale) : 0.0001
+      this.musicGain.gain.setTargetAtTime(targetGain, now, 0.05)
+    }
+    if (this.musicEl) {
+      this.applyMusicPlaybackRate()
+      if (this.isMusicRunning()) {
+        if (this.musicEl.paused) {
+          void this.musicEl.play().catch(() => {})
+        }
+      } else if (!this.musicEl.paused) {
+        this.musicEl.pause()
+      }
+    }
   }
 
   setMode(next: VhsAudioMode) {
     const prev = this.mode
     this.mode = next
     this.attachListeners()
-    if (next !== 'off') {
+    if (next === 'on') {
       this.ensureContext()
       this.signal = readVhsSignal()
       this.syncContinuous()
       if (prev === 'off') {
         this.playClick(1080)
-      } else {
-        this.playWidget(true)
       }
     } else {
       this.syncContinuous()
     }
+  }
+
+  setMusicPlaying(playing: boolean) {
+    this.musicPlaying = playing
+    this.attachListeners()
+    if (playing) {
+      const audio = this.ensureMusicChain()
+      this.signal = readVhsSignal()
+      this.syncContinuous()
+      if (audio && this.isMusicRunning() && audio.paused) {
+        void audio.play().catch(() => {})
+      }
+      this.emitPulse(0.85)
+    } else {
+      this.syncContinuous()
+    }
+  }
+
+  setTrackIndex(index: number) {
+    const safeIdx =
+      ((index % MUSIC_TRACKS.length) + MUSIC_TRACKS.length) % MUSIC_TRACKS.length
+    this.trackIndex = safeIdx
+    if (this.musicEl) {
+      const track = MUSIC_TRACKS[safeIdx]
+      if (track) {
+        this.musicEl.src = track.src
+        this.musicEl.currentTime = 0
+        this.applyMusicPlaybackRate()
+        if (this.isMusicRunning()) {
+          void this.musicEl.play().catch(() => {})
+        }
+      }
+    }
+    this.avgEnergy = 0
+    this.avgBass = 0
+  }
+
+  setOnTrackAutoAdvance(cb: ((nextIndex: number) => void) | null) {
+    this.onTrackAutoAdvance = cb
+  }
+
+  getMusicTime(): { current: number; duration: number } {
+    if (!this.musicEl) return { current: 0, duration: 0 }
+    const current = Number.isFinite(this.musicEl.currentTime)
+      ? this.musicEl.currentTime
+      : 0
+    const duration = Number.isFinite(this.musicEl.duration)
+      ? this.musicEl.duration
+      : 0
+    return { current, duration }
+  }
+
+  seekMusic(seconds: number) {
+    if (!this.musicEl) return
+    const duration = Number.isFinite(this.musicEl.duration)
+      ? this.musicEl.duration
+      : 0
+    if (duration <= 0) return
+    this.musicEl.currentTime = Math.max(0, Math.min(duration, seconds))
+  }
+
+  getMusicFeatures(): MusicFeatures {
+    const now = typeof performance !== 'undefined' ? performance.now() : 0
+    if (now - this.lastSampleAt < 8) {
+      return this.features
+    }
+    this.lastSampleAt = now
+
+    if (
+      !this.isMusicAudible() ||
+      !this.musicAnalyser ||
+      !this.freqBins ||
+      !this.musicEl ||
+      this.musicEl.paused
+    ) {
+      this.features.active = false
+      this.features.bass = 0
+      this.features.level = 0
+      this.features.spike = 0
+      this.features.bands.fill(0)
+      this.avgEnergy *= 0.85
+      this.avgBass *= 0.85
+      return this.features
+    }
+
+    this.musicAnalyser.getByteFrequencyData(this.freqBins)
+    const bins = this.freqBins
+
+    // 5 perceptual bands for AudioMeterButton + bass/transient detection
+    // With fftSize=256 @ 44.1/48kHz, each bin is ~172-187 Hz
+    const b0 = (bins[0] * 0.5 + bins[1] + bins[2]) / (2.5 * 255)
+    const b1 = (bins[2] + bins[3] + bins[4] + bins[5]) / (4 * 255)
+    const b2 = (bins[6] + bins[7] + bins[8] + bins[9] + bins[10] + bins[11]) / (6 * 255)
+    const b3 =
+      (bins[12] + bins[14] + bins[16] + bins[18] + bins[20] + bins[22]) / (6 * 255)
+    const b4 =
+      (bins[26] + bins[30] + bins[36] + bins[42] + bins[48] + bins[56]) / (6 * 255)
+
+    // Power curve gives crisp visual bounce instead of pinning bars near 1.0
+    this.features.bands[0] = Math.min(1, Math.pow(b0, 1.45) * 1.1)
+    this.features.bands[1] = Math.min(1, Math.pow(b1, 1.45) * 1.15)
+    this.features.bands[2] = Math.min(1, Math.pow(b2, 1.35) * 1.2)
+    this.features.bands[3] = Math.min(1, Math.pow(b3, 1.25) * 1.3)
+    this.features.bands[4] = Math.min(1, Math.pow(b4, 1.15) * 1.45)
+
+    const bass = Math.min(1, Math.pow(b0 * 0.65 + b1 * 0.35, 1.3))
+    const level = Math.min(1, (b0 + b1 + b2 + b3 + b4) / 4.5)
+
+    // Adaptive moving average for crisp beat/snare transient spikes
+    const bassFlux = Math.max(0, bass - this.avgBass * 1.06)
+    const totalFlux = Math.max(0, level - this.avgEnergy * 1.05)
+    this.avgBass = this.avgBass === 0 ? bass : this.avgBass * 0.85 + bass * 0.15
+    this.avgEnergy =
+      this.avgEnergy === 0 ? level : this.avgEnergy * 0.84 + level * 0.16
+
+    const spike = Math.min(1, Math.max(bassFlux * 4.5, totalFlux * 5.2))
+
+    this.features.active = true
+    this.features.bass = bass
+    this.features.level = level
+    this.features.spike = spike
+    return this.features
   }
 
   setPaused(paused: boolean) {

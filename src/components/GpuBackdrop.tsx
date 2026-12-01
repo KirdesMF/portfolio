@@ -14,7 +14,7 @@ const BackdropUniforms = d.struct({
   cursor: d.vec4f, // normX, normY, wakeStrength (0..1), celestialSeed
   glitch: d.vec4f, // strength (0..1), band1Y, band2Y, seed
   opts: d.vec4f, // isPrism (0 or 1), artifactType (0..4), themeWave (0..1), zoom
-  signal: d.vec4f, // freq, amp, noise, 0
+  signal: d.vec4f, // freq, amp, noise, audioBass (0..1)
   magnet: d.vec4f, // normX, normY, strength (0..1), degaussPhase (0..1)
 })
 
@@ -539,7 +539,9 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
   // Subtle small moon (dark) / airy sun with beams (light) veiled by near foreground smoke + VHS glitch
   let celGlitch = u.fgColor.w;
   let celSeed = u.cursor.w;
-  var celPos = warpedCentered / celZoom + cursorCentered * 0.055;
+  let audioBass = u.signal.w;
+  let audioScale = 1.0 + audioBass * 0.14;
+  var celPos = warpedCentered / (celZoom * audioScale) + cursorCentered * 0.055;
   var celSliceTear = 0.0;
 
   if (celGlitch > 0.01) {
@@ -616,8 +618,11 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
     rgb = u.fgColor.rgb;
   }
 
-  // Obvious cyan/magenta RGB chromatic split on the artifact while glitching or under CRT magnet/degauss
-  let eyeChroma = max(celGlitch, clamp(magField * 1.15 + degRing * 1.2, 0.0, 1.0));
+  // Obvious cyan/magenta RGB chromatic split on the artifact while glitching, under CRT magnet/degauss, or on bass hits
+  let eyeChroma = max(
+    celGlitch,
+    max(audioBass * 0.45, clamp(magField * 1.15 + degRing * 1.2, 0.0, 1.0))
+  );
   if (eyeChroma > 0.05) {
     let split = 0.024 * eyeChroma;
     let splitAxis = select(vec2f(1.0, 0.0), magDir, magField + degRing > celGlitch);
@@ -756,6 +761,8 @@ export function GpuBackdrop() {
         let celGlitchStrength = 0
         let celGlitchSeed = 0
         let celGlitchTimer = 0
+        let audioBass = 0
+        let lastAudioGlitchAt = 0
         let themeWave = 0
         let artifactType = desktopStore.state.artifactIndex
 
@@ -799,7 +806,7 @@ export function GpuBackdrop() {
               glitchSeed,
             ),
             opts: d.vec4f(isPrism, artifactType, themeWave, zoom),
-            signal: d.vec4f(signal.freq, signal.amp, signal.noise, 0),
+            signal: d.vec4f(signal.freq, signal.amp, signal.noise, audioBass),
             magnet: d.vec4f(magnetX, magnetY, magnetStrength, degaussPhase),
           })
 
@@ -873,6 +880,23 @@ export function GpuBackdrop() {
           }
           if (celGlitchStrength > 0) {
             celGlitchStrength = Math.max(0, celGlitchStrength - dt * 3.1)
+          }
+          const music = vhsAudio.getMusicFeatures()
+          if (music.active) {
+            const bassRate = music.bass > audioBass ? 18 : 7
+            audioBass += (music.bass - audioBass) * Math.min(1, dt * bassRate)
+            if (music.spike > 0.14 && now - lastAudioGlitchAt > 95) {
+              const hit = Math.min(1, 0.28 + music.spike * 0.85)
+              if (hit > celGlitchStrength) {
+                celGlitchStrength = hit
+                celGlitchSeed = Math.random() * 100
+                lastAudioGlitchAt = now
+              }
+            }
+          } else if (audioBass > 0.001) {
+            audioBass = Math.max(0, audioBass - dt * 4.5)
+          } else {
+            audioBass = 0
           }
           if (themeWave > 0) {
             themeWave += dt * 1.45

@@ -14,6 +14,7 @@ export function AudioMeterButton() {
   const barsRef = useRef<Array<SVGRectElement | null>>([])
   const modeRef = useRef<VhsAudioMode>(mode)
   modeRef.current = mode
+  const syncRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -53,7 +54,7 @@ export function AudioMeterButton() {
     const shouldRun = () => {
       const m = modeRef.current
       if (reducedMotion.matches || document.hidden || m === 'off') return false
-      if (m === 'all' && !paused) return true
+      if (!paused) return true
       return pulse > 0.01 || levels.some((v) => v > 0.01)
     }
 
@@ -70,7 +71,7 @@ export function AudioMeterButton() {
       phase += dt * 4.4 * speed
       pulse = Math.max(0, pulse - dt * 3.0)
 
-      const ambientActive = modeRef.current === 'all' && !paused
+      const ambientActive = modeRef.current === 'on' && !paused
       for (let i = 0; i < BAR_COUNT; i++) {
         let target = 0
         if (ambientActive) {
@@ -117,6 +118,7 @@ export function AudioMeterButton() {
       speed = Number(document.documentElement.dataset.vhsSpeed) || 1
       ensureRunning()
     }
+    syncRef.current = sync
 
     const observer = new MutationObserver(sync)
     observer.observe(document.documentElement, {
@@ -131,6 +133,7 @@ export function AudioMeterButton() {
     sync()
 
     return () => {
+      syncRef.current = null
       stop()
       observer.disconnect()
       window.removeEventListener('vhs:audio-pulse', onPulse)
@@ -139,35 +142,25 @@ export function AudioMeterButton() {
     }
   }, [])
 
-  // Kick sync whenever mode prop changes without tearing down listeners
+  // Kick sync whenever mode changes without tearing down listeners
   useEffect(() => {
-    if (mode === 'all') {
+    syncRef.current?.()
+    if (mode === 'on') {
       window.dispatchEvent(new CustomEvent('vhs:audio-pulse', { detail: 0.7 }))
-    } else if (mode === 'off') {
-      for (let i = 0; i < BAR_COUNT; i++) {
-        const el = barsRef.current[i]
-        if (!el) continue
-        el.setAttribute('y', (11 - BAR_MIN_H).toFixed(2))
-        el.setAttribute('height', BAR_MIN_H.toFixed(2))
-      }
     }
   }, [mode])
 
   return (
     <button
       type="button"
-      aria-label={`Audio mode: ${mode}`}
+      aria-label={`Sound effects: ${mode}`}
       onClick={cycleAudioMode}
       className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch flex cursor-pointer select-none items-center gap-1.5 text-[11px] uppercase tabular-nums tracking-wider text-foreground/45 transition-colors hover:text-foreground"
     >
-      <span className="text-foreground/35">AUDIO</span>
+      <span className="text-foreground/35">SFX</span>
       <span
         className={
-          mode === 'off'
-            ? 'text-foreground/30'
-            : mode === 'sfx'
-              ? 'text-foreground/55'
-              : 'text-foreground/75'
+          mode === 'off' ? 'text-foreground/30' : 'text-foreground/75'
         }
       >
         {mode}
@@ -179,11 +172,7 @@ export function AudioMeterButton() {
         fill="currentColor"
         aria-hidden="true"
         className={
-          mode === 'off'
-            ? 'text-foreground/25'
-            : mode === 'sfx'
-              ? 'text-foreground/55'
-              : 'text-foreground/75'
+          mode === 'off' ? 'text-foreground/25' : 'text-foreground/75'
         }
       >
         {BAR_WEIGHTS.map((_, i) => (

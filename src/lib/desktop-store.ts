@@ -1,5 +1,5 @@
 import { Store } from '@tanstack/react-store'
-import { vhsAudio, type VhsAudioMode } from './vhs-audio'
+import { MUSIC_TRACKS, vhsAudio, type VhsAudioMode } from './vhs-audio'
 import { clearVhsSignal } from './vhs-signal'
 
 export type WidgetId = 'bio' | 'status' | 'osc' | 'wx' | 'lab' | 'work'
@@ -32,6 +32,8 @@ export interface DesktopState {
   showMousePos: boolean
   audioMode: VhsAudioMode
   artifactIndex: number
+  musicPlaying: boolean
+  trackIndex: number
 }
 
 const INITIAL_STATE: DesktopState = {
@@ -60,6 +62,8 @@ const INITIAL_STATE: DesktopState = {
   showMousePos: true,
   audioMode: 'off',
   artifactIndex: 0,
+  musicPlaying: false,
+  trackIndex: 0,
 }
 
 export const desktopStore = new Store<DesktopState>(INITIAL_STATE)
@@ -219,12 +223,48 @@ export function toggleMousePos() {
 }
 
 export function cycleAudioMode() {
-  const prev = desktopStore.state.audioMode
   const next: VhsAudioMode =
-    prev === 'off' ? 'sfx' : prev === 'sfx' ? 'all' : 'off'
+    desktopStore.state.audioMode === 'off' ? 'on' : 'off'
   desktopStore.setState((state) => ({ ...state, audioMode: next }))
   vhsAudio.setMode(next)
 }
+
+export function toggleMusic() {
+  const state = desktopStore.state
+  const currentlyPlaying = state.musicPlaying && !state.paused
+  const nextPlaying = !currentlyPlaying
+
+  if (nextPlaying) {
+    desktopStore.setState((s) => ({
+      ...s,
+      musicPlaying: true,
+      paused: false,
+    }))
+    if (typeof document !== 'undefined') {
+      delete document.documentElement.dataset.vhs
+    }
+    if (state.paused) {
+      vhsAudio.setPaused(false)
+    }
+    vhsAudio.setMusicPlaying(true)
+  } else {
+    vhsAudio.playClick(760)
+    desktopStore.setState((s) => ({ ...s, musicPlaying: false }))
+    vhsAudio.setMusicPlaying(false)
+  }
+}
+
+export function stepTrack(delta: 1 | -1) {
+  const count = MUSIC_TRACKS.length
+  const nextIndex = (desktopStore.state.trackIndex + delta + count) % count
+  desktopStore.setState((s) => ({ ...s, trackIndex: nextIndex }))
+  vhsAudio.playClick(delta > 0 ? 1140 : 880)
+  vhsAudio.setTrackIndex(nextIndex)
+}
+
+vhsAudio.setOnTrackAutoAdvance((nextIndex) => {
+  desktopStore.setState((s) => ({ ...s, trackIndex: nextIndex }))
+})
 
 export function cycleArtifact(manual = false) {
   desktopStore.setState((state) => ({
