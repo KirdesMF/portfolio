@@ -26,8 +26,7 @@ function getInitialStatusPos(panelWidth: number) {
   const bioEl = document.querySelector<HTMLElement>(
     '[role="dialog"][aria-label="Bio — Cedric"]',
   )
-  const bioHeight =
-    bioEl && bioEl.offsetHeight > 0 ? bioEl.offsetHeight : 224
+  const bioHeight = bioEl && bioEl.offsetHeight > 0 ? bioEl.offsetHeight : 224
 
   // Align right edge flush with BIO's right edge, directly underneath BIO
   const x = Math.max(
@@ -77,11 +76,11 @@ export function StatusWidget() {
             ? 'Disponible — CDI ou freelance, remote ou France. Me contacter.'
             : 'Open to work — full-time or freelance, remote or France. Get in touch.'
         }
-        className="block overflow-hidden border-y border-foreground/20 bg-foreground/[0.04] py-1.5 select-none transition-colors hover:border-foreground/40"
+        className="block overflow-hidden border-y border-foreground/20 bg-foreground/4 py-1.5 select-none transition-colors hover:border-foreground/40"
       >
         <div
           style={{ animationDuration: 'calc(18s / var(--vhs-speed, 1))' }}
-          className="animate-vhs-marquee flex w-max whitespace-nowrap text-[10px] tracking-[0.18em] text-foreground/80 will-change-transform"
+          className="animate-vhs-marquee flex w-max whitespace-nowrap text-2xs tracking-marquee text-foreground/80 will-change-transform"
         >
           <span aria-hidden="true">{marqueeChunk}</span>
           <span aria-hidden="true">{marqueeChunk}</span>

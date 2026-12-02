@@ -39,7 +39,12 @@ function coneRadiusAt(y: number) {
   }
 }
 
-function projectBaseCorner(cx: number, cz: number, angleRad: number, y: number) {
+function projectBaseCorner(
+  cx: number,
+  cz: number,
+  angleRad: number,
+  y: number,
+) {
   const c = Math.cos(angleRad)
   const s = Math.sin(angleRad)
   const rx = cx * c - cz * s
@@ -59,7 +64,9 @@ const SQUARE_CORNERS: ReadonlyArray<[number, number]> = [
 ]
 
 function buildSquarePath(angleRad: number, y: number) {
-  const pts = SQUARE_CORNERS.map(([x, z]) => projectBaseCorner(x, z, angleRad, y))
+  const pts = SQUARE_CORNERS.map(([x, z]) =>
+    projectBaseCorner(x, z, angleRad, y),
+  )
   return (
     pts
       .map(
@@ -117,14 +124,18 @@ const ANGLES_360 = Array.from(
   (_, i) => (Math.PI * 2 * i) / SAMPLES,
 )
 
-const BASE_TOP_VALUES = ANGLES_360.map((a) => buildSquarePath(a, BASE_TOP_Y)).join('; ')
+const BASE_TOP_VALUES = ANGLES_360.map((a) =>
+  buildSquarePath(a, BASE_TOP_Y),
+).join('; ')
 
 const BASE_SIDES = [0, 1, 2, 3].map((faceIdx) => ({
   id: faceIdx,
   initialD: buildSideFacePath(faceIdx, 0),
   values: ANGLES_360.map((a) => buildSideFacePath(faceIdx, a)).join('; '),
   fillOpacities: ANGLES_360.map((a) => sideFaceOpacity(faceIdx, a)).join('; '),
-  strokeOpacities: ANGLES_360.map((a) => sideFaceStrokeOpacity(faceIdx, a)).join('; '),
+  strokeOpacities: ANGLES_360.map((a) =>
+    sideFaceStrokeOpacity(faceIdx, a),
+  ).join('; '),
 }))
 
 // Solid cone body silhouette path (top ellipse front -> right edge -> bottom arc -> left edge)
@@ -235,169 +246,171 @@ export function WireframeCone({
       className={glitching ? 'animate-vhs-glitch inline-block' : 'inline-block'}
     >
       <svg
-      ref={svgRef}
-      viewBox="0 0 128 96"
-      width={size}
-      height={Math.round((size * 96) / 128)}
-      fill="none"
-      aria-hidden="true"
-      className={['select-none overflow-visible text-foreground', className]
-        .filter(Boolean)
-        .join(' ')}
-    >
-      <defs>
-        {/* 3D cylindrical shading across the painted cone body */}
-        <linearGradient id={bodyGradId} x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="currentColor" stopOpacity="0.48" />
-          <stop offset="32%" stopColor="currentColor" stopOpacity="0.62" />
-          <stop offset="72%" stopColor="currentColor" stopOpacity="0.32" />
-          <stop offset="100%" stopColor="currentColor" stopOpacity="0.18" />
-        </linearGradient>
-
-        {/* High-contrast reflective safety stripe shading */}
-        <linearGradient id={stripeGradId} x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="currentColor" stopOpacity="0.78" />
-          <stop offset="34%" stopColor="currentColor" stopOpacity="0.96" />
-          <stop offset="76%" stopColor="currentColor" stopOpacity="0.62" />
-          <stop offset="100%" stopColor="currentColor" stopOpacity="0.45" />
-        </linearGradient>
-      </defs>
-
-      {/* Solid rotating 3D beveled square base: top plate */}
-      <g transform="rotate(-10 64 52)">
-      <path
-        d={buildSquarePath(0, BASE_TOP_Y)}
-        fill="var(--background)"
-        stroke="currentColor"
-        strokeWidth="1.2"
-        strokeOpacity="0.85"
-        strokeLinejoin="round"
+        ref={svgRef}
+        viewBox="0 0 128 96"
+        width={size}
+        height={Math.round((size * 96) / 128)}
+        fill="none"
+        aria-hidden="true"
+        className={['select-none overflow-visible text-foreground', className]
+          .filter(Boolean)
+          .join(' ')}
       >
-        <animate
-          attributeName="d"
-          values={BASE_TOP_VALUES}
-          dur={dur}
-          repeatCount="indefinite"
-        />
-      </path>
-      <path
-        d={buildSquarePath(0, BASE_TOP_Y)}
-        fill="currentColor"
-        fillOpacity="0.28"
-      >
-        <animate
-          attributeName="d"
-          values={BASE_TOP_VALUES}
-          dur={dur}
-          repeatCount="indefinite"
-        />
-      </path>
+        <defs>
+          {/* 3D cylindrical shading across the painted cone body */}
+          <linearGradient id={bodyGradId} x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="currentColor" stopOpacity="0.48" />
+            <stop offset="32%" stopColor="currentColor" stopOpacity="0.62" />
+            <stop offset="72%" stopColor="currentColor" stopOpacity="0.32" />
+            <stop offset="100%" stopColor="currentColor" stopOpacity="0.18" />
+          </linearGradient>
 
-      {/* Solid front-facing side walls of the rotating square base */}
-      {BASE_SIDES.map(({ id, initialD, values, fillOpacities, strokeOpacities }) => (
-        <g key={id}>
-          <path d={initialD} fill="var(--background)">
+          {/* High-contrast reflective safety stripe shading */}
+          <linearGradient id={stripeGradId} x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="currentColor" stopOpacity="0.78" />
+            <stop offset="34%" stopColor="currentColor" stopOpacity="0.96" />
+            <stop offset="76%" stopColor="currentColor" stopOpacity="0.62" />
+            <stop offset="100%" stopColor="currentColor" stopOpacity="0.45" />
+          </linearGradient>
+        </defs>
+
+        {/* Solid rotating 3D beveled square base: top plate */}
+        <g transform="rotate(-10 64 52)">
+          <path
+            d={buildSquarePath(0, BASE_TOP_Y)}
+            fill="var(--background)"
+            stroke="currentColor"
+            strokeWidth="1.2"
+            strokeOpacity="0.85"
+            strokeLinejoin="round"
+          >
             <animate
               attributeName="d"
-              values={values}
-              dur={dur}
-              repeatCount="indefinite"
-            />
-            <animate
-              attributeName="fill-opacity"
-              values={strokeOpacities}
+              values={BASE_TOP_VALUES}
               dur={dur}
               repeatCount="indefinite"
             />
           </path>
           <path
-            d={initialD}
+            d={buildSquarePath(0, BASE_TOP_Y)}
             fill="currentColor"
-            stroke="currentColor"
-            strokeWidth="1.15"
-            strokeLinejoin="round"
+            fillOpacity="0.28"
           >
             <animate
               attributeName="d"
-              values={values}
-              dur={dur}
-              repeatCount="indefinite"
-            />
-            <animate
-              attributeName="fill-opacity"
-              values={fillOpacities}
-              dur={dur}
-              repeatCount="indefinite"
-            />
-            <animate
-              attributeName="stroke-opacity"
-              values={strokeOpacities}
+              values={BASE_TOP_VALUES}
               dur={dur}
               repeatCount="indefinite"
             />
           </path>
+
+          {/* Solid front-facing side walls of the rotating square base */}
+          {BASE_SIDES.map(
+            ({ id, initialD, values, fillOpacities, strokeOpacities }) => (
+              <g key={id}>
+                <path d={initialD} fill="var(--background)">
+                  <animate
+                    attributeName="d"
+                    values={values}
+                    dur={dur}
+                    repeatCount="indefinite"
+                  />
+                  <animate
+                    attributeName="fill-opacity"
+                    values={strokeOpacities}
+                    dur={dur}
+                    repeatCount="indefinite"
+                  />
+                </path>
+                <path
+                  d={initialD}
+                  fill="currentColor"
+                  stroke="currentColor"
+                  strokeWidth="1.15"
+                  strokeLinejoin="round"
+                >
+                  <animate
+                    attributeName="d"
+                    values={values}
+                    dur={dur}
+                    repeatCount="indefinite"
+                  />
+                  <animate
+                    attributeName="fill-opacity"
+                    values={fillOpacities}
+                    dur={dur}
+                    repeatCount="indefinite"
+                  />
+                  <animate
+                    attributeName="stroke-opacity"
+                    values={strokeOpacities}
+                    dur={dur}
+                    repeatCount="indefinite"
+                  />
+                </path>
+              </g>
+            ),
+          )}
+
+          {/* Solid painted conical body (background occluder + shaded fill) */}
+          <path d={CONE_BODY_PATH} fill="var(--background)" />
+          <path
+            d={CONE_BODY_PATH}
+            fill={`url(#${bodyGradId})`}
+            stroke="currentColor"
+            strokeWidth="1.25"
+            strokeOpacity="0.9"
+            strokeLinejoin="round"
+          />
+
+          {/* 2 painted reflective safety stripes */}
+          <path
+            d={STRIPE_1_PATH}
+            fill={`url(#${stripeGradId})`}
+            stroke="currentColor"
+            strokeWidth="0.85"
+            strokeOpacity="0.65"
+          />
+          <path
+            d={STRIPE_2_PATH}
+            fill={`url(#${stripeGradId})`}
+            stroke="currentColor"
+            strokeWidth="0.85"
+            strokeOpacity="0.65"
+          />
+
+          {/* Crisp specular highlight streak down the lit left side */}
+          <line
+            x1={CX - 2.6}
+            y1={TOP_Y + 3.5}
+            x2={CX - 11.2}
+            y2={BODY_BOT_Y - 3}
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeOpacity="0.28"
+            strokeLinecap="round"
+          />
+
+          {/* Hollow top collar opening */}
+          <ellipse
+            cx={CX}
+            cy={TOP_Y}
+            rx={TOP_RX}
+            ry={TOP_RY}
+            fill="var(--background)"
+            stroke="currentColor"
+            strokeWidth="1.2"
+            strokeOpacity="0.92"
+          />
+          <ellipse
+            cx={CX}
+            cy={TOP_Y}
+            rx={TOP_RX * 0.55}
+            ry={TOP_RY * 0.55}
+            fill="currentColor"
+            fillOpacity="0.32"
+          />
         </g>
-      ))}
-
-      {/* Solid painted conical body (background occluder + shaded fill) */}
-      <path d={CONE_BODY_PATH} fill="var(--background)" />
-      <path
-        d={CONE_BODY_PATH}
-        fill={`url(#${bodyGradId})`}
-        stroke="currentColor"
-        strokeWidth="1.25"
-        strokeOpacity="0.9"
-        strokeLinejoin="round"
-      />
-
-      {/* 2 painted reflective safety stripes */}
-      <path
-        d={STRIPE_1_PATH}
-        fill={`url(#${stripeGradId})`}
-        stroke="currentColor"
-        strokeWidth="0.85"
-        strokeOpacity="0.65"
-      />
-      <path
-        d={STRIPE_2_PATH}
-        fill={`url(#${stripeGradId})`}
-        stroke="currentColor"
-        strokeWidth="0.85"
-        strokeOpacity="0.65"
-      />
-
-      {/* Crisp specular highlight streak down the lit left side */}
-      <line
-        x1={CX - 2.6}
-        y1={TOP_Y + 3.5}
-        x2={CX - 11.2}
-        y2={BODY_BOT_Y - 3}
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeOpacity="0.28"
-        strokeLinecap="round"
-      />
-
-      {/* Hollow top collar opening */}
-      <ellipse
-        cx={CX}
-        cy={TOP_Y}
-        rx={TOP_RX}
-        ry={TOP_RY}
-        fill="var(--background)"
-        stroke="currentColor"
-        strokeWidth="1.2"
-        strokeOpacity="0.92"
-      />
-      <ellipse
-        cx={CX}
-        cy={TOP_Y}
-        rx={TOP_RX * 0.55}
-        ry={TOP_RY * 0.55}
-        fill="currentColor"
-        fillOpacity="0.32"
-      />
-      </g>
       </svg>
     </div>
   )

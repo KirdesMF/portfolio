@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react'
 import { useStore } from '@tanstack/react-store'
+import { useEffect, useRef } from 'react'
 import { cycleAudioMode, desktopStore } from '../lib/desktop-store'
 import type { VhsAudioMode } from '../lib/vhs-audio'
 
@@ -108,7 +108,10 @@ export function AudioMeterButton() {
     const onPulse = (e: Event) => {
       if (reducedMotion.matches) return
       const detail = (e as CustomEvent<number>).detail
-      pulse = Math.min(1, Math.max(pulse, typeof detail === 'number' ? detail : 0.85))
+      pulse = Math.min(
+        1,
+        Math.max(pulse, typeof detail === 'number' ? detail : 0.85),
+      )
       pulseSeed = Math.random() * 12
       ensureRunning()
     }
@@ -155,13 +158,11 @@ export function AudioMeterButton() {
       type="button"
       aria-label={`Sound effects: ${mode}`}
       onClick={cycleAudioMode}
-      className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch flex cursor-pointer select-none items-center gap-1.5 text-[11px] uppercase tabular-nums tracking-wider text-foreground/45 transition-colors hover:text-foreground"
+      className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch flex cursor-pointer select-none items-center gap-1.5 text-hud uppercase tabular-nums tracking-wider text-foreground/45 transition-colors hover:text-foreground"
     >
       <span className="text-foreground/35">SFX</span>
       <span
-        className={
-          mode === 'off' ? 'text-foreground/30' : 'text-foreground/75'
-        }
+        className={mode === 'off' ? 'text-foreground/30' : 'text-foreground/75'}
       >
         {mode}
       </span>
@@ -171,9 +172,7 @@ export function AudioMeterButton() {
         viewBox="0 0 17 12"
         fill="currentColor"
         aria-hidden="true"
-        className={
-          mode === 'off' ? 'text-foreground/25' : 'text-foreground/75'
-        }
+        className={mode === 'off' ? 'text-foreground/25' : 'text-foreground/75'}
       >
         {BAR_WEIGHTS.map((_, i) => (
           <rect

@@ -8,7 +8,7 @@
     {
       "binding": "VISITS_DB",
       "database_name": "kirdes-visits",
-      "database_id": "6218a28b-6376-41a2-b6a7-7a5bff943225"
-    }
-  ]
+      "database_id": "6218a28b-6376-41a2-b6a7-7a5bff943225",
+    },
+  ],
 }

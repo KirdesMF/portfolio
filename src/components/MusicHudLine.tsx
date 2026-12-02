@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
 import { useStore } from '@tanstack/react-store'
+import { useEffect, useState } from 'react'
 import { desktopStore, stepTrack, toggleMusic } from '../lib/desktop-store'
 import { MUSIC_TRACKS, vhsAudio } from '../lib/vhs-audio'
 
@@ -37,7 +37,7 @@ export function MusicHudLine() {
 
   return (
     <div
-      className="flex items-center justify-start gap-1 whitespace-nowrap text-[10px] uppercase tabular-nums tracking-wider sm:text-xs"
+      className="flex items-center justify-start gap-1 whitespace-nowrap text-2xs uppercase tabular-nums tracking-wider sm:text-xs"
       role="region"
       aria-label="Music player"
     >
@@ -55,7 +55,7 @@ export function MusicHudLine() {
         aria-label={`${isPlaying ? 'Pause' : 'Play'} ${track.title}`}
         onClick={toggleMusic}
         className={[
-          'hover:animate-vhs-glitch focus-visible:animate-vhs-glitch inline-block w-3 cursor-pointer text-center text-[9px] transition-colors hover:text-foreground sm:text-[10px]',
+          'hover:animate-vhs-glitch focus-visible:animate-vhs-glitch inline-block w-3 cursor-pointer text-center text-3xs transition-colors hover:text-foreground sm:text-2xs',
           isPlaying ? 'text-foreground/80' : 'text-foreground/55',
         ].join(' ')}
       >
@@ -80,7 +80,7 @@ export function MusicHudLine() {
         ].join(' ')}
       >
         {isPlaying ? (
-          <span className="block w-[136px] overflow-hidden text-left [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)] sm:w-[172px]">
+          <span className="block w-34 overflow-hidden text-left mask-x-from-92% mask-x-to-100% sm:w-43">
             <span
               style={{ animationDuration: 'calc(14s / var(--vhs-speed, 1))' }}
               className="animate-vhs-marquee flex w-max whitespace-nowrap will-change-transform"
@@ -90,7 +90,7 @@ export function MusicHudLine() {
             </span>
           </span>
         ) : (
-          <span className="max-w-[148px] truncate text-left sm:max-w-[184px]">
+          <span className="max-w-37 truncate text-left sm:max-w-46">
             {track.title}
           </span>
         )}

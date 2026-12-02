@@ -1,4 +1,5 @@
-import { readVhsSignal, type VhsSignalState } from './vhs-signal'
+import { readVhsSignal } from './vhs-signal'
+import type { VhsSignalState } from './vhs-signal'
 
 export type VhsAudioMode = 'off' | 'on'
 
@@ -8,7 +9,7 @@ export interface MusicTrack {
   src: string
 }
 
-export const MUSIC_TRACKS: readonly MusicTrack[] = [
+export const MUSIC_TRACKS: ReadonlyArray<MusicTrack> = [
   {
     id: 'half-read-novel',
     title: 'HALF READ NOVEL',
@@ -86,10 +87,11 @@ class VhsAudioEngine {
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null
     if (!this.ctx) {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext?: typeof AudioContext })
-          .webkitAudioContext
+      const win = window as unknown as {
+        AudioContext?: typeof AudioContext
+        webkitAudioContext?: typeof AudioContext
+      }
+      const AudioCtx = win.AudioContext ?? win.webkitAudioContext
       if (!AudioCtx) return null
       this.ctx = new AudioCtx()
 
@@ -321,7 +323,13 @@ class VhsAudioEngine {
   }
 
   private syncContinuous() {
-    if (!this.ctx || !this.masterGain || !this.tapeGain || !this.humGain || !this.synthGain) {
+    if (
+      !this.ctx ||
+      !this.masterGain ||
+      !this.tapeGain ||
+      !this.humGain ||
+      !this.synthGain
+    ) {
       return
     }
     const now = this.ctx.currentTime
@@ -357,7 +365,10 @@ class VhsAudioEngine {
 
     // OSC live sine drone (active only while ambient is on, OSC is open, playing & no music)
     if (this.synthOsc) {
-      const freqNorm = Math.max(0, Math.min(1, (this.signal.freq - 0.25) / 2.75))
+      const freqNorm = Math.max(
+        0,
+        Math.min(1, (this.signal.freq - 0.25) / 2.75),
+      )
       const pitch = (78 + freqNorm * 190) * Math.pow(this.speed, 0.28)
       this.synthOsc.frequency.setTargetAtTime(pitch, now, 0.05)
     }
@@ -381,7 +392,10 @@ class VhsAudioEngine {
       this.musicWowGain.gain.setTargetAtTime(wowDepth, now, 0.08)
     }
     if (this.musicGain) {
-      const ampScale = Math.max(0.25, Math.min(1.45, 0.55 + this.signal.amp * 0.45))
+      const ampScale = Math.max(
+        0.25,
+        Math.min(1.45, 0.55 + this.signal.amp * 0.45),
+      )
       const targetGain = musicAudible ? Math.min(0.85, 0.52 * ampScale) : 0.0001
       this.musicGain.gain.setTargetAtTime(targetGain, now, 0.05)
     }
@@ -431,17 +445,16 @@ class VhsAudioEngine {
 
   setTrackIndex(index: number) {
     const safeIdx =
-      ((index % MUSIC_TRACKS.length) + MUSIC_TRACKS.length) % MUSIC_TRACKS.length
+      ((index % MUSIC_TRACKS.length) + MUSIC_TRACKS.length) %
+      MUSIC_TRACKS.length
     this.trackIndex = safeIdx
     if (this.musicEl) {
       const track = MUSIC_TRACKS[safeIdx]
-      if (track) {
-        this.musicEl.src = track.src
-        this.musicEl.currentTime = 0
-        this.applyMusicPlaybackRate()
-        if (this.isMusicRunning()) {
-          void this.musicEl.play().catch(() => {})
-        }
+      this.musicEl.src = track.src
+      this.musicEl.currentTime = 0
+      this.applyMusicPlaybackRate()
+      if (this.isMusicRunning()) {
+        void this.musicEl.play().catch(() => {})
       }
     }
     this.avgEnergy = 0
@@ -503,11 +516,14 @@ class VhsAudioEngine {
     // With fftSize=256 @ 44.1/48kHz, each bin is ~172-187 Hz
     const b0 = (bins[0] * 0.5 + bins[1] + bins[2]) / (2.5 * 255)
     const b1 = (bins[2] + bins[3] + bins[4] + bins[5]) / (4 * 255)
-    const b2 = (bins[6] + bins[7] + bins[8] + bins[9] + bins[10] + bins[11]) / (6 * 255)
+    const b2 =
+      (bins[6] + bins[7] + bins[8] + bins[9] + bins[10] + bins[11]) / (6 * 255)
     const b3 =
-      (bins[12] + bins[14] + bins[16] + bins[18] + bins[20] + bins[22]) / (6 * 255)
+      (bins[12] + bins[14] + bins[16] + bins[18] + bins[20] + bins[22]) /
+      (6 * 255)
     const b4 =
-      (bins[26] + bins[30] + bins[36] + bins[42] + bins[48] + bins[56]) / (6 * 255)
+      (bins[26] + bins[30] + bins[36] + bins[42] + bins[48] + bins[56]) /
+      (6 * 255)
 
     // Power curve gives crisp visual bounce instead of pinning bars near 1.0
     this.features.bands[0] = Math.min(1, Math.pow(b0, 1.45) * 1.1)

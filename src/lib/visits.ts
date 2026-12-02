@@ -1,10 +1,10 @@
-import type { D1DatabaseLike } from 'cloudflare:workers'
 import { createServerFn } from '@tanstack/react-start'
 import {
   getCookie,
   getRequestHeader,
   setCookie,
 } from '@tanstack/react-start/server'
+import type { D1DatabaseLike } from 'cloudflare:workers'
 
 const SEEN_COOKIE = 'kirdes_seen'
 const BOT_UA_RE =
@@ -25,7 +25,7 @@ let tableReady = false
 async function getVisitsDb(): Promise<D1DatabaseLike | null> {
   try {
     const cf = await import('cloudflare:workers')
-    return cf.env?.VISITS_DB ?? null
+    return cf.env.VISITS_DB ?? null
   } catch {
     return null
   }

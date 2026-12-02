@@ -46,16 +46,16 @@ export function ComingSoonWidget({ id, title }: ComingSoonWidgetProps) {
       getInitialPos={getInitialPos}
     >
       {/* Rotating 3D wireframe construction cone */}
-      <div className="flex items-center justify-center border border-foreground/15 bg-foreground/[0.02] py-3">
+      <div className="flex items-center justify-center border border-foreground/15 bg-foreground/2 py-3">
         <WireframeCone size={118} speed={speed} />
       </div>
 
       {/* Seamless scrolling COMING SOON marquee band */}
       <div
         aria-label="Coming soon"
-        className="overflow-hidden border-y border-foreground/20 bg-foreground/[0.04] py-1 select-none"
+        className="overflow-hidden border-y border-foreground/20 bg-foreground/4 py-1 select-none"
       >
-        <div className="animate-vhs-marquee flex w-max whitespace-nowrap text-[10px] tracking-[0.2em] text-foreground/75 will-change-transform">
+        <div className="animate-vhs-marquee flex w-max whitespace-nowrap text-2xs tracking-marquee text-foreground/75 will-change-transform">
           <span aria-hidden="true" className="pr-0">
             {marqueeChunk}
           </span>

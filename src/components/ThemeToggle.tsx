@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react'
 import { useHotkey } from '@tanstack/react-hotkeys'
 import { useLoaderData, useRouter } from '@tanstack/react-router'
-import { setTheme, type Theme } from '../lib/theme'
+import { useEffect, useState } from 'react'
+import { setTheme } from '../lib/theme'
 import { runThemeTransition } from '../lib/theme-transition'
 import { m } from '../paraglide/messages.js'
+import type { Theme } from '../lib/theme'
 
-const THEME_ORDER: readonly Theme[] = ['light', 'dark', 'system']
+const THEME_ORDER: ReadonlyArray<Theme> = ['light', 'dark', 'system']
 
 export function ThemeToggle() {
   const { theme: initialTheme } = useLoaderData({ from: '__root__' })
@@ -16,7 +17,7 @@ export function ThemeToggle() {
     setActiveTheme(initialTheme)
   }, [initialTheme])
 
-  const themes: readonly { value: Theme; label: string }[] = [
+  const themes: ReadonlyArray<{ value: Theme; label: string }> = [
     { value: 'light', label: m.theme_light() },
     { value: 'dark', label: m.theme_dark() },
     { value: 'system', label: m.theme_system() },
@@ -50,7 +51,7 @@ export function ThemeToggle() {
       role="group"
       aria-label={m.theme_label()}
       aria-keyshortcuts="m"
-      className="group flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] uppercase tracking-wider sm:gap-3 sm:text-xs"
+      className="group flex flex-wrap items-center gap-x-2 gap-y-0.5 text-hud uppercase tracking-wider sm:gap-3 sm:text-xs"
     >
       {themes.map(({ value, label }) => {
         const isActive = activeTheme === value
@@ -63,8 +64,8 @@ export function ThemeToggle() {
             onClick={() => void handleSelect(value)}
             className={
               isActive
-                ? 'hover-vhs cursor-pointer uppercase text-foreground'
-                : 'hover-vhs cursor-pointer uppercase text-foreground/45 transition-colors hover:text-foreground'
+                ? 'vhs-strike hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer uppercase text-foreground'
+                : 'vhs-strike hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer uppercase text-foreground/45 transition-colors hover:text-foreground'
             }
           >
             {label}

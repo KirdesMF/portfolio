@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useStore } from '@tanstack/react-store'
+import { useEffect, useRef, useState } from 'react'
 import {
   closeWidget,
   desktopStore,
@@ -7,8 +7,9 @@ import {
   focusWidget,
   selectWidgetExpanded,
   toggleWidgetMinimized,
-  type WidgetId,
 } from '../lib/desktop-store'
+import type { ReactNode } from 'react'
+import type { WidgetId } from '../lib/desktop-store'
 
 const PANEL_PADDING = 12
 
@@ -155,10 +156,10 @@ export function WidgetShell({
             }
       }
       className={[
-        'animate-vhs-cut-in border bg-background/90 backdrop-blur-[4px] transition-[border-color] duration-150 motion-reduce:transition-none',
+        'animate-vhs-cut-in border bg-background/90 backdrop-blur-xs transition-colors duration-150 motion-reduce:transition-none',
         isMobile
           ? [
-              'pointer-events-auto w-full',
+              'tilt-shadow pointer-events-auto w-full',
               expanded ? 'border-foreground/30' : 'border-foreground/20',
             ].join(' ')
           : [
@@ -171,7 +172,7 @@ export function WidgetShell({
     >
       <div
         className={[
-          'animate-boil flex flex-col text-[11px] uppercase tracking-wider',
+          'animate-boil flex flex-col text-hud uppercase tracking-wider',
           isMobile && !expanded ? 'px-3 py-2' : 'gap-2.5 p-3',
         ].join(' ')}
       >

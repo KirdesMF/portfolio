@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
 import { useHotkey } from '@tanstack/react-hotkeys'
 import { createFileRoute } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
 import { useStore } from '@tanstack/react-store'
+import { useEffect, useState } from 'react'
 import { AudioMeterButton } from '../components/AudioMeterButton'
 import { CopyEmailButton } from '../components/CopyEmailButton'
 import { DisabledMenuItem } from '../components/DisabledMenuItem'
@@ -30,13 +30,10 @@ import {
   toggleMousePos,
   toggleWidget,
 } from '../lib/desktop-store'
-import {
-  getWeather,
-  type WeatherCondition,
-  type WeatherData,
-} from '../lib/weather'
 import { getVisitCount } from '../lib/visits'
+import { getWeather } from '../lib/weather'
 import { m } from '../paraglide/messages.js'
+import type { WeatherCondition, WeatherData } from '../lib/weather'
 
 const SOCIAL_LINKS = [
   { href: '/github', label: 'GITHUB' },
@@ -139,7 +136,7 @@ function CursorToggleButton() {
       type="button"
       aria-pressed={showMousePos}
       onClick={toggleMousePos}
-      className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch hidden cursor-pointer select-none items-center gap-1.5 text-[11px] uppercase tabular-nums tracking-wider text-foreground/45 transition-colors hover:text-foreground [@media(hover:hover)_and_(pointer:fine)]:flex"
+      className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch hidden cursor-pointer select-none items-center gap-1.5 text-hud uppercase tabular-nums tracking-wider text-foreground/45 transition-colors hover:text-foreground pointer-fine:flex"
     >
       <span className="text-foreground/35">CURSOR</span>
       <span
@@ -247,7 +244,7 @@ function Home() {
       <WidgetDock weather={weather} />
 
       {/* Top row: title + socials left, status counter + viewport stats + artifact right */}
-      <header className="animate-vhs-cut-in relative z-10 flex items-start justify-between gap-3">
+      <header className="animate-vhs-cut-in tilt-hud relative z-10 flex items-start justify-between gap-3">
         <div
           className={[
             'min-w-0',
@@ -263,7 +260,7 @@ function Home() {
             </div>
             <nav
               aria-label="Social"
-              className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] uppercase tracking-wider sm:flex-col sm:items-start sm:gap-1 sm:text-xs"
+              className="flex flex-wrap items-center gap-x-3 gap-y-1 text-hud uppercase tracking-wider sm:flex-col sm:items-start sm:gap-1 sm:text-xs"
             >
               {SOCIAL_LINKS.map(({ href, label }) => (
                 <a
@@ -291,7 +288,7 @@ function Home() {
 
             <nav
               aria-label="Menu"
-              className="mt-1 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[11px] uppercase tracking-wider sm:mt-3 sm:flex-col sm:items-start sm:gap-1 sm:text-xs"
+              className="mt-1 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-hud uppercase tracking-wider sm:mt-3 sm:flex-col sm:items-start sm:gap-1 sm:text-xs"
             >
               <BioMenuButton />
               <StatusMenuButton />
@@ -324,7 +321,7 @@ function Home() {
       </header>
 
       {/* Bottom row: left music & preferences, right live info */}
-      <footer className="animate-vhs-cut-in relative z-10 flex items-end justify-between gap-3 sm:gap-6">
+      <footer className="animate-vhs-cut-in tilt-hud relative z-10 flex items-end justify-between gap-3 sm:gap-6">
         <div
           className={[
             'min-w-0',
@@ -347,8 +344,8 @@ function Home() {
             glitchSlot === 3 ? 'animate-vhs-glitch' : '',
           ].join(' ')}
         >
-          <div className="animate-boil flex flex-col items-end gap-0.5 text-right text-[10px] uppercase tracking-wider sm:gap-1 sm:text-xs">
-            <div className="text-[11px] sm:text-xs">
+          <div className="animate-boil flex flex-col items-end gap-0.5 text-right text-2xs uppercase tracking-wider sm:gap-1 sm:text-xs">
+            <div className="text-hud sm:text-xs">
               <WeatherToggleButton weather={weather} />
             </div>
             <LiveClock />

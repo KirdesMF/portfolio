@@ -13,12 +13,13 @@ interface GraffitiFlash {
 }
 
 // Open mid-ground zones that avoid the 4 HUD corners and the center moon
-const SAFE_ZONES: readonly { x: [number, number]; y: [number, number] }[] = [
-  { x: [14, 30], y: [24, 42] },
-  { x: [68, 84], y: [24, 42] },
-  { x: [14, 30], y: [58, 76] },
-  { x: [68, 84], y: [58, 76] },
-]
+const SAFE_ZONES: ReadonlyArray<{ x: [number, number]; y: [number, number] }> =
+  [
+    { x: [14, 30], y: [24, 42] },
+    { x: [68, 84], y: [24, 42] },
+    { x: [14, 30], y: [58, 76] },
+    { x: [68, 84], y: [58, 76] },
+  ]
 
 function randRange(min: number, max: number) {
   return min + Math.random() * (max - min)
@@ -42,7 +43,11 @@ function GraffitiGlyph({ index }: { index: number }) {
             strokeOpacity="0.65"
           />
           <path d="M 11 86 Q 52 81 96 87" strokeWidth="2.2" />
-          <path d="M 24 93 Q 54 90 82 94" strokeWidth="1.3" strokeOpacity="0.6" />
+          <path
+            d="M 24 93 Q 54 90 82 94"
+            strokeWidth="1.3"
+            strokeOpacity="0.6"
+          />
           <circle cx="54" cy="13" r="2.2" fill="currentColor" stroke="none" />
           <circle cx="9" cy="27" r="1.8" fill="currentColor" stroke="none" />
           <circle cx="100" cy="23" r="1.8" fill="currentColor" stroke="none" />
@@ -52,10 +57,7 @@ function GraffitiGlyph({ index }: { index: number }) {
       // Raw sketchy watching eye with jagged rays
       return (
         <g strokeLinecap="round" strokeLinejoin="round">
-          <path
-            d="M 10 56 Q 54 20 98 54 Q 54 88 10 56 Z"
-            strokeWidth="2.3"
-          />
+          <path d="M 10 56 Q 54 20 98 54 Q 54 88 10 56 Z" strokeWidth="2.3" />
           <path
             d="M 16 55 Q 54 27 92 54 Q 54 81 16 55"
             strokeWidth="1.1"
@@ -150,10 +152,7 @@ function GraffitiGlyph({ index }: { index: number }) {
       // Sketchy VHS / audio cassette doodle
       return (
         <g strokeLinecap="round" strokeLinejoin="round">
-          <path
-            d="M 12 28 L 96 25 L 94 80 L 14 82 Z"
-            strokeWidth="2.3"
-          />
+          <path d="M 12 28 L 96 25 L 94 80 L 14 82 Z" strokeWidth="2.3" />
           <path
             d="M 17 33 L 91 31 L 89 75 L 18 76"
             strokeWidth="1.1"
@@ -181,14 +180,8 @@ function GraffitiGlyph({ index }: { index: number }) {
             d="M 34 38 L 45 49 M 45 38 L 34 49 M 63 37 L 74 48 M 74 37 L 63 48"
             strokeWidth="2.2"
           />
-          <path
-            d="M 30 64 Q 54 81 78 62"
-            strokeWidth="2.3"
-          />
-          <path
-            d="M 28 60 L 33 67 M 76 58 L 80 65"
-            strokeWidth="1.6"
-          />
+          <path d="M 30 64 Q 54 81 78 62" strokeWidth="2.3" />
+          <path d="M 28 60 L 33 67 M 76 58 L 80 65" strokeWidth="1.6" />
         </g>
       )
     case 8:
@@ -248,7 +241,7 @@ function shuffleIndices(len: number) {
 }
 
 export function GlitchGraffiti() {
-  const [flashes, setFlashes] = useState<GraffitiFlash[]>([])
+  const [flashes, setFlashes] = useState<Array<GraffitiFlash>>([])
 
   useEffect(() => {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -273,7 +266,7 @@ export function GlitchGraffiti() {
       const zoneOrder = shuffleIndices(SAFE_ZONES.length)
       const glyphOrder = shuffleIndices(GLYPH_COUNT)
 
-      const next: GraffitiFlash[] = []
+      const next: Array<GraffitiFlash> = []
       let maxDelay = 0
 
       for (let i = 0; i < count; i++) {
@@ -305,10 +298,13 @@ export function GlitchGraffiti() {
       const { noise } = readVhsSignal()
       const minDelay = Math.max(1800, 6800 - noise * 4800)
       const maxDelay = Math.max(3600, 12500 - noise * 8200)
-      scheduleId = window.setTimeout(() => {
-        triggerFlash()
-        scheduleNext()
-      }, randRange(minDelay, maxDelay))
+      scheduleId = window.setTimeout(
+        () => {
+          triggerFlash()
+          scheduleNext()
+        },
+        randRange(minDelay, maxDelay),
+      )
     }
 
     const onBurst = () => {

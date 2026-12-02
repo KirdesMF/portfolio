@@ -1,16 +1,16 @@
-import type { ReactNode } from 'react'
 import {
   HeadContent,
   Link,
   Scripts,
   createRootRoute,
 } from '@tanstack/react-router'
-import styleCss from '../styles.css?url'
-import { getLocale } from '../paraglide/runtime.js'
-import { m } from '../paraglide/messages.js'
-import { getPreferences } from '../lib/theme'
-import { REDIRECTS } from '../lib/redirects'
 import { VhsOverlay } from '../components/VhsOverlay'
+import { REDIRECTS } from '../lib/redirects'
+import { getPreferences } from '../lib/theme'
+import { m } from '../paraglide/messages.js'
+import { getLocale } from '../paraglide/runtime.js'
+import styleCss from '../styles.css?url'
+import type { ReactNode } from 'react'
 
 const SITE_URL = 'https://kirdes.me'
 const OG_IMAGE_URL = `${SITE_URL}/og.jpg`
@@ -170,7 +170,7 @@ function NotFound() {
       </h1>
       <Link
         to="/"
-        className="hover-vhs text-xs uppercase tracking-wider text-foreground/60 hover:text-foreground"
+        className="vhs-strike hover:animate-vhs-glitch focus-visible:animate-vhs-glitch text-xs uppercase tracking-wider text-foreground/60 hover:text-foreground"
       >
         {m.back_home()}
       </Link>
@@ -214,7 +214,13 @@ function RootDocument({ children }: { children: ReactNode }) {
                 />
               </filter>
             ))}
-            <filter id="vhs-hover-1" x="-20%" y="-10%" width="140%" height="120%">
+            <filter
+              id="vhs-hover-1"
+              x="-20%"
+              y="-10%"
+              width="140%"
+              height="120%"
+            >
               <feTurbulence
                 type="fractalNoise"
                 baseFrequency="0.001 0.38"
@@ -230,7 +236,13 @@ function RootDocument({ children }: { children: ReactNode }) {
                 yChannelSelector="G"
               />
             </filter>
-            <filter id="vhs-hover-2" x="-20%" y="-10%" width="140%" height="120%">
+            <filter
+              id="vhs-hover-2"
+              x="-20%"
+              y="-10%"
+              width="140%"
+              height="120%"
+            >
               <feTurbulence
                 type="fractalNoise"
                 baseFrequency="0.001 0.55"
@@ -250,11 +262,11 @@ function RootDocument({ children }: { children: ReactNode }) {
         </svg>
         <div
           aria-hidden="true"
-          className="bg-grain pointer-events-none fixed inset-0 z-40"
+          className="bg-grain pointer-events-none fixed inset-0 z-40 opacity-4"
         />
         <div
           aria-hidden="true"
-          className="vhs-scanlines pointer-events-none fixed inset-x-0 -inset-y-2 z-40"
+          className="vhs-scanlines animate-vhs-scanlines pointer-events-none fixed inset-x-0 -inset-y-2 z-40 will-change-transform"
         />
         <VhsOverlay />
         <div

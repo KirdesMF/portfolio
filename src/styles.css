@@ -15,6 +15,8 @@
   --background: light-dark(var(--white), var(--black));
   --foreground: light-dark(var(--black), var(--white));
   --vhs-speed: 1;
+  --tilt-x: 0;
+  --tilt-y: 0;
 
   /* VHS / CRT effect tokens */
   --vhs-chroma-cyan: oklch(0.68 0.2 210);
@@ -89,8 +91,14 @@ html[data-palette='prism'] {
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, Monaco,
+  --font-mono:
+    'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, Monaco,
     Consolas, monospace;
+
+  --text-3xs: 0.5625rem;
+  --text-2xs: 0.625rem;
+  --text-hud: 0.6875rem;
+  --tracking-marquee: 0.18em;
 
   --animate-prism-cycle: prism-cycle calc(14s / var(--vhs-speed, 1)) linear
     infinite;
@@ -100,7 +108,6 @@ html[data-palette='prism'] {
   --animate-vhs-graffiti: vhs-graffiti-flash 0.58s steps(1, end) forwards;
   --animate-vhs-scanlines: vhs-scanline-drift calc(0.45s / var(--vhs-speed, 1))
     linear infinite;
-  --animate-vhs-intro-exit: vhs-title-exit 0.22s steps(1, end) forwards;
   --animate-vhs-cut-in: vhs-hard-cut-in 0.24s steps(1, end) both;
   --animate-vhs-rec: vhs-rec-pulse calc(1.4s / var(--vhs-speed, 1)) ease-in-out
     infinite;
@@ -206,28 +213,6 @@ html[data-palette='prism'] {
     }
   }
 
-  @keyframes vhs-title-exit {
-    0% {
-      opacity: 1;
-      filter: url(#vhs-hover-2);
-      transform: translate3d(-5px, 0, 0) skewX(-8deg);
-      text-shadow:
-        3px 0 0 color-mix(in oklch, var(--vhs-chroma-cyan) 85%, transparent),
-        -3px 0 0 color-mix(in oklch, var(--vhs-chroma-red) 85%, transparent);
-    }
-    50% {
-      opacity: 0.45;
-      filter: url(#vhs-hover-1);
-      transform: translate3d(4px, 0, 0) skewX(6deg);
-    }
-    100% {
-      opacity: 0;
-      visibility: hidden;
-      filter: none;
-      transform: translate3d(0, 0, 0);
-    }
-  }
-
   @keyframes vhs-hard-cut-in {
     0% {
       opacity: 0;
@@ -276,17 +261,12 @@ html[data-palette='prism'] {
 }
 
 @layer base {
-  * {
-    box-sizing: border-box;
-  }
-
   html,
   body {
     min-height: 100%;
   }
 
   body {
-    margin: 0;
     @apply bg-background font-mono text-foreground antialiased select-none;
   }
 
@@ -307,8 +287,7 @@ html[data-palette='prism'] {
 @utility bg-grain {
   background-image: url('./assets/grain.png');
   background-repeat: repeat;
-  background-size: 128px 128px;
-  opacity: 0.04;
+  background-size: 8rem 8rem;
 }
 
 @utility vhs-scanlines {
@@ -319,8 +298,6 @@ html[data-palette='prism'] {
     color-mix(in oklch, var(--foreground) 2.8%, transparent) 2px,
     color-mix(in oklch, var(--foreground) 2.8%, transparent) 3px
   );
-  animation: var(--animate-vhs-scanlines);
-  will-change: transform;
 }
 
 @utility vhs-vignette {
@@ -338,44 +315,24 @@ html[data-palette='prism'] {
     -0.75px 0 0 color-mix(in oklch, var(--vhs-chroma-red) 16%, transparent);
 }
 
-@utility hover-vhs {
-  position: relative;
-  display: inline-block;
+@utility tilt-hud {
+  translate: calc(var(--tilt-x, 0) * -9px) calc(var(--tilt-y, 0) * -7px);
+}
 
-  &::after {
-    content: '';
-    position: absolute;
-    left: -3px;
-    right: -3px;
-    top: 50%;
-    height: 8px;
-    pointer-events: none;
-    background-color: currentColor;
-    -webkit-mask-image: var(--vhs-brush-mask);
-    mask-image: var(--vhs-brush-mask);
-    -webkit-mask-size: 100% 100%;
-    mask-size: 100% 100%;
-    -webkit-mask-repeat: no-repeat;
-    mask-repeat: no-repeat;
-    transform: translateY(-50%);
-    clip-path: inset(0 100% 0 0);
-    opacity: 0;
-    transition:
-      clip-path 200ms cubic-bezier(0.22, 1, 0.36, 1),
-      opacity 120ms ease;
-  }
+@utility tilt-card {
+  transform: perspective(900px)
+    translate3d(
+      calc(var(--tilt-x, 0) * -14px),
+      calc(var(--tilt-y, 0) * -10px),
+      0
+    )
+    rotateY(calc(var(--tilt-x, 0) * 6deg))
+    rotateX(calc(var(--tilt-y, 0) * -5deg));
+}
 
-  &:hover,
-  &:focus-visible {
-    animation: var(--animate-vhs-glitch);
-  }
-
-  &:hover::after,
-  &:focus-visible::after,
-  &[data-selected='true']::after {
-    clip-path: inset(0 0% 0 0);
-    opacity: 0.9;
-  }
+@utility tilt-shadow {
+  box-shadow: calc(var(--tilt-x, 0) * 14px) calc(var(--tilt-y, 0) * 12px + 8px)
+    24px color-mix(in oklch, var(--foreground) 10%, transparent);
 }
 
 @utility vhs-strike {
@@ -405,6 +362,8 @@ html[data-palette='prism'] {
       opacity 120ms ease;
   }
 
+  &:hover::after,
+  &:focus-visible::after,
   .group:hover &::after,
   .group:focus-visible &::after,
   &[data-selected='true']::after {
@@ -413,41 +372,9 @@ html[data-palette='prism'] {
   }
 }
 
-@utility vhs-cross {
-  position: relative;
-  display: inline-block;
-
-  &::before,
-  &::after {
-    content: '';
-    position: absolute;
-    left: -4px;
-    right: -4px;
-    top: 50%;
-    height: 7px;
-    pointer-events: none;
-    background-color: currentColor;
-    -webkit-mask-image: var(--vhs-brush-mask);
-    mask-image: var(--vhs-brush-mask);
-    -webkit-mask-size: 100% 100%;
-    mask-size: 100% 100%;
-    -webkit-mask-repeat: no-repeat;
-    mask-repeat: no-repeat;
-    opacity: 0.75;
-  }
-
-  &::before {
-    transform: translateY(-50%) rotate(-18deg);
-  }
-
-  &::after {
-    transform: translateY(-50%) rotate(18deg);
-  }
-}
-
 html[data-vhs='paused'],
 html[data-vhs='paused'] .animate-boil,
-html[data-vhs='paused'] .vhs-scanlines,
+html[data-vhs='paused'] .animate-vhs-scanlines,
 html[data-vhs='paused'] .animate-vhs-rec,
 html[data-vhs='paused'] .animate-vhs-sprite,
 html[data-vhs='paused'] .animate-vhs-marquee {
@@ -457,15 +384,23 @@ html[data-vhs='paused'] .animate-vhs-marquee {
 @media (prefers-reduced-motion: reduce) {
   html[data-palette='prism'],
   [class*='animate-boil'],
-  [class*='animate-vhs-'],
-  .vhs-scanlines,
-  .hover-vhs:hover,
-  .hover-vhs:focus-visible {
+  [class*='animate-vhs-'] {
     animation: none;
   }
 
-  .hover-vhs::after,
   .vhs-strike::after {
     transition: none;
+  }
+
+  .tilt-hud {
+    translate: none;
+  }
+
+  .tilt-card {
+    transform: none;
+  }
+
+  .tilt-shadow {
+    box-shadow: none;
   }
 }

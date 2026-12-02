@@ -66,7 +66,7 @@ export function AboutWidget() {
                     href="https://www.assessfirst.com/"
                     target="_blank"
                     rel="noreferrer"
-                    className="hover-vhs text-foreground underline decoration-foreground/40 underline-offset-2 transition-colors hover:decoration-foreground"
+                    className="vhs-strike hover:animate-vhs-glitch focus-visible:animate-vhs-glitch text-foreground underline decoration-foreground/40 underline-offset-2 transition-colors hover:decoration-foreground"
                   >
                     AssessFirst
                   </a>
@@ -82,7 +82,7 @@ export function AboutWidget() {
                     href="https://www.assessfirst.com/"
                     target="_blank"
                     rel="noreferrer"
-                    className="hover-vhs text-foreground underline decoration-foreground/40 underline-offset-2 transition-colors hover:decoration-foreground"
+                    className="vhs-strike hover:animate-vhs-glitch focus-visible:animate-vhs-glitch text-foreground underline decoration-foreground/40 underline-offset-2 transition-colors hover:decoration-foreground"
                   >
                     AssessFirst
                   </a>
@@ -102,7 +102,7 @@ export function AboutWidget() {
                     href="/github"
                     target="_blank"
                     rel="noreferrer"
-                    className="hover-vhs text-foreground underline decoration-foreground/40 underline-offset-2 transition-colors hover:decoration-foreground"
+                    className="vhs-strike hover:animate-vhs-glitch focus-visible:animate-vhs-glitch text-foreground underline decoration-foreground/40 underline-offset-2 transition-colors hover:decoration-foreground"
                   >
                     GitHub
                   </a>
@@ -114,7 +114,7 @@ export function AboutWidget() {
                     href="/x"
                     target="_blank"
                     rel="noreferrer"
-                    className="hover-vhs text-foreground underline decoration-foreground/40 underline-offset-2 transition-colors hover:decoration-foreground"
+                    className="vhs-strike hover:animate-vhs-glitch focus-visible:animate-vhs-glitch text-foreground underline decoration-foreground/40 underline-offset-2 transition-colors hover:decoration-foreground"
                   >
                     X
                   </a>
@@ -124,7 +124,7 @@ export function AboutWidget() {
                   href="/linkedin"
                   target="_blank"
                   rel="noreferrer"
-                  className="hover-vhs text-foreground underline decoration-foreground/40 underline-offset-2 transition-colors hover:decoration-foreground"
+                  className="vhs-strike hover:animate-vhs-glitch focus-visible:animate-vhs-glitch text-foreground underline decoration-foreground/40 underline-offset-2 transition-colors hover:decoration-foreground"
                 >
                   LinkedIn
                 </a>{' '}
@@ -132,7 +132,7 @@ export function AboutWidget() {
                 <span className="whitespace-nowrap">
                   <a
                     href="mailto:hello@kirdes.me"
-                    className="hover-vhs text-foreground underline decoration-foreground/40 underline-offset-2 transition-colors hover:decoration-foreground"
+                    className="vhs-strike hover:animate-vhs-glitch focus-visible:animate-vhs-glitch text-foreground underline decoration-foreground/40 underline-offset-2 transition-colors hover:decoration-foreground"
                   >
                     par email
                   </a>
@@ -147,7 +147,7 @@ export function AboutWidget() {
                     href="/github"
                     target="_blank"
                     rel="noreferrer"
-                    className="hover-vhs text-foreground underline decoration-foreground/40 underline-offset-2 transition-colors hover:decoration-foreground"
+                    className="vhs-strike hover:animate-vhs-glitch focus-visible:animate-vhs-glitch text-foreground underline decoration-foreground/40 underline-offset-2 transition-colors hover:decoration-foreground"
                   >
                     GitHub
                   </a>
@@ -159,7 +159,7 @@ export function AboutWidget() {
                     href="/x"
                     target="_blank"
                     rel="noreferrer"
-                    className="hover-vhs text-foreground underline decoration-foreground/40 underline-offset-2 transition-colors hover:decoration-foreground"
+                    className="vhs-strike hover:animate-vhs-glitch focus-visible:animate-vhs-glitch text-foreground underline decoration-foreground/40 underline-offset-2 transition-colors hover:decoration-foreground"
                   >
                     X
                   </a>
@@ -169,7 +169,7 @@ export function AboutWidget() {
                   href="/linkedin"
                   target="_blank"
                   rel="noreferrer"
-                  className="hover-vhs text-foreground underline decoration-foreground/40 underline-offset-2 transition-colors hover:decoration-foreground"
+                  className="vhs-strike hover:animate-vhs-glitch focus-visible:animate-vhs-glitch text-foreground underline decoration-foreground/40 underline-offset-2 transition-colors hover:decoration-foreground"
                 >
                   LinkedIn
                 </a>{' '}
@@ -177,7 +177,7 @@ export function AboutWidget() {
                 <span className="whitespace-nowrap">
                   <a
                     href="mailto:hello@kirdes.me"
-                    className="hover-vhs text-foreground underline decoration-foreground/40 underline-offset-2 transition-colors hover:decoration-foreground"
+                    className="vhs-strike hover:animate-vhs-glitch focus-visible:animate-vhs-glitch text-foreground underline decoration-foreground/40 underline-offset-2 transition-colors hover:decoration-foreground"
                   >
                     email me
                   </a>
@@ -191,7 +191,7 @@ export function AboutWidget() {
           <HeadSprite size={isMobile ? 56 : 72} boil={false} />
         </div>
       </div>
-      <div className="flex items-center justify-between border-t border-foreground/15 pt-2 text-[10px] tracking-widest text-foreground/45">
+      <div className="flex items-center justify-between border-t border-foreground/15 pt-2 text-2xs tracking-widest text-foreground/45">
         <span>FRANCE</span>
         <span className="text-foreground/70">[AVAILABLE]</span>
       </div>

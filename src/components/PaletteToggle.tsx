@@ -1,14 +1,10 @@
-import { useEffect, useState } from 'react'
 import { useHotkey } from '@tanstack/react-hotkeys'
 import { useLoaderData, useRouter } from '@tanstack/react-router'
-import {
-  DEFAULT_PALETTE,
-  PALETTES,
-  setPalette,
-  type Palette,
-} from '../lib/theme'
+import { useEffect, useState } from 'react'
+import { DEFAULT_PALETTE, PALETTES, setPalette } from '../lib/theme'
 import { runThemeTransition } from '../lib/theme-transition'
 import { m } from '../paraglide/messages.js'
+import type { Palette } from '../lib/theme'
 
 function applyPaletteToDocument(palette: Palette) {
   if (palette === DEFAULT_PALETTE) {
@@ -50,7 +46,7 @@ export function PaletteToggle() {
       onClick={() => void handleCycle()}
       aria-label={`${m.theme_label()}: ${activePalette}`}
       aria-keyshortcuts="t"
-      className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch flex cursor-pointer items-center gap-1.5 text-[11px] uppercase tracking-wider text-foreground/75 transition-colors hover:text-foreground sm:gap-2 sm:text-xs"
+      className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch flex cursor-pointer items-center gap-1.5 text-hud uppercase tracking-wider text-foreground/75 transition-colors hover:text-foreground sm:gap-2 sm:text-xs"
     >
       <span>{m.theme_label()}</span>
       <span className="text-foreground/45">{activePalette}</span>

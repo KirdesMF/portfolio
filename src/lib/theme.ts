@@ -37,7 +37,7 @@ function isTheme(value: unknown): value is Theme {
 function isPalette(value: unknown): value is Palette {
   return (
     typeof value === 'string' &&
-    (PALETTES as readonly string[]).includes(value)
+    (PALETTES as ReadonlyArray<string>).includes(value)
   )
 }
 

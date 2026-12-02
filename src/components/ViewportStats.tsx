@@ -70,7 +70,7 @@ export function ViewportStats() {
   return (
     <div
       aria-hidden="true"
-      className="select-none text-[11px] uppercase tabular-nums tracking-wider text-foreground/35"
+      className="select-none text-hud uppercase tabular-nums tracking-wider text-foreground/35"
     >
       <span ref={fpsRef}>-- FPS</span>
       <span className="mx-1.5">·</span>

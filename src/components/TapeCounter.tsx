@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
 import { useStore } from '@tanstack/react-store'
+import { useEffect, useState } from 'react'
 import { desktopStore } from '../lib/desktop-store'
 
 function formatTapeCounter(totalSeconds: number) {
@@ -25,7 +25,7 @@ export function TapeCounter() {
   return (
     <div
       aria-hidden="true"
-      className="flex select-none items-center gap-1.5 text-[11px] tabular-nums tracking-widest text-foreground/45 sm:gap-2 sm:text-xs"
+      className="flex select-none items-center gap-1.5 text-hud tabular-nums tracking-widest text-foreground/45 sm:gap-2 sm:text-xs"
     >
       <span className="flex items-center gap-1.5 text-foreground/65">
         <span className="animate-vhs-rec inline-block h-1.5 w-1.5 rounded-full bg-current" />

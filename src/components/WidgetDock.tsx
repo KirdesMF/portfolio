@@ -1,11 +1,11 @@
 import { useStore } from '@tanstack/react-store'
 import { desktopStore } from '../lib/desktop-store'
-import type { WeatherData } from '../lib/weather'
 import { AboutWidget } from './AboutWidget'
 import { ComingSoonWidget } from './ComingSoonWidget'
 import { OscilloscopeWidget } from './OscilloscopeWidget'
 import { StatusWidget } from './StatusWidget'
 import { WeatherWidget } from './WeatherWidget'
+import type { WeatherData } from '../lib/weather'
 
 interface WidgetDockProps {
   weather: WeatherData | null
@@ -37,7 +37,7 @@ export function WidgetDock({ weather }: WidgetDockProps) {
   return (
     <div
       aria-label="Open widgets"
-      className="pointer-events-none fixed inset-x-3 bottom-3 z-30 mx-auto flex max-w-[416px] flex-col gap-1.5"
+      className="tilt-card pointer-events-none fixed inset-x-3 bottom-3 z-30 mx-auto flex max-w-104 flex-col gap-1.5 will-change-transform"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
       {widgets}

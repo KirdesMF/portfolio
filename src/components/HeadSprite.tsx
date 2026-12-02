@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import headSpriteUrl from '../assets/head.png'
+import type { CSSProperties } from 'react'
 
 interface HeadSpriteProps {
   size?: number

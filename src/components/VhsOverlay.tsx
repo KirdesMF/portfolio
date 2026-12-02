@@ -61,7 +61,12 @@ export function VhsOverlay() {
       } else {
         ctx.fillStyle = `rgba(${fg[0]}, ${fg[1]}, ${fg[2]}, ${alpha})`
       }
-      ctx.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(len)), 1)
+      ctx.fillRect(
+        Math.round(x),
+        Math.round(y),
+        Math.max(1, Math.round(len)),
+        1,
+      )
     }
 
     const drawBrokenLine = (y: number, intensity: number) => {
@@ -135,7 +140,9 @@ export function VhsOverlay() {
 
       // 2. Broken 1px horizontal tracking lines (denser during initial signal lock or high noise)
       const roll = Math.random()
-      const lineChance = isSyncing ? 0.85 : Math.min(0.75, 0.08 + noiseLevel * 0.55)
+      const lineChance = isSyncing
+        ? 0.85
+        : Math.min(0.75, 0.08 + noiseLevel * 0.55)
       if (roll < lineChance) {
         const lineCount = isSyncing
           ? 2 + Math.floor(Math.random() * 2)
@@ -189,7 +196,12 @@ export function VhsOverlay() {
     const observer = new MutationObserver(refreshState)
     observer.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['data-theme', 'data-palette', 'data-vhs', 'data-vhs-speed'],
+      attributeFilter: [
+        'data-theme',
+        'data-palette',
+        'data-vhs',
+        'data-vhs-speed',
+      ],
     })
     const darkMedia = window.matchMedia('(prefers-color-scheme: dark)')
     darkMedia.addEventListener('change', refreshState)

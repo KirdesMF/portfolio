@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
 import { useStore } from '@tanstack/react-store'
+import { useEffect, useRef, useState } from 'react'
 import {
   ARTIFACT_NAMES,
   cycleArtifact,
@@ -36,7 +36,8 @@ const OPACITY_VALUES = Array.from({ length: SAMPLES + 1 }, (_, i) => {
 
 const MERIDIANS = Array.from({ length: MERIDIAN_COUNT }, (_, i) => ({
   id: i,
-  begin: i === 0 ? '0s' : `${(-((DURATION_S * i) / MERIDIAN_COUNT)).toFixed(2)}s`,
+  begin:
+    i === 0 ? '0s' : `${(-((DURATION_S * i) / MERIDIAN_COUNT)).toFixed(2)}s`,
   initialD: buildMeridianPath(
     -Math.PI / 2 + (Math.PI * (i + 0.5)) / MERIDIAN_COUNT,
   ),
@@ -219,7 +220,10 @@ export function WireframeArtifact({
     if (reducedMotion.matches) return
 
     const id = window.setInterval(() => {
-      if (document.hidden || document.documentElement.dataset.vhs === 'paused') {
+      if (
+        document.hidden ||
+        document.documentElement.dataset.vhs === 'paused'
+      ) {
         return
       }
       cycleArtifact(false)
@@ -258,7 +262,11 @@ export function WireframeArtifact({
       aria-label={`Artifact: ${mode}`}
       className="pointer-events-auto cursor-pointer select-none focus-visible:outline-none"
     >
-      <div className={glitching || externalGlitch ? 'animate-vhs-glitch' : undefined}>
+      <div
+        className={
+          glitching || externalGlitch ? 'animate-vhs-glitch' : undefined
+        }
+      >
         <svg
           ref={svgRef}
           key={`${mode}-${speed}`}

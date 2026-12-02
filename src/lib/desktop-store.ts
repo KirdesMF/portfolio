@@ -1,6 +1,7 @@
 import { Store } from '@tanstack/react-store'
-import { MUSIC_TRACKS, vhsAudio, type VhsAudioMode } from './vhs-audio'
+import { MUSIC_TRACKS, vhsAudio } from './vhs-audio'
 import { clearVhsSignal } from './vhs-signal'
+import type { VhsAudioMode } from './vhs-audio'
 
 export type WidgetId = 'bio' | 'status' | 'osc' | 'wx' | 'lab' | 'work'
 
@@ -68,7 +69,7 @@ const INITIAL_STATE: DesktopState = {
 
 export const desktopStore = new Store<DesktopState>(INITIAL_STATE)
 
-const WIDGET_ORDER: readonly WidgetId[] = [
+const WIDGET_ORDER: ReadonlyArray<WidgetId> = [
   'bio',
   'status',
   'osc',
@@ -305,7 +306,7 @@ export function initDesktopDom() {
       if (state.isMobile === mobile) return state
       const fallback = state.widgets[state.focusedWidget]
         ? state.focusedWidget
-        : WIDGET_ORDER.find((k) => state.widgets[k]) ?? null
+        : (WIDGET_ORDER.find((k) => state.widgets[k]) ?? null)
       return {
         ...state,
         isMobile: mobile,

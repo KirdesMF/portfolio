@@ -1,11 +1,11 @@
-import { useEffect, useRef } from 'react'
 import { useStore } from '@tanstack/react-store'
+import { useEffect, useRef } from 'react'
 import {
-  desktopStore,
   MAX_ZOOM,
   MIN_ZOOM,
-  setZoom,
   ZOOM_STEP,
+  desktopStore,
+  setZoom,
 } from '../lib/desktop-store'
 
 export function ZoomControl() {
@@ -44,7 +44,7 @@ export function ZoomControl() {
     <div
       role="group"
       aria-label="Background zoom"
-      className="flex select-none items-center gap-1.5 text-[11px] uppercase tabular-nums tracking-wider text-foreground/45"
+      className="flex select-none items-center gap-1.5 text-hud uppercase tabular-nums tracking-wider text-foreground/45"
     >
       <span className="mr-0.5 text-foreground/35">ZOOM</span>
       <button
@@ -71,14 +71,16 @@ export function ZoomControl() {
       </button>
       <button
         type="button"
-        aria-label={isDefault ? `Zoom ${zoom.toFixed(1)}x` : 'Reset zoom to 1.0x'}
+        aria-label={
+          isDefault ? `Zoom ${zoom.toFixed(1)}x` : 'Reset zoom to 1.0x'
+        }
         title={isDefault ? undefined : 'Reset zoom'}
         disabled={isDefault}
         onClick={() => setZoom(1)}
         className={
           isDefault
-            ? 'min-w-[3.2ch] text-center text-foreground/55'
-            : 'hover:animate-vhs-glitch focus-visible:animate-vhs-glitch min-w-[3.2ch] cursor-pointer text-center text-foreground/85 transition-colors hover:text-foreground'
+            ? 'min-w-8 text-center text-foreground/55'
+            : 'hover:animate-vhs-glitch focus-visible:animate-vhs-glitch min-w-8 cursor-pointer text-center text-foreground/85 transition-colors hover:text-foreground'
         }
       >
         {zoom.toFixed(1)}×

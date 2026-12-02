@@ -7,7 +7,11 @@
     "generate-routes": "vite build",
     "build": "vite build",
     "preview": "vite preview",
-    "deploy": "bun run build && wrangler deploy"
+    "deploy": "bun run build && wrangler deploy",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check"
   },
   "dependencies": {
     "@fontsource-variable/geist-mono": "^5.3.0",
@@ -28,10 +32,15 @@
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.70.2",
     "@tanstack/devtools-vite": "0.8.7",
+    "@tanstack/oxfmt-config": "^0.1.0",
+    "@tanstack/oxlint-config": "^0.2.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "@webgpu/types": "^0.1.74",
+    "oxfmt": "^0.81.0",
+    "oxlint": "^1.96.0",
+    "oxlint-tsgolint": "^7.0.2009",
     "typescript": "^6.0.2",
     "vite": "^8.0.0",
     "wrangler": "^4.169.1"

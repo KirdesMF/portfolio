@@ -38,7 +38,10 @@ export function CrtGauge({
     if (!track) return
     const rect = track.getBoundingClientRect()
     if (rect.width <= 0) return
-    const nextRatio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width))
+    const nextRatio = Math.max(
+      0,
+      Math.min(1, (clientX - rect.left) / rect.width),
+    )
     const nextVal = clampAndSnap(min + nextRatio * (max - min), min, max, step)
     if (nextVal !== value) {
       onChange(nextVal)
@@ -100,7 +103,7 @@ export function CrtGauge({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onKeyDown={handleKeyDown}
-        className="group flex h-4 cursor-ew-resize select-none items-center gap-[2px] touch-none focus-visible:outline-none"
+        className="group flex h-4 cursor-ew-resize select-none items-center gap-0.5 touch-none focus-visible:outline-none"
       >
         {Array.from({ length: segments }, (_, i) => {
           const isFilled = i < filledCount
@@ -117,7 +120,7 @@ export function CrtGauge({
                     ? 'block h-3.5 w-full bg-foreground transition-colors'
                     : isFilled
                       ? 'block h-3.5 w-full bg-foreground/80 transition-colors group-hover:bg-foreground'
-                      : 'block h-[2px] w-full bg-foreground/30 transition-colors group-hover:bg-foreground/45'
+                      : 'block h-0.5 w-full bg-foreground/30 transition-colors group-hover:bg-foreground/45'
                 }
               />
             </span>

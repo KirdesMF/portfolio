@@ -1,7 +1,7 @@
 import { useHotkey } from '@tanstack/react-hotkeys'
 import { vhsAudio } from '../lib/vhs-audio'
-import { getLocale, setLocale } from '../paraglide/runtime.js'
 import { m } from '../paraglide/messages.js'
+import { getLocale, setLocale } from '../paraglide/runtime.js'
 
 const ORDERED_LOCALES = ['fr', 'en'] as const
 
@@ -22,7 +22,7 @@ export function LocaleToggle() {
       role="group"
       aria-label={m.language_label()}
       aria-keyshortcuts="l"
-      className="group flex items-center gap-2.5 text-[11px] uppercase tracking-wider sm:gap-3 sm:text-xs"
+      className="group flex items-center gap-2.5 text-hud uppercase tracking-wider sm:gap-3 sm:text-xs"
     >
       {ORDERED_LOCALES.map((locale) => {
         const isActive = currentLocale === locale
@@ -35,8 +35,8 @@ export function LocaleToggle() {
             onClick={() => handleSelect(locale)}
             className={
               isActive
-                ? 'hover-vhs cursor-pointer uppercase text-foreground'
-                : 'hover-vhs cursor-pointer uppercase text-foreground/45 transition-colors hover:text-foreground'
+                ? 'vhs-strike hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer uppercase text-foreground'
+                : 'vhs-strike hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer uppercase text-foreground/45 transition-colors hover:text-foreground'
             }
           >
             {locale.toUpperCase()}

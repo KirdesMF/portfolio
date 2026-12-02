@@ -1,11 +1,11 @@
 declare module 'cloudflare:workers' {
   export interface D1PreparedStatementLike {
-    first<T = Record<string, unknown>>(colName?: string): Promise<T | null>
+    first: <T = Record<string, unknown>>(colName?: string) => Promise<T | null>
   }
 
   export interface D1DatabaseLike {
-    prepare(query: string): D1PreparedStatementLike
-    exec(query: string): Promise<unknown>
+    prepare: (query: string) => D1PreparedStatementLike
+    exec: (query: string) => Promise<unknown>
   }
 
   export const env: {

@@ -19,7 +19,8 @@ export function readVhsSignal(): VhsSignalState {
   return {
     freq: Number.isFinite(freq) && freq > 0 ? freq : DEFAULT_VHS_SIGNAL.freq,
     amp: Number.isFinite(amp) && amp > 0 ? amp : DEFAULT_VHS_SIGNAL.amp,
-    noise: Number.isFinite(noise) && noise >= 0 ? noise : DEFAULT_VHS_SIGNAL.noise,
+    noise:
+      Number.isFinite(noise) && noise >= 0 ? noise : DEFAULT_VHS_SIGNAL.noise,
   }
 }
 

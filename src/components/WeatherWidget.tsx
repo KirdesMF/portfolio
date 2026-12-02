@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
 import { useStore } from '@tanstack/react-store'
+import { useEffect, useRef, useState } from 'react'
 import { desktopStore, selectWidgetExpanded } from '../lib/desktop-store'
 import { vhsAudio } from '../lib/vhs-audio'
-import type { WeatherCondition, WeatherData } from '../lib/weather'
 import { m } from '../paraglide/messages.js'
 import { WidgetShell } from './WidgetShell'
+import type { WeatherCondition, WeatherData } from '../lib/weather'
 
 interface WeatherWidgetProps {
   weather: WeatherData | null
@@ -28,7 +28,7 @@ const HORIZON_Y = 44
 const TARGET_FPS = 24
 const FRAME_MS = 1000 / TARGET_FPS
 
-const CONDITIONS: readonly WeatherCondition[] = [
+const CONDITIONS: ReadonlyArray<WeatherCondition> = [
   'clear',
   'partly_cloudy',
   'cloudy',
@@ -74,7 +74,7 @@ function drawPixelLine(
   const sy = iy0 < iy1 ? 1 : -1
   let err = dx - dy
   c.fillStyle = color
-  while (true) {
+  for (;;) {
     c.fillRect(ix0, iy0, thickness, 1)
     if (ix0 === ix1 && iy0 === iy1) break
     const e2 = err * 2
@@ -305,7 +305,7 @@ export function WeatherWidget({ weather }: WeatherWidgetProps) {
     const darkMedia = window.matchMedia('(prefers-color-scheme: dark)')
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
-    const ripples: Ripple[] = []
+    const ripples: Array<Ripple> = []
     const stars = Array.from({ length: 42 }, (_, i) => ({
       x: 4 + Math.floor(seededRand(i * 13.7 + 1.1) * (W - 8)),
       y: 3 + Math.floor(seededRand(i * 29.3 + 4.7) * (HORIZON_Y - 7)),
@@ -324,7 +324,12 @@ export function WeatherWidget({ weather }: WeatherWidgetProps) {
       phase: i * 1.1,
     }))
 
-    const spawnRipple = (x: number, y: number, maxRx: number, maxAge: number) => {
+    const spawnRipple = (
+      x: number,
+      y: number,
+      maxRx: number,
+      maxAge: number,
+    ) => {
       if (ripples.length > 22) ripples.shift()
       ripples.push({ x, y, age: 0, maxAge, maxRx })
     }
@@ -373,8 +378,7 @@ export function WeatherWidget({ weather }: WeatherWidgetProps) {
       if (dt > 0) {
         if (isWet) {
           rainRippleTimer += dt
-          const rate =
-            wx === 'drizzle' ? 0.32 : wx === 'rain' ? 0.13 : 0.08
+          const rate = wx === 'drizzle' ? 0.32 : wx === 'rain' ? 0.13 : 0.08
           if (rainRippleTimer > rate) {
             rainRippleTimer = 0
             spawnRipple(
@@ -436,15 +440,26 @@ export function WeatherWidget({ weather }: WeatherWidgetProps) {
         tod === 'day' ? 56 : 46,
       )
       skyGlow.addColorStop(0, rgba(fg, (tod === 'day' ? 0.24 : 0.18) * skyVis))
-      skyGlow.addColorStop(0.45, rgba(fg, (tod === 'day' ? 0.1 : 0.07) * skyVis))
+      skyGlow.addColorStop(
+        0.45,
+        rgba(fg, (tod === 'day' ? 0.1 : 0.07) * skyVis),
+      )
       skyGlow.addColorStop(1, rgba(fg, 0))
       ctx.fillStyle = skyGlow
       ctx.fillRect(0, 0, W, HORIZON_Y)
 
       // Soft horizon light band hugging the water line
-      const horizGlow = ctx.createLinearGradient(0, HORIZON_Y - 12, 0, HORIZON_Y)
+      const horizGlow = ctx.createLinearGradient(
+        0,
+        HORIZON_Y - 12,
+        0,
+        HORIZON_Y,
+      )
       horizGlow.addColorStop(0, rgba(fg, 0))
-      horizGlow.addColorStop(1, rgba(fg, (tod === 'day' ? 0.14 : 0.09) * skyVis))
+      horizGlow.addColorStop(
+        1,
+        rgba(fg, (tod === 'day' ? 0.14 : 0.09) * skyVis),
+      )
       ctx.fillStyle = horizGlow
       ctx.fillRect(0, HORIZON_Y - 12, W, 12)
 
@@ -496,7 +511,14 @@ export function WeatherWidget({ weather }: WeatherWidgetProps) {
           if (d <= radius || d > haloR) continue
           const falloff = 1 - (d - radius) / (haloR - radius)
           if (((cx + dx + py) & 1) === 0 && falloff > 0.18) {
-            px(ctx, cx + dx, py, 1, 1, rgba(fg, falloff * (tod === 'day' ? 0.24 : 0.22) * skyVis))
+            px(
+              ctx,
+              cx + dx,
+              py,
+              1,
+              1,
+              rgba(fg, falloff * (tod === 'day' ? 0.24 : 0.22) * skyVis),
+            )
           }
         }
       }
@@ -522,8 +544,11 @@ export function WeatherWidget({ weather }: WeatherWidgetProps) {
             let shade = 0.24 + Math.pow(lit, 0.75) * 0.68
             if (lit < 0.42 && !checker) shade *= 0.62
 
-            for (const m of MARIA) {
-              const md = Math.hypot((dx - m.dx) / m.rx, (dy - m.dy) / m.ry)
+            for (const mare of MARIA) {
+              const md = Math.hypot(
+                (dx - mare.dx) / mare.rx,
+                (dy - mare.dy) / mare.ry,
+              )
               if (md < 1) {
                 shade *= 0.72 + md * 0.2
               }
@@ -569,19 +594,78 @@ export function WeatherWidget({ weather }: WeatherWidgetProps) {
         }> =
           wx === 'partly_cloudy'
             ? [
-                { w: 14, h: 7, y: 12, speed: 2.0, offset: 14, depth: 0.72, shape: 0 },
-                { w: 18, h: 8, y: 21, speed: 3.3, offset: 78, depth: 1.0, shape: 1 },
+                {
+                  w: 14,
+                  h: 7,
+                  y: 12,
+                  speed: 2.0,
+                  offset: 14,
+                  depth: 0.72,
+                  shape: 0,
+                },
+                {
+                  w: 18,
+                  h: 8,
+                  y: 21,
+                  speed: 3.3,
+                  offset: 78,
+                  depth: 1.0,
+                  shape: 1,
+                },
               ]
             : [
-                { w: 14, h: 7, y: 8, speed: 1.8, offset: 10, depth: 0.65, shape: 0 },
-                { w: 17, h: 8, y: 14, speed: 2.5, offset: 68, depth: 0.78, shape: 1 },
-                { w: 19, h: 8, y: 20, speed: 3.5, offset: 116, depth: 0.96, shape: 0 },
-                { w: 16, h: 7, y: 26, speed: 4.1, offset: 36, depth: 1.0, shape: 1 },
+                {
+                  w: 14,
+                  h: 7,
+                  y: 8,
+                  speed: 1.8,
+                  offset: 10,
+                  depth: 0.65,
+                  shape: 0,
+                },
+                {
+                  w: 17,
+                  h: 8,
+                  y: 14,
+                  speed: 2.5,
+                  offset: 68,
+                  depth: 0.78,
+                  shape: 1,
+                },
+                {
+                  w: 19,
+                  h: 8,
+                  y: 20,
+                  speed: 3.5,
+                  offset: 116,
+                  depth: 0.96,
+                  shape: 0,
+                },
+                {
+                  w: 16,
+                  h: 7,
+                  y: 26,
+                  speed: 4.1,
+                  offset: 36,
+                  depth: 1.0,
+                  shape: 1,
+                },
               ]
 
         for (const cl of cloudDefs) {
           const x = ((time * cl.speed + cl.offset) % (W + cl.w + 8)) - cl.w - 4
-          drawPixelCloud(ctx, x, cl.y, cl.w, cl.h, fg, cx, cy, cl.depth, cl.shape)
+          drawPixelCloud(
+            ctx,
+            x,
+            cl.y,
+            cl.w,
+            cl.h,
+            fg,
+            cx,
+            cy,
+            cl.depth,
+            cl.shape,
+          )
         }
       }
 
@@ -599,7 +683,9 @@ export function WeatherWidget({ weather }: WeatherWidgetProps) {
             if (y > edgeY - 2 && !checker) continue
             const distToBolt = Math.abs(x - boltX)
             const boltGlow =
-              flash > 0.05 ? flash * Math.exp(-(distToBolt * distToBolt) / 480) * 0.45 : 0
+              flash > 0.05
+                ? flash * Math.exp(-(distToBolt * distToBolt) / 480) * 0.45
+                : 0
             px(ctx, x, y, 1, 1, rgba(fg, 0.24 + (1 - y / 13) * 0.16 + boltGlow))
           }
         }
@@ -624,29 +710,85 @@ export function WeatherWidget({ weather }: WeatherWidgetProps) {
           for (let s = 0; s < nodes.length - 1; s++) {
             const a = nodes[s]
             const b = nodes[s + 1]
-            drawPixelLine(ctx, a.x - 1, a.y, b.x - 1, b.y, rgba(fg, flash * 0.28), 3)
-            drawPixelLine(ctx, a.x, a.y, b.x, b.y, rgba(fg, Math.min(1, flash * 0.98)), s < 2 ? 2 : 1)
+            drawPixelLine(
+              ctx,
+              a.x - 1,
+              a.y,
+              b.x - 1,
+              b.y,
+              rgba(fg, flash * 0.28),
+              3,
+            )
+            drawPixelLine(
+              ctx,
+              a.x,
+              a.y,
+              b.x,
+              b.y,
+              rgba(fg, Math.min(1, flash * 0.98)),
+              s < 2 ? 2 : 1,
+            )
           }
 
           // 2 diagonal branching forks off the main trunk
           const fork1Start = nodes[2]
           const fork1Dir = seededRand(strikeSeed * 13 + 1.7) > 0.5 ? 1 : -1
-          const fork1Mid = { x: fork1Start.x + fork1Dir * 7, y: fork1Start.y + 6 }
-          const fork1End = { x: fork1Mid.x + fork1Dir * 5, y: Math.min(HORIZON_Y - 2, fork1Mid.y + 7) }
-          drawPixelLine(ctx, fork1Start.x, fork1Start.y, fork1Mid.x, fork1Mid.y, rgba(fg, flash * 0.72), 1)
-          drawPixelLine(ctx, fork1Mid.x, fork1Mid.y, fork1End.x, fork1End.y, rgba(fg, flash * 0.48), 1)
+          const fork1Mid = {
+            x: fork1Start.x + fork1Dir * 7,
+            y: fork1Start.y + 6,
+          }
+          const fork1End = {
+            x: fork1Mid.x + fork1Dir * 5,
+            y: Math.min(HORIZON_Y - 2, fork1Mid.y + 7),
+          }
+          drawPixelLine(
+            ctx,
+            fork1Start.x,
+            fork1Start.y,
+            fork1Mid.x,
+            fork1Mid.y,
+            rgba(fg, flash * 0.72),
+            1,
+          )
+          drawPixelLine(
+            ctx,
+            fork1Mid.x,
+            fork1Mid.y,
+            fork1End.x,
+            fork1End.y,
+            rgba(fg, flash * 0.48),
+            1,
+          )
 
           const fork2Start = nodes[3]
           const fork2Dir = -fork1Dir
-          const fork2End = { x: fork2Start.x + fork2Dir * 8, y: Math.min(HORIZON_Y - 2, fork2Start.y + 8) }
-          drawPixelLine(ctx, fork2Start.x, fork2Start.y, fork2End.x, fork2End.y, rgba(fg, flash * 0.58), 1)
+          const fork2End = {
+            x: fork2Start.x + fork2Dir * 8,
+            y: Math.min(HORIZON_Y - 2, fork2Start.y + 8),
+          }
+          drawPixelLine(
+            ctx,
+            fork2Start.x,
+            fork2Start.y,
+            fork2End.x,
+            fork2End.y,
+            rgba(fg, flash * 0.58),
+            1,
+          )
 
           // Shimmering lightning strike reflection on the water below the impact point
           const impactX = nodes[nodes.length - 1].x
           for (let r = 1; r < 18; r += 2) {
             const rw = Math.max(2, Math.round((1 - r / 18) * 10))
             const shift = Math.round(Math.sin(r * 1.1 + time * 12) * 2)
-            px(ctx, impactX - Math.floor(rw / 2) + shift, HORIZON_Y + r, rw, 1, rgba(fg, flash * (1 - r / 18) * 0.65))
+            px(
+              ctx,
+              impactX - Math.floor(rw / 2) + shift,
+              HORIZON_Y + r,
+              rw,
+              1,
+              rgba(fg, flash * (1 - r / 18) * 0.65),
+            )
           }
         }
       }
@@ -665,7 +807,14 @@ export function WeatherWidget({ weather }: WeatherWidgetProps) {
       for (const seg of horizonSteps) {
         cursor += seg.gap
         px(ctx, cx + cursor, HORIZON_Y, seg.len, 1, rgba(fg, seg.alpha))
-        px(ctx, cx - cursor - seg.len + 1, HORIZON_Y, seg.len, 1, rgba(fg, seg.alpha))
+        px(
+          ctx,
+          cx - cursor - seg.len + 1,
+          HORIZON_Y,
+          seg.len,
+          1,
+          rgba(fg, seg.alpha),
+        )
         cursor += seg.len
       }
 
@@ -678,7 +827,10 @@ export function WeatherWidget({ weather }: WeatherWidgetProps) {
         HORIZON_Y + 8,
         36,
       )
-      waterGlow.addColorStop(0, rgba(fg, (tod === 'day' ? 0.22 : 0.16) * skyVis))
+      waterGlow.addColorStop(
+        0,
+        rgba(fg, (tod === 'day' ? 0.22 : 0.16) * skyVis),
+      )
       waterGlow.addColorStop(1, rgba(fg, 0))
       ctx.fillStyle = waterGlow
       ctx.fillRect(0, HORIZON_Y + 1, W, H - HORIZON_Y - 1)
@@ -692,7 +844,9 @@ export function WeatherWidget({ weather }: WeatherWidgetProps) {
         // Overlapping liquid wave drift
         const wave1 = Math.sin(row * 0.55 - time * 2.2 * choppy)
         const wave2 = Math.cos(row * 1.15 + time * 1.5 * choppy)
-        const shift = Math.round((wave1 * 1.4 + wave2 * 0.9) * (0.5 + p * 2.4 * choppy))
+        const shift = Math.round(
+          (wave1 * 1.4 + wave2 * 0.9) * (0.5 + p * 2.4 * choppy),
+        )
 
         // Cone width widens slightly right at horizon, then tapers smoothly into fine glints
         const envelope = Math.pow(1 - p, 0.72)
@@ -700,20 +854,30 @@ export function WeatherWidget({ weather }: WeatherWidgetProps) {
           1,
           Math.round((radius + 3) * envelope + wave1 * 1.8),
         )
-        const baseAlpha = (1 - p * 0.62) * (tod === 'day' ? 0.84 : 0.76) * skyVis
+        const baseAlpha =
+          (1 - p * 0.62) * (tod === 'day' ? 0.84 : 0.76) * skyVis
 
         // Per-pixel horizontal shimmer slice for authentic pixel-art water sparkle
         for (let dx = -halfW; dx <= halfW; dx++) {
           const x = cx + dx + shift
           if (x < 0 || x >= W) continue
           const normX = Math.abs(dx) / Math.max(1, halfW)
-          const ripplePattern = Math.sin(dx * 0.55 + row * 1.35 - time * 3.1 * choppy)
+          const ripplePattern = Math.sin(
+            dx * 0.55 + row * 1.35 - time * 3.1 * choppy,
+          )
           // Near the horizon: fuller bands; deeper down: broken sparkling dashes
           const thresh = -0.55 + p * 0.95 + normX * 0.55
           if (ripplePattern > thresh) {
             const glintBoost = ripplePattern > 0.78 ? 1.25 : 1.0
             const edgeFade = 1 - normX * 0.42
-            px(ctx, x, y, 1, 1, rgba(fg, Math.min(0.95, baseAlpha * edgeFade * glintBoost)))
+            px(
+              ctx,
+              x,
+              y,
+              1,
+              1,
+              rgba(fg, Math.min(0.95, baseAlpha * edgeFade * glintBoost)),
+            )
           }
         }
       }
@@ -723,7 +887,10 @@ export function WeatherWidget({ weather }: WeatherWidgetProps) {
         for (let i = 0; i < 12; i++) {
           const s = stars[i]
           if (Math.abs(s.x - cx) < radius + 8) continue
-          const ry = HORIZON_Y + 3 + Math.floor(((HORIZON_Y - s.y) / HORIZON_Y) * (reflRows - 5))
+          const ry =
+            HORIZON_Y +
+            3 +
+            Math.floor(((HORIZON_Y - s.y) / HORIZON_Y) * (reflRows - 5))
           if (ry >= H - 1) continue
           const tw = 0.5 + 0.5 * Math.sin(time * 2.4 + s.phase + ry * 0.3)
           if (tw > 0.62) {
@@ -887,7 +1054,12 @@ export function WeatherWidget({ weather }: WeatherWidgetProps) {
     const observer = new MutationObserver(sync)
     observer.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['data-theme', 'data-palette', 'data-vhs', 'data-vhs-speed'],
+      attributeFilter: [
+        'data-theme',
+        'data-palette',
+        'data-vhs',
+        'data-vhs-speed',
+      ],
     })
     darkMedia.addEventListener('change', sync)
     reducedMotion.addEventListener('change', sync)
@@ -935,18 +1107,18 @@ export function WeatherWidget({ weather }: WeatherWidgetProps) {
       getInitialPos={getInitialWeatherPos}
     >
       {/* Palette-native minimalist Sun / Moon over shimmering water */}
-      <div className="relative overflow-hidden border border-foreground/15 bg-foreground/[0.02]">
+      <div className="relative overflow-hidden border border-foreground/15 bg-foreground/2">
         <canvas
           ref={canvasRef}
           width={W}
           height={H}
           style={{ imageRendering: 'pixelated' }}
-          className="block aspect-[130/74] w-full"
+          className="block aspect-130/74 w-full"
         />
       </div>
 
       {/* Condition & day/night preview controls */}
-      <div className="flex items-center justify-between border-t border-foreground/15 pt-2 text-[10px] tracking-widest text-foreground/55">
+      <div className="flex items-center justify-between border-t border-foreground/15 pt-2 text-2xs tracking-widest text-foreground/55">
         <span className="truncate text-foreground/75">
           {getConditionLabel(activeCondition)}
         </span>

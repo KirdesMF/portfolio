@@ -126,10 +126,7 @@ export function CopyEmailButton() {
     >
       <span className="vhs-strike">EMAIL</span>
       {status && (
-        <span
-          aria-live="polite"
-          className="tabular-nums text-foreground/45"
-        >
+        <span aria-live="polite" className="tabular-nums text-foreground/45">
           [{status}]
         </span>
       )}

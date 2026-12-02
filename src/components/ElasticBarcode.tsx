@@ -8,7 +8,9 @@ interface BarSpec {
 }
 
 // Deterministic VHS-style barcode pattern (weights: 1 = thin, 2 = medium, 3 = thick)
-const PATTERN: readonly [gap: number, weight: 1 | 2 | 3, guard?: boolean][] = [
+const PATTERN: ReadonlyArray<
+  [gap: number, weight: 1 | 2 | 3, guard?: boolean]
+> = [
   [0, 1, true],
   [3, 1, true],
   [5, 2],
@@ -41,8 +43,8 @@ const PATTERN: readonly [gap: number, weight: 1 | 2 | 3, guard?: boolean][] = [
 
 const WIDTH_MAP = { 1: 1.05, 2: 1.8, 3: 2.65 } as const
 
-const BARS: BarSpec[] = (() => {
-  const result: BarSpec[] = []
+const BARS: Array<BarSpec> = (() => {
+  const result: Array<BarSpec> = []
   let cursor = 10
   for (const [gap, weight] of PATTERN) {
     cursor += gap
@@ -78,14 +80,14 @@ function buildPath(bar: BarSpec, offset: number, bendY: number) {
 
 export function ElasticBarcode() {
   const svgRef = useRef<SVGSVGElement>(null)
-  const pathRefs = useRef<(SVGPathElement | null)[]>([])
+  const pathRefs = useRef<Array<SVGPathElement | null>>([])
 
   useEffect(() => {
     const svg = svgRef.current
     if (!svg) return
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const states: BarState[] = BARS.map((bar) => ({
+    const states: Array<BarState> = BARS.map((bar) => ({
       offset: 0,
       vel: 0,
       bendY: (bar.top + bar.bottom) / 2,

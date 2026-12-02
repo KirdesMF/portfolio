@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react'
 import { useStore } from '@tanstack/react-store'
+import { useEffect, useRef } from 'react'
 import { desktopStore, toggleWidget } from '../lib/desktop-store'
 import { readVhsSignal } from '../lib/vhs-signal'
 
@@ -16,8 +16,12 @@ function buildWavePath(phase: number, amplitude: number, cycles: number) {
     const x = 1 + t * (W - 2)
     // Gentle edge taper so the ends sit cleanly on the center line
     const env = Math.sin(t * Math.PI)
-    const y = MID_Y - Math.sin(t * Math.PI * 2 * cycles - phase) * amplitude * env
-    d += i === 0 ? `M ${x.toFixed(1)} ${y.toFixed(2)}` : ` L ${x.toFixed(1)} ${y.toFixed(2)}`
+    const y =
+      MID_Y - Math.sin(t * Math.PI * 2 * cycles - phase) * amplitude * env
+    d +=
+      i === 0
+        ? `M ${x.toFixed(1)} ${y.toFixed(2)}`
+        : ` L ${x.toFixed(1)} ${y.toFixed(2)}`
   }
   return d
 }

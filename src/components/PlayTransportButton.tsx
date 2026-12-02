@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
 import { useStore } from '@tanstack/react-store'
+import { useEffect, useRef, useState } from 'react'
 import { desktopStore, togglePaused } from '../lib/desktop-store'
 
 const SCRAMBLE_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ/:·-'

@@ -78,7 +78,10 @@ export function RoleScramble() {
     if (reducedMotion.matches) return
 
     const id = window.setInterval(() => {
-      if (document.hidden || document.documentElement.dataset.vhs === 'paused') {
+      if (
+        document.hidden ||
+        document.documentElement.dataset.vhs === 'paused'
+      ) {
         return
       }
       setIndex((prev) => (prev + 1) % ROLES.length)
@@ -102,7 +105,7 @@ export function RoleScramble() {
       type="button"
       onClick={() => setIndex((prev) => (prev + 1) % ROLES.length)}
       aria-label={ROLES[index]}
-      className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer select-none whitespace-nowrap text-[10px] uppercase tabular-nums tracking-wider text-foreground/45 transition-colors hover:text-foreground/80 focus-visible:outline-none sm:text-xs"
+      className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer select-none whitespace-nowrap text-2xs uppercase tabular-nums tracking-wider text-foreground/45 transition-colors hover:text-foreground/80 sm:text-xs"
     >
       <span aria-hidden="true" className="mr-1.5 text-foreground/30">
         //

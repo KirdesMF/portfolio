@@ -1,20 +1,20 @@
-import { useEffect, useRef, useState } from 'react'
 import { useStore } from '@tanstack/react-store'
-import { CrtGauge } from './CrtGauge'
-import { WidgetShell } from './WidgetShell'
+import { useEffect, useRef, useState } from 'react'
 import {
-  desktopStore,
   PLAYBACK_SPEEDS,
+  desktopStore,
   selectWidgetExpanded,
   setPlaybackSpeed,
-  type PlaybackSpeed,
 } from '../lib/desktop-store'
 import {
   DEFAULT_VHS_SIGNAL,
   emitVhsSignal,
   readVhsSignal,
-  type VhsSignalState,
 } from '../lib/vhs-signal'
+import { CrtGauge } from './CrtGauge'
+import { WidgetShell } from './WidgetShell'
+import type { PlaybackSpeed } from '../lib/desktop-store'
+import type { VhsSignalState } from '../lib/vhs-signal'
 
 export { PLAYBACK_SPEEDS, type PlaybackSpeed }
 
@@ -98,7 +98,7 @@ export function OscilloscopeWidget() {
 
     let fgColor = readForegroundColor()
     let paused = document.documentElement.dataset.vhs === 'paused'
-    let speed = Number(document.documentElement.dataset.vhsSpeed) || 1
+    let liveSpeed = Number(document.documentElement.dataset.vhsSpeed) || 1
 
     let phase = 0
     let pointerKick = 0
@@ -114,7 +114,10 @@ export function OscilloscopeWidget() {
     let lastDraw = 0
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2)
-    const cssW = Math.max(160, Math.round(canvas.clientWidth || PANEL_WIDTH - 24))
+    const cssW = Math.max(
+      160,
+      Math.round(canvas.clientWidth || PANEL_WIDTH - 24),
+    )
     const cssH = 88
     canvas.width = Math.round(cssW * dpr)
     canvas.height = Math.round(cssH * dpr)
@@ -158,7 +161,8 @@ export function OscilloscopeWidget() {
       ctx.restore()
 
       // Clean, stable physics-class sine trace with occasional brief RF glitch bursts
-      const maxAmp = (cssH * 0.38) * Math.min(1.12, amp * 0.52 + pointerKick * 0.16)
+      const maxAmp =
+        cssH * 0.38 * Math.min(1.12, amp * 0.52 + pointerKick * 0.16)
       const cycles = 1.5 + freq * 1.85
       const samples = 180
       const steadyRipple = Math.max(0, noise - 0.35) * 0.45
@@ -206,7 +210,8 @@ export function OscilloscopeWidget() {
       ctx.restore()
     }
 
-    const shouldRun = () => !paused && !reducedMotion.matches && !document.hidden
+    const shouldRun = () =>
+      !paused && !reducedMotion.matches && !document.hidden
 
     const triggerGlitch = (strength = 0.85) => {
       if (!shouldRun()) return
@@ -245,7 +250,7 @@ export function OscilloscopeWidget() {
       lastNow = now
 
       const { freq } = signalRef.current
-      phase += dt * (2.1 + freq * 1.75) * speed
+      phase += dt * (2.1 + freq * 1.75) * liveSpeed
       pointerKick = Math.max(0, pointerKick - dt * 3.2)
       if (glitchAmp > 0) {
         glitchAmp = Math.max(0, glitchAmp - dt * 5.2)
@@ -256,7 +261,7 @@ export function OscilloscopeWidget() {
     const sync = () => {
       fgColor = readForegroundColor()
       paused = document.documentElement.dataset.vhs === 'paused'
-      speed = Number(document.documentElement.dataset.vhsSpeed) || 1
+      liveSpeed = Number(document.documentElement.dataset.vhsSpeed) || 1
       if (shouldRun()) {
         if (!rafId) {
           lastNow = performance.now()
@@ -293,7 +298,12 @@ export function OscilloscopeWidget() {
     const observer = new MutationObserver(sync)
     observer.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['data-theme', 'data-palette', 'data-vhs', 'data-vhs-speed'],
+      attributeFilter: [
+        'data-theme',
+        'data-palette',
+        'data-vhs',
+        'data-vhs-speed',
+      ],
     })
     darkMedia.addEventListener('change', sync)
     reducedMotion.addEventListener('change', sync)
@@ -336,11 +346,11 @@ export function OscilloscopeWidget() {
     >
       {/* Live CRT graticule & sine trace */}
       <div className="border border-foreground/15 bg-background/60">
-        <canvas ref={canvasRef} className="block h-[88px] w-full" />
+        <canvas ref={canvasRef} className="block h-22 w-full" />
       </div>
 
       {/* Signal modulator controls */}
-      <div className="flex flex-col gap-2.5 pt-0.5 text-[10px] tracking-widest">
+      <div className="flex flex-col gap-2.5 pt-0.5 text-2xs tracking-widest">
         <CrtGauge
           label="FREQ"
           valueDisplay={`${signal.freq.toFixed(2)} HZ`}
@@ -389,8 +399,8 @@ export function OscilloscopeWidget() {
                   onClick={() => setPlaybackSpeed(s)}
                   className={
                     isActive
-                      ? 'hover-vhs cursor-pointer text-foreground'
-                      : 'hover-vhs cursor-pointer text-foreground/45 transition-colors hover:text-foreground'
+                      ? 'vhs-strike hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer text-foreground'
+                      : 'vhs-strike hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer text-foreground/45 transition-colors hover:text-foreground'
                   }
                 >
                   x{s}
