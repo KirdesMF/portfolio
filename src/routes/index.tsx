@@ -244,7 +244,7 @@ function Home() {
       <WidgetDock weather={weather} />
 
       {/* Top row: title + socials left, status counter + viewport stats + artifact right */}
-      <header className="animate-vhs-cut-in tilt-hud relative z-10 flex items-start justify-between gap-3">
+      <header className="animate-vhs-cut-in relative z-10 flex items-start justify-between gap-3">
         <div
           className={[
             'min-w-0',
@@ -321,7 +321,7 @@ function Home() {
       </header>
 
       {/* Bottom row: left music & preferences, right live info */}
-      <footer className="animate-vhs-cut-in tilt-hud relative z-10 flex items-end justify-between gap-3 sm:gap-6">
+      <footer className="animate-vhs-cut-in relative z-10 flex items-end justify-between gap-3 sm:gap-6">
         <div
           className={[
             'min-w-0',

@@ -37,7 +37,7 @@ export function WidgetDock({ weather }: WidgetDockProps) {
   return (
     <div
       aria-label="Open widgets"
-      className="tilt-card pointer-events-none fixed inset-x-3 bottom-3 z-30 mx-auto flex max-w-104 flex-col gap-1.5 will-change-transform"
+      className="pointer-events-none fixed inset-x-3 bottom-3 z-30 mx-auto flex max-w-104 flex-col gap-1.5"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
       {widgets}

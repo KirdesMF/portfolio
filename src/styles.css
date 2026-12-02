@@ -15,8 +15,6 @@
   --background: light-dark(var(--white), var(--black));
   --foreground: light-dark(var(--black), var(--white));
   --vhs-speed: 1;
-  --tilt-x: 0;
-  --tilt-y: 0;
 
   /* VHS / CRT effect tokens */
   --vhs-chroma-cyan: oklch(0.68 0.2 210);
@@ -315,26 +313,6 @@ html[data-palette='prism'] {
     -0.75px 0 0 color-mix(in oklch, var(--vhs-chroma-red) 16%, transparent);
 }
 
-@utility tilt-hud {
-  translate: calc(var(--tilt-x, 0) * -9px) calc(var(--tilt-y, 0) * -7px);
-}
-
-@utility tilt-card {
-  transform: perspective(900px)
-    translate3d(
-      calc(var(--tilt-x, 0) * -14px),
-      calc(var(--tilt-y, 0) * -10px),
-      0
-    )
-    rotateY(calc(var(--tilt-x, 0) * 6deg))
-    rotateX(calc(var(--tilt-y, 0) * -5deg));
-}
-
-@utility tilt-shadow {
-  box-shadow: calc(var(--tilt-x, 0) * 14px) calc(var(--tilt-y, 0) * 12px + 8px)
-    24px color-mix(in oklch, var(--foreground) 10%, transparent);
-}
-
 @utility vhs-strike {
   position: relative;
   display: inline-block;
@@ -390,17 +368,5 @@ html[data-vhs='paused'] .animate-vhs-marquee {
 
   .vhs-strike::after {
     transition: none;
-  }
-
-  .tilt-hud {
-    translate: none;
-  }
-
-  .tilt-card {
-    transform: none;
-  }
-
-  .tilt-shadow {
-    box-shadow: none;
   }
 }

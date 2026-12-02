@@ -150,12 +150,8 @@ fn sampleEyeball(
   let ly = dot(n, up);
   let irisAngle = atan2(ly, lx);
 
-  // 3D globe lighting on the sclera (shifts with tilt/cursor for glossy glass depth)
-  let keyLight = normalize(vec3f(
-    -0.32 - cursorCentered.x * 0.65,
-    -0.4 - cursorCentered.y * 0.55,
-    0.86
-  ));
+  // 3D globe lighting on the sclera
+  let keyLight = normalize(vec3f(-0.32, -0.4, 0.86));
   let diffuse = max(0.0, dot(n, keyLight));
   let rim = pow(1.0 - nz, 2.6) * 0.42;
 
@@ -256,25 +252,20 @@ fn sampleArtifact(
 
   let r = length(p);
   let halo = exp(-r * r * 46.0) * mix(0.16, 0.08, isLight);
-  if (r >= 0.135) {
+  if (r >= 0.125) {
     return halo;
   }
 
-  let spinY = time * 0.6 + tanh(cursorCentered.x * 1.5) * 0.85;
+  let spinY = time * 0.6 + tanh(cursorCentered.x * 1.5) * 0.55;
   let baseTilt = select(0.24, 0.1, artifactType == 2u);
-  let tiltX = baseTilt - tanh(cursorCentered.y * 1.5) * 0.62;
+  let tiltX = baseTilt - tanh(cursorCentered.y * 1.5) * 0.42;
 
-  // Off-axis perspective "window" camera: tilting orbits the viewpoint around the 3D object
-  let camOffset = vec2f(
-    tanh(cursorCentered.x * 1.45),
-    -tanh(cursorCentered.y * 1.45)
-  ) * 0.72;
-  let ro = vec3f(camOffset, 2.65);
-  let rd = normalize(vec3f(p / 0.088, 0.0) - ro);
+  let ro = vec3f(p / 0.088, 2.2);
+  let rd = vec3f(0.0, 0.0, -1.0);
   var t = 0.0;
   var hit = false;
 
-  for (var i = 0; i < 24; i++) {
+  for (var i = 0; i < 22; i++) {
     let pos = ro + rd * t;
     let dist = sdArtifactShape(pos, artifactType, spinY, tiltX);
     if (dist < 0.004) {
@@ -282,7 +273,7 @@ fn sampleArtifact(
       break;
     }
     t += dist;
-    if (t > 5.0) {
+    if (t > 4.2) {
       break;
     }
   }
@@ -302,11 +293,7 @@ fn sampleArtifact(
       sdArtifactShape(hitPos - vec3f(0.0, 0.0, eps), artifactType, spinY, tiltX),
   ));
 
-  let keyLight = normalize(vec3f(
-    -0.34 - cursorCentered.x * 0.68,
-    -0.42 - cursorCentered.y * 0.56,
-    0.84
-  ));
+  let keyLight = normalize(vec3f(-0.34, -0.42, 0.84));
   let fillLight = normalize(vec3f(0.55, 0.25, 0.45));
   let diffuse = max(0.0, dot(n, keyLight));
   let fill = max(0.0, dot(n, fillLight)) * 0.22;
@@ -339,7 +326,7 @@ fn sampleSmoke(basePos: vec2f, cursorCentered: vec2f, time: f32, zoom: f32, celZ
   // Subtle camera dolly along Z as cursor explores outward, inspired by depth-parallax zoom
   let zoomLog = log2(zoom) + cursorMag * 0.14;
   let rScreen = length(basePos);
-  let rCel = length(basePos / celZoom + cursorCentered * 0.085);
+  let rCel = length(basePos / celZoom + cursorCentered * 0.055);
   let tiltDot = dot(basePos, cursorCentered);
 
   for (var i = 0; i < 4; i++) {
@@ -350,9 +337,9 @@ fn sampleSmoke(basePos: vec2f, cursorCentered: vec2f, time: f32, zoom: f32, celZ
     let depthCurve = z * z;
 
     // 3D perspective camera tilt + strong nonlinear depth parallax
-    let tiltScale = clamp(1.0 + tiltDot * (0.1 + depthCurve * 0.5), 0.7, 1.42);
+    let tiltScale = clamp(1.0 + tiltDot * (0.08 + depthCurve * 0.42), 0.72, 1.38);
     let sliceZoom = pow(zoom, mix(0.45, 2.35, z)) * tiltScale;
-    let slicePos = basePos / sliceZoom - cursorCentered * (0.02 + depthCurve * 0.38);
+    let slicePos = basePos / sliceZoom - cursorCentered * (0.015 + depthCurve * 0.28);
 
     let perspScale = mix(4.0, 0.75, z) * mix(0.65, 1.55, clamp((u.signal.x - 0.25) / 2.75, 0.0, 1.0));
     let drift = vec2f(fi * 3.7 + time * 0.025, fi * 2.3 - time * 0.02);
@@ -554,7 +541,7 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
   let celSeed = u.cursor.w;
   let audioBass = u.signal.w;
   let audioScale = 1.0 + audioBass * 0.14;
-  var celPos = warpedCentered / (celZoom * audioScale) + cursorCentered * 0.085;
+  var celPos = warpedCentered / (celZoom * audioScale) + cursorCentered * 0.055;
   var celSliceTear = 0.0;
 
   if (celGlitch > 0.01) {
@@ -631,24 +618,14 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
     rgb = u.fgColor.rgb;
   }
 
-  // Cyan/magenta RGB chromatic split on glitch, CRT magnet/degauss, bass hits, or thick-glass tilt angle
-  let tiltChroma = smoothstep(0.22, 0.95, length(cursorCentered)) * 0.34;
+  // Obvious cyan/magenta RGB chromatic split on the artifact while glitching, under CRT magnet/degauss, or on bass hits
   let eyeChroma = max(
-    max(celGlitch, tiltChroma),
+    celGlitch,
     max(audioBass * 0.45, clamp(magField * 1.15 + degRing * 1.2, 0.0, 1.0))
   );
   if (eyeChroma > 0.05) {
     let split = 0.024 * eyeChroma;
-    let tiltAxis = normalize(cursorCentered + vec2f(0.0001, 0.0));
-    let splitAxis = select(
-      select(
-        vec2f(1.0, 0.0),
-        tiltAxis,
-        tiltChroma > celGlitch && tiltChroma > audioBass * 0.45
-      ),
-      magDir,
-      magField + degRing > max(celGlitch, tiltChroma)
-    );
+    let splitAxis = select(vec2f(1.0, 0.0), magDir, magField + degRing > celGlitch);
     let celCyan = sampleArtifact(celPos + splitAxis * split, cursorCentered, time, artifactType, isLight);
     let celMag = sampleArtifact(celPos - splitAxis * split, cursorCentered, time, artifactType, isLight);
     let cyanBit = max(0.0, step(celDither, celCyan) - celBit);
@@ -815,15 +792,7 @@ export function GpuBackdrop() {
 
         let simTime = 0
         let lastNow = performance.now()
-        let lastGyroNow = lastNow
         let lastDraw = 0
-
-        const setTiltCss = (nx: number, ny: number) => {
-          const rootStyle = document.documentElement.style
-          rootStyle.setProperty('--tilt-x', nx.toFixed(3))
-          rootStyle.setProperty('--tilt-y', ny.toFixed(3))
-        }
-        const resetTiltCss = () => setTiltCss(0, 0)
 
         const drawOnce = () => {
           if (disposed) return
@@ -877,20 +846,6 @@ export function GpuBackdrop() {
           }
           rafId = window.requestAnimationFrame(frame)
 
-          // Update gyro-driven CSS 3D tilt at full display refresh (60fps+)
-          // while the CRT dither shader stays locked to 30fps.
-          if (gyroAttached) {
-            const gyroDt = Math.min(
-              0.05,
-              Math.max(0.001, (now - lastGyroNow) / 1000),
-            )
-            lastGyroNow = now
-            const gyroLerp = Math.min(1, gyroDt * 11)
-            cursorX += (targetCursorX - cursorX) * gyroLerp
-            cursorY += (targetCursorY - cursorY) * gyroLerp
-            setTiltCss((cursorX - 0.5) * 2, (cursorY - 0.5) * 2)
-          }
-
           if (now - lastDraw < FRAME_MS) return
           lastDraw = now
 
@@ -919,10 +874,8 @@ export function GpuBackdrop() {
             nextGlanceAt =
               idleTime + (1.4 + Math.random() * 2.2) / Math.max(0.5, speed)
           }
-          if (!gyroAttached) {
-            cursorX += (targetCursorX - cursorX) * Math.min(1, dt * 4.8)
-            cursorY += (targetCursorY - cursorY) * Math.min(1, dt * 4.8)
-          }
+          cursorX += (targetCursorX - cursorX) * Math.min(1, dt * 4.8)
+          cursorY += (targetCursorY - cursorY) * Math.min(1, dt * 4.8)
           const zoomRate = introZooming ? 2.2 : 7
           zoom += (targetZoom - zoom) * Math.min(1, dt * zoomRate)
           if (Math.abs(targetZoom - zoom) < 0.002) {
@@ -1005,7 +958,6 @@ export function GpuBackdrop() {
           if (paused || reducedMotion.matches) {
             magnetActive = false
             magnetPointerId = null
-            if (reducedMotion.matches) resetTiltCss()
           }
           syncLoop(true)
         }
@@ -1174,14 +1126,14 @@ export function GpuBackdrop() {
             return
           }
 
-          // Very slowly adapt resting angle so held tilts stay physically locked
-          baseGamma += (rawX - baseGamma) * 0.002
-          baseBeta += (rawY - baseBeta) * 0.002
+          // Gently adapt resting angle if user shifts posture
+          baseGamma += (rawX - baseGamma) * 0.008
+          baseBeta += (rawY - baseBeta) * 0.008
 
-          const dx = Math.max(-1, Math.min(1, (rawX - baseGamma) / 20))
-          const dy = Math.max(-1, Math.min(1, (rawY - baseBeta) / 20))
-          const nextX = 0.5 + dx * 0.48
-          const nextY = 0.5 + dy * 0.48
+          const dx = Math.max(-1, Math.min(1, (rawX - baseGamma) / 24))
+          const dy = Math.max(-1, Math.min(1, (rawY - baseBeta) / 24))
+          const nextX = 0.5 + dx * 0.46
+          const nextY = 0.5 + dy * 0.46
 
           const delta = Math.hypot(nextX - prevTiltX, nextY - prevTiltY)
           prevTiltX = nextX
@@ -1337,7 +1289,6 @@ export function GpuBackdrop() {
             window.removeEventListener('deviceorientation', onDeviceOrientation)
             window.removeEventListener('orientationchange', onOrientationChange)
           }
-          resetTiltCss()
           setEyeCursor(false)
           root.destroy()
         }

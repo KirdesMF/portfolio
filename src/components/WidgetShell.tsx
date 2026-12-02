@@ -159,7 +159,7 @@ export function WidgetShell({
         'animate-vhs-cut-in border bg-background/90 backdrop-blur-xs transition-colors duration-150 motion-reduce:transition-none',
         isMobile
           ? [
-              'tilt-shadow pointer-events-auto w-full',
+              'pointer-events-auto w-full',
               expanded ? 'border-foreground/30' : 'border-foreground/20',
             ].join(' ')
           : [
