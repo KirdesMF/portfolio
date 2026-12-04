@@ -5,9 +5,11 @@ import { cycleArtifact, desktopStore } from '../lib/desktop-store'
 import {
   hasActiveGpuGraffiti,
   hasAnimatedGpuText,
+  isGpuTransitionRunning,
   renderGpuTextCanvas,
   setGpuTextActive,
   subscribeGpuTextDirty,
+  updateAnimatedPosterGlyphs,
 } from '../lib/gpu-text-layer'
 import { vhsAudio } from '../lib/vhs-audio'
 import { publishMagnetCharge, readVhsSignal } from '../lib/vhs-signal'
@@ -847,7 +849,12 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
         vec2f(magDir.x / aspect, magDir.y),
         magField + degRing > max(max(bandMask, textGlitch), tiltChroma)
       );
-      let chromaStep = splitDir * (0.0055 * textChroma);
+      let chromaScale = select(
+        0.0055,
+        mix(0.0075, 0.0155, clamp(textGlitch, 0.0, 1.0)),
+        isPoster
+      );
+      let chromaStep = splitDir * (chromaScale * textChroma);
       let uvC = textUv + chromaStep;
       let uvM = textUv - chromaStep;
       let tC = select(
@@ -861,19 +868,34 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
         uvM.x >= 0.0 && uvM.x <= 1.0 && uvM.y >= 0.0 && uvM.y <= 1.0
       );
 
-      let cyanCol = mix(vec3f(0.22, 0.9, 0.98), vec3f(0.08, 0.52, 0.78), isLight);
-      let magCol = mix(vec3f(0.98, 0.3, 0.56), vec3f(0.84, 0.16, 0.42), isLight);
+      let cyanCol = select(
+        mix(vec3f(0.22, 0.9, 0.98), vec3f(0.08, 0.52, 0.78), isLight),
+        mix(vec3f(0.18, 0.72, 1.0), vec3f(0.06, 0.44, 0.88), isLight),
+        isPoster && textGlitch > 0.08
+      );
+      let magCol = select(
+        mix(vec3f(0.98, 0.3, 0.56), vec3f(0.84, 0.16, 0.42), isLight),
+        mix(vec3f(1.0, 0.22, 0.24), vec3f(0.86, 0.14, 0.18), isLight),
+        isPoster && textGlitch > 0.08
+      );
 
       let fringeC = max(0.0, tC - tMid);
       let fringeM = max(0.0, tM - tMid);
-      let totalT = clamp(tMid + (fringeC + fringeM) * 0.85, 0.0, 1.0);
+      let fringeGain = select(0.9, 1.15, isPoster && textGlitch > 0.08);
+      let totalT = clamp(tMid + (fringeC + fringeM) * 0.92, 0.0, 1.0);
       if (totalT > 0.005) {
         let weightedCol =
           u.fgColor.rgb * tMid +
-          cyanCol * fringeC * 0.9 +
-          magCol * fringeM * 0.9;
-        textRgb = weightedCol / max(tMid + (fringeC + fringeM) * 0.9, 0.001);
+          cyanCol * fringeC * fringeGain +
+          magCol * fringeM * fringeGain;
+        textRgb = weightedCol / max(tMid + (fringeC + fringeM) * fringeGain, 0.001);
         textA = totalT;
+      }
+
+      // Subtle red/blue horizontal slice tinting on torn poster strips during VHS glitch
+      if (isPoster && textGlitch > 0.12 && abs(textSliceX) > 0.0015 && textA > 0.05) {
+        let sliceCol = select(magCol, cyanCol, textSliceX > 0.0);
+        textRgb = mix(textRgb, sliceCol, clamp(textGlitch * 0.48, 0.0, 0.52));
       }
     }
 
@@ -1110,11 +1132,14 @@ export function GpuBackdrop({
         let simTime = 0
         let lastNow = performance.now()
         let lastDraw = 0
+        let lastGlyphAnimDraw = 0
+        let glyphAnimDirty = false
 
         const drawOnce = () => {
           if (disposed || !bindGroup || !textTexture) return
           if (textDirty) {
             textDirty = false
+            glyphAnimDirty = false
             renderGpuTextCanvas(textCanvas, width, height, dpr, simTime)
             if (
               textCanvas.width === textTexture.width &&
@@ -1124,6 +1149,20 @@ export function GpuBackdrop({
                 { source: textCanvas },
                 { texture: textTexture },
                 [textTexture.width, textTexture.height],
+              )
+            }
+          } else if (
+            glyphAnimDirty &&
+            textCanvas.width === textTexture.width &&
+            textCanvas.height === textTexture.height
+          ) {
+            glyphAnimDirty = false
+            const rects = updateAnimatedPosterGlyphs(textCanvas, dpr, simTime)
+            for (const r of rects) {
+              device.queue.copyExternalImageToTexture(
+                { source: textCanvas, origin: [r.x, r.y] },
+                { texture: textTexture, origin: [r.x, r.y, 0] },
+                [r.w, r.h],
               )
             }
           }
@@ -1300,8 +1339,11 @@ export function GpuBackdrop({
               time: simTime,
             })
           }
-          if (hasActiveGpuGraffiti() || hasAnimatedGpuText()) {
+          if (hasActiveGpuGraffiti() || isGpuTransitionRunning()) {
             textDirty = true
+          } else if (hasAnimatedGpuText() && now - lastGlyphAnimDraw >= 83) {
+            lastGlyphAnimDraw = now
+            glyphAnimDirty = true
           }
 
           drawOnce()

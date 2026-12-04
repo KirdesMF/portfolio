@@ -7,8 +7,8 @@
   </style>
   <rect width="64" height="64" fill="var(--bg)" />
   <g fill="var(--fg)">
-    <polygon points="32,6 52,18 52,27 32,15 12,27 12,18" />
-    <polygon points="32,21 52,33 52,42 32,30 12,42 12,33" />
-    <polygon points="32,36 52,48 52,57 32,45 12,57 12,48" />
+    <polygon points="-3,14 15,14 3,50 -15,50" />
+    <polygon points="29,14 47,14 35,50 17,50" />
+    <polygon points="61,14 79,14 67,50 49,50" />
   </g>
 </svg>

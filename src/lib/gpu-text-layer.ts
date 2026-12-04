@@ -27,6 +27,22 @@ export interface GpuGraffitiFlash {
 const listeners = new Set<() => void>()
 let activeGraffitiFlashes: Array<GpuGraffitiFlash> = []
 
+interface CachedAnimatedGlyph {
+  kind: string
+  rect: DOMRect
+  alpha: number
+}
+
+const ANIMATED_GLYPH_KINDS = new Set(['chevrons', 'head', 'asterisk', 'rings'])
+let cachedAnimatedGlyphs: Array<CachedAnimatedGlyph> = []
+
+export interface GpuDirtyRect {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
 export function setGpuTextActive(active: boolean) {
   if (typeof document !== 'undefined') {
     if (active) {
@@ -49,13 +65,48 @@ export function hasActiveGpuGraffiti() {
 }
 
 export function hasAnimatedGpuText() {
-  if (typeof document === 'undefined') return false
-  if (isRouteTransitionActive()) return true
-  return (
-    document.querySelector(
-      '[data-gpu-glyph="chevrons"], [data-gpu-glyph="head"], [data-gpu-glyph="asterisk"], [data-gpu-glyph="rings"]',
-    ) !== null
-  )
+  return cachedAnimatedGlyphs.length > 0
+}
+
+export function isGpuTransitionRunning() {
+  return isRouteTransitionActive()
+}
+
+/**
+ * Fast-path incremental update for animated poster glyphs (asterisk, chevrons,
+ * rings, head). Performs zero DOM queries/layout reads and returns only the
+ * tight pixel sub-rectangles that need to be uploaded to WebGPU.
+ */
+export function updateAnimatedPosterGlyphs(
+  canvas: HTMLCanvasElement,
+  dpr: number,
+  simTime: number,
+): Array<GpuDirtyRect> {
+  if (cachedAnimatedGlyphs.length === 0) return []
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return []
+
+  const dirty: Array<GpuDirtyRect> = []
+  const cw = canvas.width
+  const ch = canvas.height
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  for (const item of cachedAnimatedGlyphs) {
+    const pad = 2
+    const x0 = Math.max(0, Math.floor((item.rect.left - pad) * dpr))
+    const y0 = Math.max(0, Math.floor((item.rect.top - pad) * dpr))
+    const x1 = Math.min(cw, Math.ceil((item.rect.right + pad) * dpr))
+    const y1 = Math.min(ch, Math.ceil((item.rect.bottom + pad) * dpr))
+    const w = x1 - x0
+    const h = y1 - y0
+    if (w <= 0 || h <= 0) continue
+
+    ctx.clearRect(x0 / dpr, y0 / dpr, w / dpr, h / dpr)
+    drawPosterGlyph(ctx, item.kind, item.rect, item.alpha, simTime)
+    dirty.push({ x: x0, y: y0, w, h })
+  }
+
+  return dirty
 }
 
 export function notifyGpuTextDirty() {
@@ -152,6 +203,7 @@ export function renderGpuTextCanvas(
   ctx.clearRect(0, 0, cssWidth, cssHeight)
   ctx.fillStyle = '#ffffff'
   ctx.textBaseline = 'top'
+  cachedAnimatedGlyphs = []
 
   const nodes = document.querySelectorAll<HTMLElement>('[data-gpu-text]')
   for (const el of nodes) {
@@ -304,18 +356,16 @@ export function renderGpuTextCanvas(
         const gCs = getComputedStyle(gEl)
         const gAlpha = parseColorAlpha(gCs.color) * explicitOpacity
         if (gAlpha <= 0.01) continue
+        const gKind = gEl.dataset.gpuGlyph || ''
+        if (ANIMATED_GLYPH_KINDS.has(gKind)) {
+          cachedAnimatedGlyphs.push({ kind: gKind, rect: r, alpha: gAlpha })
+        }
         const rowClip = applyPosterRowTransition(ctx, gEl, r)
         if (!rowClip.visible) {
           if (rowClip.pushed) ctx.restore()
           continue
         }
-        drawPosterGlyph(
-          ctx,
-          gEl.dataset.gpuGlyph || '',
-          r,
-          gAlpha * rowClip.alpha,
-          simTime,
-        )
+        drawPosterGlyph(ctx, gKind, r, gAlpha * rowClip.alpha, simTime)
         if (rowClip.pushed) ctx.restore()
       }
 
