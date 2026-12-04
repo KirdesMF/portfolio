@@ -40,6 +40,12 @@ import {
 import { m } from '../paraglide/messages.js'
 import type { WeatherCondition } from '../lib/weather'
 
+const NAV_LINKS = [
+  { to: '/', label: 'HOME' },
+  { to: '/about', label: 'ABOUT' },
+  { to: '/lab', label: 'LAB' },
+] as const
+
 const SOCIAL_LINKS = [
   { href: '/github', label: 'GITHUB' },
   { href: '/x', label: 'X.COM' },
@@ -127,8 +133,8 @@ function DossierSpec({ age }: { age: number }) {
           <dt className="text-foreground/35">LOCATION:</dt>
           <dd className="text-foreground/65">FRANCE</dd>
         </div>
-        <div className="flex flex-wrap items-baseline gap-x-1">
-          <dt className="text-foreground/35">PREVIOUS:</dt>
+        <div className="flex items-baseline gap-x-1 whitespace-nowrap">
+          <dt className="text-foreground/35">PREV:</dt>
           <dd className="text-foreground/65">
             FRONTEND AT{' '}
             <a
@@ -137,7 +143,7 @@ function DossierSpec({ age }: { age: number }) {
               rel="noreferrer"
               className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch transition-colors hover:text-foreground"
             >
-              <span className="vhs-strike">ASSESSFIRST</span>
+              ASSESSFIRST
             </a>
           </dd>
         </div>
@@ -150,9 +156,9 @@ function DossierSpec({ age }: { age: number }) {
               rel="noreferrer"
               className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch transition-colors hover:text-foreground"
             >
-              <span className="vhs-strike">RIVE</span>
+              RIVE
             </a>{' '}
-            / GAMING
+            / GAMEDEV
           </dd>
         </div>
         <div className="flex flex-wrap items-baseline gap-x-1">
@@ -173,8 +179,10 @@ export const Route = createFileRoute('/_crt')({
 function CrtLayout() {
   const homeMatch = useMatch({ from: '/_crt/', shouldThrow: false })
   const aboutMatch = useMatch({ from: '/_crt/about', shouldThrow: false })
+  const labMatch = useMatch({ from: '/_crt/lab', shouldThrow: false })
   const isHome = Boolean(homeMatch)
   const isAbout = Boolean(aboutMatch)
+  const isLab = Boolean(labMatch)
   const homeData = homeMatch?.loaderData
   const aboutData = aboutMatch?.loaderData
 
@@ -227,7 +235,7 @@ function CrtLayout() {
     <main
       className={[
         'relative flex flex-col justify-between p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-8',
-        isAbout ? 'h-dvh overflow-hidden' : 'min-h-dvh',
+        isAbout || isLab ? 'h-dvh overflow-hidden' : 'min-h-dvh',
       ].join(' ')}
     >
       <GpuBackdrop showArtifact={isHome} routeKey={pathname} />
@@ -236,10 +244,10 @@ function CrtLayout() {
       <WidgetDock />
 
       {/* Persistent top row (stays mounted across navigations — zero flicker) */}
-      <header className="animate-vhs-cut-in relative z-20 flex shrink-0 items-start justify-between gap-3">
+      <header className="animate-vhs-cut-in relative z-20 grid shrink-0 grid-cols-2 items-start gap-x-3 gap-y-2 sm:grid-cols-[1fr_auto_1fr]">
         <div
           className={[
-            'relative min-w-0',
+            'relative min-w-0 justify-self-start',
             glitchSlot === 0 ? 'animate-vhs-glitch' : '',
           ].join(' ')}
         >
@@ -274,27 +282,6 @@ function CrtLayout() {
               </Link>
             </h1>
 
-            <nav
-              aria-label="Primary"
-              className="animate-boil flex flex-col items-start gap-0.5 text-3xs uppercase tracking-wider sm:gap-1 sm:text-2xs"
-            >
-              {isAbout ? (
-                <Link
-                  to="/"
-                  className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch text-foreground/55 transition-colors hover:text-foreground"
-                >
-                  <span className="vhs-strike">[← INDEX]</span>
-                </Link>
-              ) : (
-                <Link
-                  to="/about"
-                  className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch text-foreground/65 transition-colors hover:text-foreground"
-                >
-                  <span className="vhs-strike">ABOUT</span>
-                </Link>
-              )}
-            </nav>
-
             {isHome && (
               <nav
                 aria-label="Social"
@@ -308,7 +295,7 @@ function CrtLayout() {
                     rel="noreferrer"
                     className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch text-foreground/55 transition-colors hover:text-foreground"
                   >
-                    <span className="vhs-strike">{label}</span>
+                    <span>{label}</span>
                     <span
                       aria-hidden="true"
                       className="hidden text-foreground/40 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none sm:ml-1 sm:inline"
@@ -336,7 +323,35 @@ function CrtLayout() {
           </div>
         </div>
 
-        <div className="flex shrink-0 flex-col items-end gap-2">
+        {/* Top-center primary route navigation */}
+        <nav
+          aria-label="Primary"
+          className="animate-boil order-last col-span-2 flex items-center justify-self-center gap-3 text-3xs uppercase tracking-widest sm:order-none sm:col-span-1 sm:gap-5 sm:text-2xs"
+        >
+          {NAV_LINKS.map(({ to, label }) => {
+            const active =
+              (to === '/' && isHome) ||
+              (to === '/about' && isAbout) ||
+              (to === '/lab' && isLab)
+            return (
+              <Link
+                key={to}
+                to={to}
+                aria-current={active ? 'page' : undefined}
+                className={[
+                  'group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch transition-colors',
+                  active
+                    ? 'text-foreground'
+                    : 'text-foreground/45 hover:text-foreground',
+                ].join(' ')}
+              >
+                <span>{active ? `[${label}]` : label}</span>
+              </Link>
+            )
+          })}
+        </nav>
+
+        <div className="flex shrink-0 flex-col items-end gap-2 justify-self-end">
           <div className={glitchSlot === 1 ? 'animate-vhs-glitch' : undefined}>
             <div className="animate-boil flex flex-col items-end gap-1 text-right">
               <div className="flex items-center gap-2 sm:gap-2.5">
@@ -427,23 +442,16 @@ function CrtLayout() {
           ].join(' ')}
         >
           {isHome && homeData && (
-            <HeadSprite className="h-9 w-9 shrink-0 opacity-75 sm:h-[46px] sm:w-[46px]" />
-          )}
-          {isAbout && (
-            <div className="hidden sm:block">
-              <ElasticBarcode code="17708101985" />
-            </div>
-          )}
-          <div className="animate-boil flex flex-col items-end gap-0.5 text-right text-3xs uppercase tracking-wider sm:gap-1 sm:text-2xs">
-            {isHome && homeData && (
-              <span className="whitespace-nowrap tabular-nums text-foreground/85">
-                {getConditionLabel(homeData.weather?.condition ?? null)} ·{' '}
-                {homeData.weather ? `${homeData.weather.temperature}°C` : '--°C'}
-              </span>
-            )}
-            <LiveClock />
-            {isHome && homeData && (
-              <>
+            <>
+              <HeadSprite className="h-9 w-9 shrink-0 opacity-75 sm:h-[46px] sm:w-[46px]" />
+              <div className="animate-boil flex flex-col items-end gap-0.5 text-right text-3xs uppercase tracking-wider sm:gap-1 sm:text-2xs">
+                <span className="whitespace-nowrap tabular-nums text-foreground/85">
+                  {getConditionLabel(homeData.weather?.condition ?? null)} ·{' '}
+                  {homeData.weather
+                    ? `${homeData.weather.temperature}°C`
+                    : '--°C'}
+                </span>
+                <LiveClock />
                 <span className="hidden whitespace-nowrap tabular-nums text-foreground/45 sm:inline">
                   {COORDINATES}
                 </span>
@@ -454,15 +462,20 @@ function CrtLayout() {
                   <span className="mr-1.5 text-foreground/30">VISITS</span>
                   {String(homeData.visits).padStart(5, '0')}
                 </span>
-              </>
-            )}
-            <a
-              href="/llms.txt"
-              className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch whitespace-nowrap text-foreground/45 transition-colors hover:text-foreground"
-            >
-              <span className="vhs-strike">LLMS.TXT</span>
-            </a>
-          </div>
+                <a
+                  href="/llms.txt"
+                  className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch whitespace-nowrap text-foreground/45 transition-colors hover:text-foreground"
+                >
+                  LLMS.TXT
+                </a>
+              </div>
+            </>
+          )}
+          {isAbout && (
+            <div className="hidden sm:block">
+              <ElasticBarcode code="17708101985" />
+            </div>
+          )}
         </div>
       </footer>
     </main>

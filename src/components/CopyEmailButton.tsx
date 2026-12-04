@@ -124,7 +124,7 @@ export function CopyEmailButton() {
       aria-label={`Copy ${EMAIL} — available for work`}
       className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch flex cursor-pointer items-center gap-2 uppercase text-foreground/55 transition-colors hover:text-foreground focus-visible:outline-none"
     >
-      <span className="vhs-strike">EMAIL</span>
+      <span>EMAIL</span>
       {status && (
         <span aria-live="polite" className="tabular-nums text-foreground/45">
           [{status}]

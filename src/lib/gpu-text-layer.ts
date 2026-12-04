@@ -47,7 +47,7 @@ export function hasAnimatedGpuText() {
   if (typeof document === 'undefined') return false
   return (
     document.querySelector(
-      '[data-gpu-glyph="chevrons"], [data-gpu-glyph="head"]',
+      '[data-gpu-glyph="chevrons"], [data-gpu-glyph="head"], [data-gpu-glyph="asterisk"], [data-gpu-glyph="rings"]',
     ) !== null
   )
 }
@@ -713,13 +713,14 @@ function drawAsterisk(
   cy: number,
   radius: number,
   strokeWidth: number,
+  rotation = 0,
 ) {
   ctx.save()
   ctx.strokeStyle = '#ffffff'
   ctx.lineWidth = strokeWidth
   ctx.lineCap = 'butt'
   for (let i = 0; i < 3; i++) {
-    const angle = (i * Math.PI) / 3 + Math.PI / 6
+    const angle = rotation + (i * Math.PI) / 3 + Math.PI / 6
     const dx = Math.cos(angle) * radius
     const dy = Math.sin(angle) * radius
     ctx.beginPath()
@@ -751,7 +752,8 @@ function drawPosterGlyph(
 
   if (kind === 'asterisk') {
     const rad = Math.min(w, h) * 0.44
-    drawAsterisk(ctx, cx, cy, rad, Math.max(2, rad * 0.19))
+    const stepAngle = Math.floor(simTime * 2.2) * (Math.PI / 6)
+    drawAsterisk(ctx, cx, cy, rad, Math.max(2, rad * 0.19), stepAngle)
   } else if (kind === 'arrow') {
     const lineW = Math.max(2, h * 0.09)
     const headLen = Math.min(w * 0.24, h * 0.34)
@@ -863,9 +865,18 @@ function drawPosterGlyph(
     const step = rad * 1.15
     const strokeW = Math.max(1.5, h * 0.065)
     ctx.lineWidth = strokeW
-    for (let i = -1; i <= 1; i++) {
+
+    // Smooth ease-in-out horizontal swap between left and right circles
+    const cycle = (simTime * 0.55) % 2
+    const t = cycle <= 1 ? cycle : 2 - cycle
+    const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
+    const swapX = step * (1 - 2 * eased)
+
+    // Center circle stays fixed; outer two swap places by horizontal translation
+    const positions = [-swapX, 0, swapX]
+    for (const dx of positions) {
       ctx.beginPath()
-      ctx.arc(cx + i * step, cy, rad, 0, Math.PI * 2)
+      ctx.arc(cx + dx, cy, rad, 0, Math.PI * 2)
       ctx.stroke()
     }
   }

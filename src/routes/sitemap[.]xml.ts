@@ -38,6 +38,22 @@ const SITEMAP_XML = `<?xml version="1.0" encoding="UTF-8"?>
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://kirdes.me/lab</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kirdes.me/lab" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://kirdes.me/fr/lab" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kirdes.me/lab" />
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://kirdes.me/fr/lab</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kirdes.me/lab" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://kirdes.me/fr/lab" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kirdes.me/lab" />
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://kirdes.me/llms.txt</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>

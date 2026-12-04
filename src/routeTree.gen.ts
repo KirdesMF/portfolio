@@ -15,6 +15,7 @@ import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as CrtIndexRouteImport } from './routes/_crt/index'
 import { Route as CrtAboutRouteImport } from './routes/_crt/about'
+import { Route as CrtLabRouteImport } from './routes/_crt/lab'
 
 const CrtRoute = CrtRouteImport.update({
   id: '/_crt',
@@ -45,6 +46,11 @@ const CrtAboutRoute = CrtAboutRouteImport.update({
   path: '/about',
   getParentRoute: () => CrtRoute,
 } as any)
+const CrtLabRoute = CrtLabRouteImport.update({
+  id: '/lab',
+  path: '/lab',
+  getParentRoute: () => CrtRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof CrtIndexRoute
@@ -52,12 +58,14 @@ export interface FileRoutesByFullPath {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/about': typeof CrtAboutRoute
+  '/lab': typeof CrtLabRoute
 }
 export interface FileRoutesByTo {
   '/llms.txt': typeof LlmsDottxtRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/about': typeof CrtAboutRoute
+  '/lab': typeof CrtLabRoute
   '/': typeof CrtIndexRoute
 }
 export interface FileRoutesById {
@@ -67,13 +75,15 @@ export interface FileRoutesById {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/_crt/about': typeof CrtAboutRoute
+  '/_crt/lab': typeof CrtLabRoute
   '/_crt/': typeof CrtIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/llms.txt' | '/robots.txt' | '/sitemap.xml' | '/about'
+  fullPaths:
+    '/' | '/llms.txt' | '/robots.txt' | '/sitemap.xml' | '/about' | '/lab'
   fileRoutesByTo: FileRoutesByTo
-  to: '/llms.txt' | '/robots.txt' | '/sitemap.xml' | '/about' | '/'
+  to: '/llms.txt' | '/robots.txt' | '/sitemap.xml' | '/about' | '/lab' | '/'
   id:
     | '__root__'
     | '/_crt'
@@ -81,6 +91,7 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/sitemap.xml'
     | '/_crt/about'
+    | '/_crt/lab'
     | '/_crt/'
   fileRoutesById: FileRoutesById
 }
@@ -135,16 +146,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CrtAboutRouteImport
       parentRoute: typeof CrtRoute
     }
+    '/_crt/lab': {
+      id: '/_crt/lab'
+      path: '/lab'
+      fullPath: '/lab'
+      preLoaderRoute: typeof CrtLabRouteImport
+      parentRoute: typeof CrtRoute
+    }
   }
 }
 
 interface CrtRouteChildren {
   CrtAboutRoute: typeof CrtAboutRoute
+  CrtLabRoute: typeof CrtLabRoute
   CrtIndexRoute: typeof CrtIndexRoute
 }
 
 const CrtRouteChildren: CrtRouteChildren = {
   CrtAboutRoute: CrtAboutRoute,
+  CrtLabRoute: CrtLabRoute,
   CrtIndexRoute: CrtIndexRoute,
 }
 

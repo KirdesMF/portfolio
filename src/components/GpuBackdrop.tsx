@@ -25,7 +25,7 @@ const BackdropUniforms = d.struct({
   magnet: d.vec4f, // normX, normY, strength (0..1), degaussPhase (0..1)
   degauss: d.vec4f, // power (0..1), rasterMode (0..3), showArtifact (0..1), 0
   accentColor: d.vec4f, // r, g, b, hasAccent (0 or 1)
-  velFold: d.vec4f, // foldDirX, foldDirY, foldEnergy (0..1), 0
+  velFold: d.vec4f, // foldDirX, foldDirY, foldEnergy (0..1), tiltEnergy (0..1)
 })
 
 const SHADER_WGSL = /* wgsl */ `
@@ -784,6 +784,8 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
   let isPoster = u.degauss.z < 0.5;
   var posterWarp = vec2f(0.0, 0.0);
   var posterChroma = 0.0;
+  var tiltDir = vec2f(1.0 / aspect, 0.0);
+  var tiltChroma = 0.0;
   if (isPoster && time > 0.001) {
     // Subtle CRT scanline breath + pointer-proximity liquid refraction on giant poster typography
     let posterLens = exp(-cursorDist * cursorDist * 10.5) * (0.28 + wakeFalloff * 0.72);
@@ -794,6 +796,23 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
       -toCursor * (0.085 * posterLens) +
       vec2f((posterWave + enterTear) / aspect, 0.0);
     posterChroma = clamp(posterLens * 0.72 + enterDecay * 0.9, 0.0, 1.0);
+
+    // Mobile gyroscope 3D CRT perspective parallax, keystone foreshortening & off-axis phosphor chroma split
+    let tiltAmt = u.velFold.w;
+    if (tiltAmt > 0.01) {
+      let tiltVec = vec2f(u.cursor.x - 0.5, u.cursor.y - 0.5) * 2.0;
+      let tiltMag = clamp(length(tiltVec), 0.0, 1.0);
+      let rel = in.uv - vec2f(0.5, 0.5);
+      let persp = 1.0 + dot(rel, tiltVec) * 0.16 * tiltAmt;
+      let tiltUvDelta = rel * (persp - 1.0) - tiltVec * 0.032 * tiltAmt;
+      posterWarp += tiltUvDelta;
+      tiltChroma = tiltMag * 0.78 * tiltAmt;
+      if (tiltMag > 0.04) {
+        let tn = tiltVec / tiltMag;
+        tiltDir = vec2f(tn.x / aspect, tn.y);
+      }
+      posterChroma = max(posterChroma, tiltChroma);
+    }
   }
   let textUv =
     in.uv +
@@ -818,10 +837,15 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
       1.0
     );
     if (textChroma > 0.03) {
-      let splitDir = select(
+      let baseSplitDir = select(
         vec2f(1.0 / aspect, 0.0),
+        tiltDir,
+        tiltChroma > max(bandMask, textGlitch)
+      );
+      let splitDir = select(
+        baseSplitDir,
         vec2f(magDir.x / aspect, magDir.y),
-        magField + degRing > max(bandMask, textGlitch)
+        magField + degRing > max(max(bandMask, textGlitch), tiltChroma)
       );
       let chromaStep = splitDir * (0.0055 * textChroma);
       let uvC = textUv + chromaStep;
@@ -1036,6 +1060,8 @@ export function GpuBackdrop({
         let foldDirX = 1
         let foldDirY = 0
         let foldEnergy = 0
+        let tiltEnergy = 0
+        let tiltTarget = 0
         let wakeStrength = 0
         let idleTime = 0
         let nextGlanceAt = 5
@@ -1122,7 +1148,7 @@ export function GpuBackdrop({
               0,
             ),
             accentColor: d.vec4f(accent[0], accent[1], accent[2], hasAccent),
-            velFold: d.vec4f(foldDirX, foldDirY, foldEnergy, 0),
+            velFold: d.vec4f(foldDirX, foldDirY, foldEnergy, tiltEnergy),
           })
 
           const encoder = device.createCommandEncoder()
@@ -1209,6 +1235,8 @@ export function GpuBackdrop({
           const foldRate = targetFold > foldEnergy ? 11 : 3.2
           foldEnergy += (targetFold - foldEnergy) * Math.min(1, dt * foldRate)
           if (foldEnergy < 0.002) foldEnergy = 0
+          tiltEnergy += (tiltTarget - tiltEnergy) * Math.min(1, dt * 4.5)
+          if (tiltEnergy < 0.002) tiltEnergy = 0
           const zoomRate = introZooming ? 2.2 : 7
           zoom += (targetZoom - zoom) * Math.min(1, dt * zoomRate)
           if (Math.abs(targetZoom - zoom) < 0.002) {
@@ -1527,6 +1555,7 @@ export function GpuBackdrop({
 
           targetCursorX = nextX
           targetCursorY = nextY
+          tiltTarget = 1
           if (delta > 0.004) {
             idleTime = 0
             nextGlanceAt = 5

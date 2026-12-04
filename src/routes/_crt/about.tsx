@@ -5,12 +5,12 @@ import { HeadSprite } from '../../components/HeadSprite'
 import { desktopStore } from '../../lib/desktop-store'
 import { gpuTextStore, notifyGpuTextDirty } from '../../lib/gpu-text-layer'
 import { getServerDateInfo } from '../../lib/profile'
+import { m } from '../../paraglide/messages.js'
 import { getLocale } from '../../paraglide/runtime.js'
 
 const SITE_URL = 'https://kirdes.me'
 const EMAIL = 'hello@kirdes.me'
 const CHEVRON_SLOTS = Array.from({ length: 18 }, (_, i) => i - 1)
-const POSTER_ROLES = ['DESIGN', 'SOFTWARE', 'CREATIVE'] as const
 const POSTER_SCRAMBLE_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
 const POSTER_SCRAMBLE_FRAME_MS = 28
 const POSTER_ROLE_HOLD_MS = 3400
@@ -34,7 +34,10 @@ const POSTER_LINK_CLASS =
   'group cursor-pointer whitespace-nowrap rounded-xs focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foreground'
 
 const POSTER_LINK_TEXT_CLASS =
-  'font-display inline-block text-[clamp(0.95rem,min(3.4vw,3vh),1.65rem)] font-normal uppercase leading-none tracking-[0.04em] text-foreground/60 transition-colors group-hover:text-foreground group-focus-visible:text-foreground'
+  'font-display inline-block text-[clamp(0.95rem,min(3.1vw,2.7vh),1.55rem)] font-normal uppercase leading-none tracking-[0.03em] text-foreground/85 transition-colors group-hover:text-foreground group-focus-visible:text-foreground'
+
+const POSTER_SUBTEXT_CLASS =
+  'font-display whitespace-nowrap text-[clamp(0.95rem,min(3.1vw,2.7vh),1.55rem)] font-normal uppercase leading-none tracking-[0.03em] text-foreground/45'
 
 export const Route = createFileRoute('/_crt/about')({
   loader: async () => getServerDateInfo(),
@@ -71,18 +74,81 @@ export const Route = createFileRoute('/_crt/about')({
 })
 
 function PosterEmailLink({ gpuTextActive }: { gpuTextActive: boolean }) {
+  const speed = useStore(desktopStore, (s) => s.speed)
   const [copied, setCopied] = useState(false)
-  const timerRef = useRef<number | null>(null)
+  const [display, setDisplay] = useState('EMAIL')
+  const currentRef = useRef('EMAIL')
+  const intervalRef = useRef<number | null>(null)
+  const timeoutRef = useRef<number | null>(null)
+
+  const clearIntervalOnly = () => {
+    if (intervalRef.current !== null) {
+      window.clearInterval(intervalRef.current)
+      intervalRef.current = null
+    }
+  }
+
+  const clearAllTimers = () => {
+    clearIntervalOnly()
+    if (timeoutRef.current !== null) {
+      window.clearTimeout(timeoutRef.current)
+      timeoutRef.current = null
+    }
+  }
+
+  useEffect(() => clearAllTimers, [])
 
   useEffect(() => {
     notifyGpuTextDirty()
-  }, [copied])
+  }, [display])
 
-  useEffect(() => {
-    return () => {
-      if (timerRef.current !== null) window.clearTimeout(timerRef.current)
+  const scrambleTo = (target: string, onDone?: () => void) => {
+    clearIntervalOnly()
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      currentRef.current = target
+      setDisplay(target)
+      onDone?.()
+      return
     }
-  }, [])
+
+    const startLen = currentRef.current.length
+    const endLen = target.length
+    const totalTicks = Math.max(startLen, endLen) + 6
+    let tick = 0
+
+    intervalRef.current = window.setInterval(
+      () => {
+        tick += 1
+        const progress = Math.min(1, tick / totalTicks)
+        const resolvedCount = Math.floor(progress * endLen)
+        const currentLen = Math.round(startLen + (endLen - startLen) * progress)
+
+        let next = ''
+        for (let i = 0; i < currentLen; i++) {
+          if (i < resolvedCount && i < endLen) {
+            next += target[i]
+          } else {
+            next +=
+              POSTER_SCRAMBLE_CHARS[
+                Math.floor(Math.random() * POSTER_SCRAMBLE_CHARS.length)
+              ]
+          }
+        }
+
+        currentRef.current = next
+        setDisplay(next)
+
+        if (tick >= totalTicks) {
+          clearIntervalOnly()
+          currentRef.current = target
+          setDisplay(target)
+          onDone?.()
+        }
+      },
+      Math.max(14, POSTER_SCRAMBLE_FRAME_MS / Math.max(0.5, speed)),
+    )
+  }
 
   const handleCopy = async () => {
     try {
@@ -97,9 +163,14 @@ function PosterEmailLink({ gpuTextActive }: { gpuTextActive: boolean }) {
       document.execCommand('copy')
       textarea.remove()
     }
+    clearAllTimers()
     setCopied(true)
-    if (timerRef.current !== null) window.clearTimeout(timerRef.current)
-    timerRef.current = window.setTimeout(() => setCopied(false), 1800)
+    scrambleTo(m.about_email_copied(), () => {
+      timeoutRef.current = window.setTimeout(() => {
+        setCopied(false)
+        scrambleTo('EMAIL')
+      }, 1800)
+    })
   }
 
   return (
@@ -122,7 +193,7 @@ function PosterEmailLink({ gpuTextActive }: { gpuTextActive: boolean }) {
             gpuTextActive ? 'opacity-0' : '',
           ].join(' ')}
         >
-          {copied ? 'COPIED' : 'EMAIL'}
+          {display}
         </span>
       </button>
       <span role="status" aria-live="polite" className="sr-only">
@@ -132,12 +203,23 @@ function PosterEmailLink({ gpuTextActive }: { gpuTextActive: boolean }) {
   )
 }
 
-function PosterRoleScramble() {
+function PosterRoleScramble({
+  roles,
+}: {
+  roles: ReadonlyArray<string>
+}) {
   const paused = useStore(desktopStore, (s) => s.paused)
   const speed = useStore(desktopStore, (s) => s.speed)
-  const [display, setDisplay] = useState<string>(POSTER_ROLES[0])
+  const [display, setDisplay] = useState<string>(roles[0])
   const indexRef = useRef(0)
-  const currentRef = useRef<string>(POSTER_ROLES[0])
+  const currentRef = useRef<string>(roles[0])
+  const rolesKey = roles.join('|')
+
+  useEffect(() => {
+    indexRef.current = 0
+    currentRef.current = roles[0]
+    setDisplay(roles[0])
+  }, [rolesKey])
 
   useEffect(() => {
     notifyGpuTextDirty()
@@ -153,9 +235,9 @@ function PosterRoleScramble() {
     const scheduleNext = () => {
       holdId = window.setTimeout(
         () => {
-          const nextIdx = (indexRef.current + 1) % POSTER_ROLES.length
+          const nextIdx = (indexRef.current + 1) % roles.length
           indexRef.current = nextIdx
-          const target = POSTER_ROLES[nextIdx]
+          const target = roles[nextIdx]
           const startLen = currentRef.current.length
           const endLen = target.length
           const totalTicks = Math.max(startLen, endLen) + 6
@@ -206,7 +288,7 @@ function PosterRoleScramble() {
       window.clearTimeout(holdId)
       window.clearInterval(scrambleId)
     }
-  }, [paused, speed])
+  }, [paused, speed, rolesKey])
 
   return (
     <span data-gpu-line="" className={WORD_CLASS}>
@@ -217,11 +299,14 @@ function PosterRoleScramble() {
 
 function AboutPage() {
   const gpuTextActive = useStore(gpuTextStore, (s) => s.active)
+  const locale = getLocale()
+  const isFr = locale === 'fr'
+  const roles = [m.about_role_1(), m.about_role_2(), m.about_role_3()]
 
   useEffect(() => {
     const raf = window.requestAnimationFrame(() => notifyGpuTextDirty())
     return () => window.cancelAnimationFrame(raf)
-  }, [gpuTextActive])
+  }, [gpuTextActive, locale])
 
   return (
     <section
@@ -229,22 +314,31 @@ function AboutPage() {
       className="pointer-events-none relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center gap-[clamp(0.9rem,3vh,2rem)] px-1"
     >
       <h2 id="about-manifesto" className="sr-only">
-        Cédric Gourville is a design, software, and creative engineer based in
-        France, shaping web and mobile apps with mindful, interactive motion.
+        {m.about_sr_manifesto()}
       </h2>
 
       <div
         aria-hidden="true"
         data-gpu-text="poster"
         className={[
-          'flex max-w-[min(94vw,52rem)] flex-col items-center gap-[clamp(0.32rem,1.1vh,0.75rem)]',
+          'flex max-w-[min(94vw,56rem)] flex-col items-center gap-[clamp(0.32rem,1.1vh,0.75rem)]',
           gpuTextActive ? 'opacity-0' : '',
         ].join(' ')}
       >
-        {/* Line 1: CEDRIC * GOURVILLE IS A */}
+        {/* Line 1: CEDRIC AKA KIRDES * IS A / EST UN */}
         <div className={ROW_CLASS}>
           <span data-gpu-line="" className={WORD_CLASS}>
             CEDRIC
+          </span>
+          <span
+            data-gpu-line=""
+            data-gpu-underline=""
+            className={MICRO_CLASS}
+          >
+            AKA
+          </span>
+          <span data-gpu-line="" className={WORD_CLASS}>
+            KIRDES
           </span>
           <span
             aria-hidden="true"
@@ -258,19 +352,22 @@ function AboutPage() {
             </svg>
           </span>
           <span data-gpu-line="" className={WORD_CLASS}>
-            GOURVILLE
+            {m.about_is()}
           </span>
           <span data-gpu-line="" className={WORD_CLASS}>
-            IS
-          </span>
-          <span data-gpu-line="" className={WORD_CLASS}>
-            A
+            {m.about_a()}
           </span>
         </div>
 
-        {/* Line 2: DESIGN / SOFTWARE / CREATIVE ───→ ENGINEER */}
+        {/* Line 2: DESIGN ───→ ENGINEER (EN) / INGÉNIEUR ───→ DESIGN (FR) */}
         <div className={ROW_CLASS}>
-          <PosterRoleScramble />
+          {isFr ? (
+            <span data-gpu-line="" className={WORD_CLASS}>
+              {m.about_engineer()}
+            </span>
+          ) : (
+            <PosterRoleScramble roles={roles} />
+          )}
           <span
             aria-hidden="true"
             data-gpu-glyph="arrow"
@@ -281,40 +378,51 @@ function AboutPage() {
               <polygon points="118,16 96,7 101,16 96,25" fill="currentColor" />
             </svg>
           </span>
-          <span data-gpu-line="" className={WORD_CLASS}>
-            ENGINEER
-          </span>
+          {isFr ? (
+            <PosterRoleScramble roles={roles} />
+          ) : (
+            <span data-gpu-line="" className={WORD_CLASS}>
+              {m.about_engineer()}
+            </span>
+          )}
         </div>
 
-        {/* Line 3: BASED IN FRANCE, SHAPING */}
+        {/* Line 3: BASED IN FRANCE, / BASÉ EN FRANCE, */}
         <div className={ROW_CLASS}>
           <span data-gpu-line="" className={WORD_CLASS}>
-            BASED
+            {m.about_based()}
           </span>
           <span
             data-gpu-line=""
             data-gpu-underline=""
             className={MICRO_CLASS}
           >
-            IN
+            {m.about_in()}
           </span>
           <span data-gpu-line="" className={WORD_CLASS}>
             FRANCE,
           </span>
-          <span data-gpu-line="" className={WORD_CLASS}>
-            SHAPING
-          </span>
         </div>
 
-        {/* Line 4: WEB >>> AND MOBILE APPS */}
+        {/* Line 4: EXPLORING THE WEB >>> SINCE 2019, */}
         <div className={ROW_CLASS}>
+          <span data-gpu-line="" className={WORD_CLASS}>
+            {m.about_exploring()}
+          </span>
+          <span
+            data-gpu-line=""
+            data-gpu-underline=""
+            className={MICRO_CLASS}
+          >
+            {m.about_the()}
+          </span>
           <span data-gpu-line="" className={WORD_CLASS}>
             WEB
           </span>
           <span
             aria-hidden="true"
             data-gpu-glyph="chevrons"
-            className="inline-flex h-[clamp(1.1rem,min(4.6vw,4.5vh),2.6rem)] w-[clamp(3.2rem,min(13vw,12vh),7rem)] shrink-0 overflow-hidden text-foreground [mask-image:linear-gradient(90deg,transparent,black_14%,black_86%,transparent)]"
+            className="inline-flex h-[clamp(1rem,min(4.2vw,4.2vh),2.4rem)] w-[clamp(2.4rem,min(10vw,10vh),5.6rem)] shrink-0 overflow-hidden text-foreground [mask-image:linear-gradient(90deg,transparent,black_14%,black_86%,transparent)]"
           >
             <svg
               viewBox="0 0 80 10"
@@ -333,30 +441,23 @@ function AboutPage() {
               })}
             </svg>
           </span>
-          <span
-            data-gpu-line=""
-            data-gpu-underline=""
-            className={MICRO_CLASS}
-          >
-            AND
-          </span>
           <span data-gpu-line="" className={WORD_CLASS}>
-            MOBILE
+            {m.about_since()}
           </span>
-          <span data-gpu-line="" className={WORD_CLASS}>
-            APPS
+          <span data-gpu-line="" className={`${WORD_CLASS} tabular-nums`}>
+            2019,
           </span>
         </div>
 
-        {/* Line 5: WITH ○○○ MINDFUL */}
+        {/* Line 5: CRAFTING ○○○ INTERFACES WITH (EN) / CRÉANT ○○○ DES INTERFACES (FR) */}
         <div className={ROW_CLASS}>
           <span data-gpu-line="" className={WORD_CLASS}>
-            WITH
+            {m.about_crafting()}
           </span>
           <span
             aria-hidden="true"
             data-gpu-glyph="rings"
-            className="inline-flex h-[clamp(1.25rem,min(5.6vw,5.4vh),3.2rem)] w-[clamp(3rem,min(12vw,11vh),6.5rem)] shrink-0 items-center justify-center text-foreground"
+            className="inline-flex h-[clamp(1.25rem,min(5.6vw,5.4vh),3.2rem)] w-[clamp(2.8rem,min(11vw,10.5vh),6rem)] shrink-0 items-center justify-center text-foreground"
           >
             <svg viewBox="0 0 96 36" className="h-full w-full" fill="none" stroke="currentColor" strokeWidth="2.5">
               <circle cx="30" cy="18" r="13" />
@@ -364,18 +465,48 @@ function AboutPage() {
               <circle cx="66" cy="18" r="13" />
             </svg>
           </span>
-          <span data-gpu-line="" className={WORD_CLASS}>
-            MINDFUL
-          </span>
+          {isFr ? (
+            <>
+              <span
+                data-gpu-line=""
+                data-gpu-underline=""
+                className={MICRO_CLASS}
+              >
+                {m.about_with()}
+              </span>
+              <span data-gpu-line="" className={WORD_CLASS}>
+                INTERFACES
+              </span>
+            </>
+          ) : (
+            <>
+              <span data-gpu-line="" className={WORD_CLASS}>
+                INTERFACES
+              </span>
+              <span data-gpu-line="" className={WORD_CLASS}>
+                {m.about_with()}
+              </span>
+            </>
+          )}
         </div>
 
-        {/* Line 6: INTERACTIVE MOTION. [HEAD SPRITE] */}
+        {/* Line 6: MINDFUL MOTION AND TASTE. [HEAD] / AVEC GOÛT ET MOTION SOIGNÉ. [HEAD] */}
         <div className={ROW_CLASS}>
           <span data-gpu-line="" className={WORD_CLASS}>
-            INTERACTIVE
+            {m.about_line6_a()}
           </span>
           <span data-gpu-line="" className={WORD_CLASS}>
-            MOTION.
+            {m.about_line6_b()}
+          </span>
+          <span
+            data-gpu-line=""
+            data-gpu-underline=""
+            className={MICRO_CLASS}
+          >
+            {m.about_and()}
+          </span>
+          <span data-gpu-line="" className={WORD_CLASS}>
+            {m.about_line6_c()}
           </span>
           <span
             aria-hidden="true"
@@ -387,38 +518,128 @@ function AboutPage() {
         </div>
       </div>
 
-      {/* Contact & social links rendered in the GPU canvas with accessible DOM & focus rings */}
+        {/* Contact & social sentence rendered in the GPU canvas with accessible DOM & focus rings */}
       <nav
         aria-label="Contact and social links"
         data-gpu-text="poster"
-        className="pointer-events-auto flex flex-wrap items-center justify-center gap-x-[clamp(0.9rem,3vw,2.1rem)] gap-y-2"
+        className="pointer-events-auto flex max-w-[min(92vw,42rem)] flex-wrap items-center justify-center gap-x-[clamp(0.32rem,1vw,0.55rem)] gap-y-2"
       >
+        <span
+          data-gpu-line=""
+          className={[
+            POSTER_SUBTEXT_CLASS,
+            gpuTextActive ? 'opacity-0' : '',
+          ].join(' ')}
+        >
+          {m.about_reach_prefix()}
+        </span>
         <PosterEmailLink gpuTextActive={gpuTextActive} />
-        {POSTER_LINKS.map(({ href, label }) => (
-          <a
-            key={href}
-            href={href}
-            target="_blank"
-            rel="noreferrer"
-            aria-label={`${label} (opens in a new tab)`}
-            onMouseEnter={() => notifyGpuTextDirty()}
-            onMouseLeave={() => notifyGpuTextDirty()}
-            onFocus={() => notifyGpuTextDirty()}
-            onBlur={() => notifyGpuTextDirty()}
-            className={POSTER_LINK_CLASS}
+        <span
+          data-gpu-line=""
+          className={[
+            POSTER_SUBTEXT_CLASS,
+            gpuTextActive ? 'opacity-0' : '',
+          ].join(' ')}
+        >
+          {m.about_reach_mid()}
+        </span>
+        <a
+          href={POSTER_LINKS[0].href}
+          target="_blank"
+          rel="noreferrer"
+          aria-label="LINKEDIN (opens in a new tab)"
+          onMouseEnter={() => notifyGpuTextDirty()}
+          onMouseLeave={() => notifyGpuTextDirty()}
+          onFocus={() => notifyGpuTextDirty()}
+          onBlur={() => notifyGpuTextDirty()}
+          className={POSTER_LINK_CLASS}
+        >
+          <span
+            data-gpu-line=""
+            data-gpu-underline=""
+            className={[
+              POSTER_LINK_TEXT_CLASS,
+              gpuTextActive ? 'opacity-0' : '',
+            ].join(' ')}
           >
-            <span
-              data-gpu-line=""
-              data-gpu-underline=""
-              className={[
-                POSTER_LINK_TEXT_CLASS,
-                gpuTextActive ? 'opacity-0' : '',
-              ].join(' ')}
-            >
-              {label}
-            </span>
-          </a>
-        ))}
+            {POSTER_LINKS[0].label}
+          </span>
+        </a>
+        <span
+          aria-hidden="true"
+          data-gpu-line=""
+          className={[
+            POSTER_SUBTEXT_CLASS,
+            '-ml-1',
+            gpuTextActive ? 'opacity-0' : '',
+          ].join(' ')}
+        >
+          ,
+        </span>
+        <a
+          href={POSTER_LINKS[1].href}
+          target="_blank"
+          rel="noreferrer"
+          aria-label="GITHUB (opens in a new tab)"
+          onMouseEnter={() => notifyGpuTextDirty()}
+          onMouseLeave={() => notifyGpuTextDirty()}
+          onFocus={() => notifyGpuTextDirty()}
+          onBlur={() => notifyGpuTextDirty()}
+          className={POSTER_LINK_CLASS}
+        >
+          <span
+            data-gpu-line=""
+            data-gpu-underline=""
+            className={[
+              POSTER_LINK_TEXT_CLASS,
+              gpuTextActive ? 'opacity-0' : '',
+            ].join(' ')}
+          >
+            {POSTER_LINKS[1].label}
+          </span>
+        </a>
+        <span
+          data-gpu-line=""
+          className={[
+            POSTER_SUBTEXT_CLASS,
+            gpuTextActive ? 'opacity-0' : '',
+          ].join(' ')}
+        >
+          {m.about_reach_and()}
+        </span>
+        <a
+          href={POSTER_LINKS[2].href}
+          target="_blank"
+          rel="noreferrer"
+          aria-label="X.COM (opens in a new tab)"
+          onMouseEnter={() => notifyGpuTextDirty()}
+          onMouseLeave={() => notifyGpuTextDirty()}
+          onFocus={() => notifyGpuTextDirty()}
+          onBlur={() => notifyGpuTextDirty()}
+          className={POSTER_LINK_CLASS}
+        >
+          <span
+            data-gpu-line=""
+            data-gpu-underline=""
+            className={[
+              POSTER_LINK_TEXT_CLASS,
+              gpuTextActive ? 'opacity-0' : '',
+            ].join(' ')}
+          >
+            {POSTER_LINKS[2].label}
+          </span>
+        </a>
+        <span
+          aria-hidden="true"
+          data-gpu-line=""
+          className={[
+            POSTER_SUBTEXT_CLASS,
+            '-ml-1',
+            gpuTextActive ? 'opacity-0' : '',
+          ].join(' ')}
+        >
+          .
+        </span>
       </nav>
     </section>
   )

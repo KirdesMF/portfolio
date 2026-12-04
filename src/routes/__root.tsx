@@ -170,7 +170,7 @@ function NotFound() {
       </h1>
       <Link
         to="/"
-        className="vhs-strike hover:animate-vhs-glitch focus-visible:animate-vhs-glitch text-xs uppercase tracking-wider text-foreground/60 hover:text-foreground"
+        className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch text-xs uppercase tracking-wider text-foreground/60 hover:text-foreground"
       >
         {m.back_home()}
       </Link>
