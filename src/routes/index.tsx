@@ -182,13 +182,13 @@ function Home() {
             glitchSlot === 0 ? 'animate-vhs-glitch' : '',
           ].join(' ')}
         >
-          <div className="animate-boil flex flex-col items-start gap-1.5 text-left sm:gap-3">
+          <div className="flex flex-col items-start gap-1.5 text-left sm:gap-3">
             <h1 className="text-hud font-medium uppercase tracking-widest sm:text-xs">
               <Link
                 to="/"
                 className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch inline-flex items-center gap-2 transition-opacity hover:opacity-80"
               >
-                <span>KIRDES.ME</span>
+                <span className="animate-boil">KIRDES.ME</span>
                 <span
                   aria-hidden="true"
                   className="inline-flex h-2 w-10 shrink-0 overflow-hidden text-accent/85 [mask-image:linear-gradient(90deg,transparent,black_14%,black_86%,transparent)] sm:h-2.5 sm:w-12"
@@ -214,7 +214,7 @@ function Home() {
             </h1>
             <nav
               aria-label="Social"
-              className="flex flex-col items-start gap-0.5 text-3xs uppercase tracking-wider sm:gap-1 sm:text-2xs"
+              className="animate-boil flex flex-col items-start gap-0.5 text-3xs uppercase tracking-wider sm:gap-1 sm:text-2xs"
             >
               {SOCIAL_LINKS.map(({ href, label }) => (
                 <a
@@ -241,12 +241,14 @@ function Home() {
             </nav>
 
             <dl className="mt-0.5 flex flex-col items-start gap-0.5 text-3xs uppercase tracking-wider sm:mt-3 sm:gap-1 sm:text-2xs">
-              <div className="flex flex-wrap items-baseline gap-x-1">
+              <div className="animate-boil flex flex-wrap items-baseline gap-x-1">
                 <dt className="text-foreground/35">NAME:</dt>
                 <dd className="text-foreground/60">CEDRIC GOURVILLE</dd>
               </div>
               <div className="flex items-baseline gap-x-1">
-                <dt className="shrink-0 text-foreground/35">ROLE:</dt>
+                <dt className="animate-boil shrink-0 text-foreground/35">
+                  ROLE:
+                </dt>
                 <dd
                   aria-label="Software Engineer, Design Engineer, Fullstack Engineer, Creative Developer"
                   className="w-36 overflow-hidden whitespace-nowrap text-foreground/60 [mask-image:linear-gradient(90deg,transparent,black_8%,black_92%,transparent)] sm:w-44"
@@ -263,47 +265,49 @@ function Home() {
                   </span>
                 </dd>
               </div>
-              <div className="flex flex-wrap items-baseline gap-x-1">
-                <dt className="text-foreground/35">AGE:</dt>
-                <dd className="tabular-nums text-foreground/60">{age}</dd>
-              </div>
-              <div className="flex flex-wrap items-baseline gap-x-1">
-                <dt className="text-foreground/35">LOCATION:</dt>
-                <dd className="text-foreground/60">FRANCE</dd>
-              </div>
-              <div className="flex flex-wrap items-baseline gap-x-1">
-                <dt className="text-foreground/35">PREVIOUS:</dt>
-                <dd className="text-foreground/60">
-                  FRONTEND AT{' '}
-                  <a
-                    href="https://www.assessfirst.com"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch transition-colors hover:text-foreground"
-                  >
-                    <span className="vhs-strike">ASSESSFIRST</span>
-                  </a>
-                </dd>
-              </div>
-              <div className="flex flex-wrap items-baseline gap-x-1">
-                <dt className="text-foreground/35">EXPLORING:</dt>
-                <dd className="text-foreground/60">
-                  <a
-                    href="https://rive.app"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch transition-colors hover:text-foreground"
-                  >
-                    <span className="vhs-strike">RIVE</span>
-                  </a>{' '}
-                  / GAMING
-                </dd>
-              </div>
-              <div className="flex flex-wrap items-baseline gap-x-1">
-                <dt className="text-foreground/35">BUILDING:</dt>
-                <dd>
-                  <RedactedScramble />
-                </dd>
+              <div className="animate-boil flex flex-col items-start gap-0.5 sm:gap-1">
+                <div className="flex flex-wrap items-baseline gap-x-1">
+                  <dt className="text-foreground/35">AGE:</dt>
+                  <dd className="tabular-nums text-foreground/60">{age}</dd>
+                </div>
+                <div className="flex flex-wrap items-baseline gap-x-1">
+                  <dt className="text-foreground/35">LOCATION:</dt>
+                  <dd className="text-foreground/60">FRANCE</dd>
+                </div>
+                <div className="flex flex-wrap items-baseline gap-x-1">
+                  <dt className="text-foreground/35">PREVIOUS:</dt>
+                  <dd className="text-foreground/60">
+                    FRONTEND AT{' '}
+                    <a
+                      href="https://www.assessfirst.com"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch transition-colors hover:text-foreground"
+                    >
+                      <span className="vhs-strike">ASSESSFIRST</span>
+                    </a>
+                  </dd>
+                </div>
+                <div className="flex flex-wrap items-baseline gap-x-1">
+                  <dt className="text-foreground/35">EXPLORING:</dt>
+                  <dd className="text-foreground/60">
+                    <a
+                      href="https://rive.app"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch transition-colors hover:text-foreground"
+                    >
+                      <span className="vhs-strike">RIVE</span>
+                    </a>{' '}
+                    / GAMING
+                  </dd>
+                </div>
+                <div className="flex flex-wrap items-baseline gap-x-1">
+                  <dt className="text-foreground/35">BUILDING:</dt>
+                  <dd>
+                    <RedactedScramble />
+                  </dd>
+                </div>
               </div>
             </dl>
           </div>
@@ -374,13 +378,15 @@ function Home() {
             glitchSlot === 2 ? 'animate-vhs-glitch' : '',
           ].join(' ')}
         >
-          <div className="animate-boil flex flex-col items-start gap-0.5 sm:gap-1">
-            <MagnetChargeHint />
-            <div className="mt-0.5 flex flex-col items-start gap-0.5 sm:mt-1 sm:gap-1">
-              <LocaleToggle />
-              <ThemeToggle />
-              <PaletteToggle />
-              <RasterToggle />
+          <div className="flex flex-col items-start gap-0.5 sm:gap-1">
+            <div className="animate-boil flex flex-col items-start gap-0.5 sm:gap-1">
+              <MagnetChargeHint />
+              <div className="mt-0.5 flex flex-col items-start gap-0.5 sm:mt-1 sm:gap-1">
+                <LocaleToggle />
+                <ThemeToggle />
+                <PaletteToggle />
+                <RasterToggle />
+              </div>
             </div>
             <span
               aria-hidden="true"
