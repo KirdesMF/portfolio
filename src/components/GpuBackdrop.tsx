@@ -24,6 +24,7 @@ const BackdropUniforms = d.struct({
   magnet: d.vec4f, // normX, normY, strength (0..1), degaussPhase (0..1)
   degauss: d.vec4f, // power (0..1), rasterMode (0..3), 0, 0
   accentColor: d.vec4f, // r, g, b, hasAccent (0 or 1)
+  velFold: d.vec4f, // foldDirX, foldDirY, foldEnergy (0..1), 0
 })
 
 const SHADER_WGSL = /* wgsl */ `
@@ -37,6 +38,7 @@ struct BackdropUniforms {
   magnet: vec4f,
   degauss: vec4f,
   accentColor: vec4f,
+  velFold: vec4f,
 };
 
 @group(0) @binding(0) var<uniform> u: BackdropUniforms;
@@ -525,7 +527,23 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
       vec2f(wobble * mix(0.01, 0.032, degPower), 0.0);
   }
 
-  let crtWarp = magWarp + degWarp;
+  // Velocity-driven traveling refractive glass lens (magnifies & bends smoke, 3D object, and GPU text)
+  let foldAmt = u.velFold.z;
+  var foldWarp = vec2f(0.0, 0.0);
+  var foldChroma = 0.0;
+  if (foldAmt > 0.005) {
+    let foldAxis = normalize(u.velFold.xy);
+    let lensRadius = mix(0.11, 0.36, foldAmt);
+    let uDist = cursorDist / lensRadius;
+    let lensProfile = exp(-uDist * uDist * 1.45) * (0.35 + 0.65 * foldAmt);
+    // Convex optical magnification + velocity inertia lag
+    foldWarp =
+      -toCursor * (0.56 * lensProfile) -
+      foldAxis * (0.036 * lensProfile * foldAmt);
+    foldChroma = clamp(lensProfile * 0.85, 0.0, 1.0);
+  }
+
+  let crtWarp = magWarp + degWarp + foldWarp;
   let warpedCentered = centered + crtWarp;
   let basePos = warpedCentered + (wakeDir * 0.045 + wakeSwirl * 0.03) * wakeFalloff - wavePush;
 
@@ -772,7 +790,7 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
 
     let textChroma = clamp(
       max(
-        textGlitch * 0.92,
+        max(textGlitch * 0.92, foldChroma * 0.85),
         magField * 0.95 + magRing * 0.75 + degRing * 0.95 + bandMask * 0.55
       ),
       0.0,
@@ -977,6 +995,11 @@ export function GpuBackdrop() {
         let cursorY = 0.5
         let targetCursorX = 0.5
         let targetCursorY = 0.5
+        let velX = 0
+        let velY = 0
+        let foldDirX = 1
+        let foldDirY = 0
+        let foldEnergy = 0
         let wakeStrength = 0
         let idleTime = 0
         let nextGlanceAt = 5
@@ -1057,6 +1080,7 @@ export function GpuBackdrop() {
             magnet: d.vec4f(magnetX, magnetY, magnetStrength, degaussPhase),
             degauss: d.vec4f(degaussPower, rasterMode, 0, 0),
             accentColor: d.vec4f(accent[0], accent[1], accent[2], hasAccent),
+            velFold: d.vec4f(foldDirX, foldDirY, foldEnergy, 0),
           })
 
           const encoder = device.createCommandEncoder()
@@ -1122,8 +1146,26 @@ export function GpuBackdrop() {
             nextGlanceAt =
               idleTime + (1.4 + Math.random() * 2.2) / Math.max(0.5, speed)
           }
-          cursorX += (targetCursorX - cursorX) * Math.min(1, dt * 4.8)
-          cursorY += (targetCursorY - cursorY) * Math.min(1, dt * 4.8)
+          const prevCursorX = cursorX
+          const prevCursorY = cursorY
+          cursorX += (targetCursorX - cursorX) * Math.min(1, dt * 8.5)
+          cursorY += (targetCursorY - cursorY) * Math.min(1, dt * 8.5)
+          const aspect = width / Math.max(1, height)
+          const rawVx = ((cursorX - prevCursorX) * aspect) / dt
+          const rawVy = (cursorY - prevCursorY) / dt
+          velX += (rawVx - velX) * Math.min(1, dt * 11)
+          velY += (rawVy - velY) * Math.min(1, dt * 11)
+          const speedMag = Math.hypot(velX, velY)
+          if (speedMag > 0.12) {
+            foldDirX = velX / speedMag
+            foldDirY = velY / speedMag
+          }
+          // Active even on gentle glides, swelling dramatically on fast swipes (paused while holding magnet)
+          const normSpeed = Math.min(1, Math.max(0, (speedMag - 0.04) / 1.45))
+          const targetFold = magnetActive ? 0 : Math.pow(normSpeed, 0.72)
+          const foldRate = targetFold > foldEnergy ? 11 : 3.2
+          foldEnergy += (targetFold - foldEnergy) * Math.min(1, dt * foldRate)
+          if (foldEnergy < 0.002) foldEnergy = 0
           const zoomRate = introZooming ? 2.2 : 7
           zoom += (targetZoom - zoom) * Math.min(1, dt * zoomRate)
           if (Math.abs(targetZoom - zoom) < 0.002) {

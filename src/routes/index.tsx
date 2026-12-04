@@ -208,6 +208,7 @@ function Home() {
               aria-label="Menu"
               className="mt-1 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-2xs uppercase tracking-wider sm:mt-3 sm:flex-col sm:items-start sm:gap-1"
             >
+              <DisabledMenuItem label="ABOUT" />
               <DisabledMenuItem label="WORKS" />
               <DisabledMenuItem label="LAB" />
             </nav>
