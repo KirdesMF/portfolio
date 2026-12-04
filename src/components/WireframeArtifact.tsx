@@ -9,8 +9,8 @@ import { vhsAudio } from '../lib/vhs-audio'
 
 const CX = 64
 const CY = 44
-const RX = 44
-const RY = 25
+const RX = 32
+const RY = 32
 const MERIDIAN_COUNT = 6
 const DURATION_S = 8
 const SAMPLES = 16
@@ -270,24 +270,38 @@ export function WireframeArtifact({
         <svg
           ref={svgRef}
           key={`${mode}-${speed}`}
-          width="76"
-          height="52"
-          viewBox="0 0 128 88"
+          width="52"
+          height="47"
+          viewBox="26 8 76 72"
           fill="none"
           stroke="currentColor"
           strokeWidth="1.4"
           aria-hidden="true"
-          className="animate-boil text-foreground/60 transition-colors hover:text-foreground/85"
+          className="animate-boil block text-foreground/60 transition-colors hover:text-foreground/85"
         >
           {mode === 'planet' && (
             <g transform={`rotate(-10 ${CX} ${CY})`}>
-              <ellipse cx={CX} cy={CY} rx={RX} ry={RY} strokeOpacity="0.8" />
+              <circle cx={CX} cy={CY} r={RX} strokeOpacity="0.82" />
               <line
                 x1={CX - RX}
                 y1={CY}
                 x2={CX + RX}
                 y2={CY}
-                strokeOpacity="0.28"
+                strokeOpacity="0.32"
+              />
+              <line
+                x1={CX - RX * 0.866}
+                y1={CY - RY * 0.5}
+                x2={CX + RX * 0.866}
+                y2={CY - RY * 0.5}
+                strokeOpacity="0.22"
+              />
+              <line
+                x1={CX - RX * 0.866}
+                y1={CY + RY * 0.5}
+                x2={CX + RX * 0.866}
+                y2={CY + RY * 0.5}
+                strokeOpacity="0.22"
               />
               {MERIDIANS.map(({ id, begin, initialD }) => (
                 <path key={id} d={initialD}>
