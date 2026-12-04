@@ -203,18 +203,18 @@ export function renderGpuTextCanvas(
         }
       }
 
-      const labelEl = el.querySelector<HTMLElement>('[data-gpu-line]')
-      if (labelEl) {
-        const rect = labelEl.getBoundingClientRect()
+      const labelEls = el.querySelectorAll<HTMLElement>('[data-gpu-line]')
+      const fontSize = Number.parseFloat(cs.fontSize) || 10
+      ctx.textAlign = 'left'
+      for (const labelEl of labelEls) {
         const rawText = labelEl.textContent || ''
+        if (rawText.replace(/\u00A0/g, '').trim().length === 0) continue
         const text =
           cs.textTransform === 'uppercase' ? rawText.toUpperCase() : rawText
-        if (text.trim().length > 0 && rect.width > 0) {
-          const fontSize = Number.parseFloat(cs.fontSize) || 10
-          const leadingOffset = Math.max(0, (rect.height - fontSize) * 0.5)
-          ctx.textAlign = 'left'
-          ctx.fillText(text, rect.left, rect.top + leadingOffset)
-        }
+        const rect = labelEl.getBoundingClientRect()
+        if (rect.width <= 0) continue
+        const leadingOffset = Math.max(0, (rect.height - fontSize) * 0.5)
+        ctx.fillText(text, rect.left, rect.top + leadingOffset)
       }
     } else if (kind === 'quote') {
       const lineEls = el.querySelectorAll<HTMLElement>('[data-gpu-line]')

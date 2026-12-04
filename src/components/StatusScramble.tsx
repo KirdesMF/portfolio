@@ -5,22 +5,86 @@ import { gpuTextStore, notifyGpuTextDirty } from '../lib/gpu-text-layer'
 import { m } from '../paraglide/messages.js'
 
 const SCRAMBLE_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ/:·-'
-const FRAME_MS = 28
+const FRAME_MS = 26
+const LINE_STAGGER_TICKS = 5
+const DECODE_HEAD = 4
 const INITIAL_DELAY_MS = 1400
-const HOLD_MS = [2600, 2800, 2200] as const
+const HOLD_MS = 5200
 const IDLE_MIN_MS = 6500
 const IDLE_JITTER_MS = 5500
+
+function randomGlyph() {
+  return SCRAMBLE_CHARS[Math.floor(Math.random() * SCRAMBLE_CHARS.length)]
+}
+
+function renderScrambledLine(
+  startText: string,
+  targetText: string,
+  localTick: number,
+  lineTicks: number,
+) {
+  if (localTick <= 0) {
+    return targetText.length > startText.length
+      ? '\u00A0'.repeat(targetText.length)
+      : startText
+  }
+  if (localTick >= lineTicks) {
+    return targetText.length === 0
+      ? '\u00A0'.repeat(startText.length)
+      : targetText
+  }
+
+  const progress = localTick / lineTicks
+
+  if (targetText.length >= startText.length) {
+    const revealed = Math.min(
+      targetText.length,
+      Math.ceil(progress * (targetText.length + DECODE_HEAD)),
+    )
+    const resolved = Math.max(0, revealed - DECODE_HEAD)
+    let out = ''
+    for (let i = 0; i < targetText.length; i++) {
+      if (i >= revealed) {
+        out += '\u00A0'
+      } else if (i < resolved || targetText[i] === ' ') {
+        out += targetText[i]
+      } else {
+        out += randomGlyph()
+      }
+    }
+    return out
+  }
+
+  const remaining = Math.max(0, Math.round(startText.length * (1 - progress)))
+  const stableCount = Math.max(0, remaining - DECODE_HEAD)
+  let out = ''
+  for (let i = 0; i < startText.length; i++) {
+    if (i >= remaining) {
+      out += '\u00A0'
+    } else if (i < stableCount || startText[i] === ' ') {
+      out += startText[i]
+    } else {
+      out += randomGlyph()
+    }
+  }
+  return out
+}
 
 export function StatusScramble() {
   const paused = useStore(desktopStore, (s) => s.paused)
   const gpuActive = useStore(gpuTextStore, (s) => s.active)
-  const [display, setDisplay] = useState('')
-  const currentRef = useRef('')
-  const stepRef = useRef(-1)
+  const [lines, setLines] = useState<Array<string>>(['', '', ''])
+
+  const currentLinesRef = useRef<Array<string>>([])
+  const phaseRef = useRef<'init' | 'idle' | 'showing'>('init')
   const scrambleIdRef = useRef<number | null>(null)
   const timerIdRef = useRef<number | null>(null)
 
-  const phrases = [m.status_open(), m.status_contract(), m.status_remote()]
+  const phrases: Array<string> = [
+    m.status_open(),
+    m.status_contract(),
+    m.status_remote(),
+  ]
   const phrasesRef = useRef(phrases)
   phrasesRef.current = phrases
 
@@ -32,21 +96,35 @@ export function StatusScramble() {
   }, [])
 
   const scrambleTo = useCallback(
-    (target: string, onDone?: () => void) => {
+    (targetLines: Array<string>, onDone?: () => void) => {
       clearScramble()
 
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        currentRef.current = target
-        setDisplay(target)
+        currentLinesRef.current = targetLines
+        setLines(targetLines.length > 0 ? targetLines : ['', '', ''])
         onDone?.()
         return
       }
 
-      const startLen = currentRef.current.length
-      const endLen = target.length
-      const totalTicks = Math.max(startLen, endLen) + 6
-      let tick = 0
+      const startSnapshot = [...currentLinesRef.current]
+      const lineCount = Math.max(startSnapshot.length, targetLines.length)
+      if (lineCount === 0) {
+        currentLinesRef.current = []
+        setLines(['', '', ''])
+        onDone?.()
+        return
+      }
 
+      const lineDurations = Array.from({ length: lineCount }, (_, idx) => {
+        const fromLen = (startSnapshot[idx] ?? '').length
+        const toLen = (targetLines[idx] ?? '').length
+        return Math.max(fromLen, toLen) + DECODE_HEAD + 2
+      })
+      const totalTicks = Math.max(
+        ...lineDurations.map((d, idx) => d + idx * LINE_STAGGER_TICKS),
+      )
+
+      let tick = 0
       scrambleIdRef.current = window.setInterval(() => {
         if (
           document.hidden ||
@@ -56,29 +134,22 @@ export function StatusScramble() {
         }
 
         tick += 1
-        const progress = Math.min(1, tick / totalTicks)
-        const resolvedCount = Math.floor(progress * endLen)
-        const currentLen = Math.round(startLen + (endLen - startLen) * progress)
+        const nextLines = Array.from({ length: lineCount }, (_, idx) =>
+          renderScrambledLine(
+            startSnapshot[idx] ?? '',
+            targetLines[idx] ?? '',
+            tick - idx * LINE_STAGGER_TICKS,
+            lineDurations[idx],
+          ),
+        )
 
-        let next = ''
-        for (let i = 0; i < currentLen; i++) {
-          if (i < resolvedCount && i < endLen) {
-            next += target[i]
-          } else if (i < endLen && target[i] === ' ') {
-            next += ' '
-          } else {
-            next +=
-              SCRAMBLE_CHARS[Math.floor(Math.random() * SCRAMBLE_CHARS.length)]
-          }
-        }
-
-        currentRef.current = next
-        setDisplay(next)
+        currentLinesRef.current = nextLines
+        setLines(nextLines)
 
         if (tick >= totalTicks) {
           clearScramble()
-          currentRef.current = target
-          setDisplay(target)
+          currentLinesRef.current = targetLines
+          setLines(targetLines.length === 0 ? nextLines : targetLines)
           onDone?.()
         }
       }, FRAME_MS)
@@ -89,9 +160,9 @@ export function StatusScramble() {
   useEffect(() => {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
     if (reducedMotion.matches) {
-      const staticText = phrasesRef.current[0]
-      currentRef.current = staticText
-      setDisplay(staticText)
+      const staticLines = [...phrasesRef.current]
+      currentLinesRef.current = staticLines
+      setLines(staticLines)
       return
     }
 
@@ -106,39 +177,42 @@ export function StatusScramble() {
 
     let cancelled = false
 
-    const scheduleStep = (delay: number) => {
+    const schedule = (delay: number) => {
       timerIdRef.current = window.setTimeout(() => {
         if (cancelled) return
         if (
           document.hidden ||
           document.documentElement.dataset.vhs === 'paused'
         ) {
-          scheduleStep(1000)
+          schedule(1000)
           return
         }
 
-        const nextStep = (stepRef.current + 1) % 4
-        stepRef.current = nextStep
-
-        if (nextStep < 3) {
-          const target = phrasesRef.current[nextStep]
-          scrambleTo(target, () => {
+        if (phaseRef.current !== 'showing') {
+          phaseRef.current = 'showing'
+          scrambleTo([...phrasesRef.current], () => {
             if (!cancelled) {
-              scheduleStep(HOLD_MS[nextStep])
+              schedule(HOLD_MS)
             }
           })
         } else {
-          scrambleTo('', () => {
+          phaseRef.current = 'idle'
+          scrambleTo([], () => {
             if (!cancelled) {
-              scheduleStep(IDLE_MIN_MS + Math.random() * IDLE_JITTER_MS)
+              schedule(IDLE_MIN_MS + Math.random() * IDLE_JITTER_MS)
             }
           })
         }
       }, delay)
     }
 
-    const initialDelay = stepRef.current === -1 ? INITIAL_DELAY_MS : 1200
-    scheduleStep(initialDelay)
+    const initialDelay =
+      phaseRef.current === 'init'
+        ? INITIAL_DELAY_MS
+        : phaseRef.current === 'showing'
+          ? 2000
+          : 1400
+    schedule(initialDelay)
 
     return () => {
       cancelled = true
@@ -152,12 +226,14 @@ export function StatusScramble() {
 
   useEffect(() => {
     notifyGpuTextDirty()
-  }, [display])
+  }, [lines])
 
-  const isVisible = display.length > 0
+  const isVisible = lines.some(
+    (line) => line.replace(/\u00A0/g, '').trim().length > 0,
+  )
 
   return (
-    <div className={gpuActive ? 'min-h-4 opacity-0' : 'animate-boil min-h-4'}>
+    <div className={gpuActive ? 'opacity-0' : 'animate-boil'}>
       <a
         href="mailto:hello@kirdes.me"
         data-gpu-text="status"
@@ -165,7 +241,7 @@ export function StatusScramble() {
         aria-label={`${m.status_open()} — ${m.status_contract()}, ${m.status_remote()}`}
         tabIndex={isVisible ? 0 : -1}
         className={[
-          'hover:animate-vhs-glitch focus-visible:animate-vhs-glitch inline-flex items-center gap-1.5 select-none text-2xs uppercase tabular-nums tracking-wider text-foreground/60 transition-opacity duration-200 hover:text-foreground',
+          'hover:animate-vhs-glitch focus-visible:animate-vhs-glitch inline-flex items-start gap-1.5 select-none text-left text-2xs uppercase leading-relaxed tabular-nums tracking-wider text-foreground/60 transition-opacity duration-200 hover:text-foreground',
           isVisible
             ? 'pointer-events-auto opacity-100'
             : 'pointer-events-none opacity-0',
@@ -174,10 +250,18 @@ export function StatusScramble() {
         <span
           data-gpu-dot
           aria-hidden="true"
-          className="animate-vhs-rec inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-accent/85"
+          className="animate-vhs-rec mt-1 inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-accent/85"
         />
-        <span data-gpu-line className="whitespace-nowrap">
-          {display}
+        <span className="flex flex-col items-start">
+          {lines.map((line, idx) => (
+            <span
+              key={idx}
+              data-gpu-line
+              className="block min-h-[1.2em] whitespace-pre"
+            >
+              {line}
+            </span>
+          ))}
         </span>
       </a>
     </div>

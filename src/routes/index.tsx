@@ -15,7 +15,6 @@ import { LiveClock } from '../components/LiveClock'
 import { LocaleToggle } from '../components/LocaleToggle'
 import { MagnetChargeHint } from '../components/MagnetChargeHint'
 import { MousePosition } from '../components/MousePosition'
-import { MusicHudLine } from '../components/MusicHudLine'
 import { PaletteToggle } from '../components/PaletteToggle'
 import { PlayTransportButton } from '../components/PlayTransportButton'
 import { RasterToggle } from '../components/RasterToggle'
@@ -280,7 +279,6 @@ function Home() {
         >
           <div className="animate-boil flex flex-col items-start gap-0.5 sm:gap-1">
             <MagnetChargeHint />
-            <MusicHudLine />
             <div className="mt-0.5 flex flex-col items-start gap-0.5 sm:mt-1 sm:gap-1">
               <LocaleToggle />
               <ThemeToggle />
@@ -313,6 +311,12 @@ function Home() {
               <span className="mr-1.5 text-foreground/30">VISITS</span>
               {String(visits).padStart(5, '0')}
             </span>
+            <a
+              href="/llms.txt"
+              className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch whitespace-nowrap text-foreground/45 transition-colors hover:text-foreground"
+            >
+              <span className="vhs-strike">LLMS.TXT</span>
+            </a>
           </div>
         </div>
       </footer>
