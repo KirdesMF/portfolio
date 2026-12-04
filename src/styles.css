@@ -395,7 +395,7 @@ html[data-palette='prism'] {
 }
 
 @utility animate-hud-in {
-  animation: hud-slide-in 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: hud-slide-in 340ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 @utility animate-hud-out {

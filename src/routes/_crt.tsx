@@ -160,58 +160,60 @@ function DossierSpec({ age, exiting }: { age: number; exiting: boolean }) {
           </dd>
         </div>
       </HudLine>
-      <HudLine index={3} exiting={exiting} pageOnly>
-        <div className="animate-boil flex flex-wrap items-baseline gap-x-1">
-          <dt className="text-foreground/35">AGE:</dt>
-          <dd className="tabular-nums text-foreground/65">{age}</dd>
-        </div>
-      </HudLine>
-      <HudLine index={4} exiting={exiting} pageOnly>
-        <div className="animate-boil flex flex-wrap items-baseline gap-x-1">
-          <dt className="text-foreground/35">LOCATION:</dt>
-          <dd className="text-foreground/65">FRANCE</dd>
-        </div>
-      </HudLine>
-      <HudLine index={5} exiting={exiting} pageOnly>
-        <div className="animate-boil flex items-baseline gap-x-1 whitespace-nowrap">
-          <dt className="text-foreground/35">PREV:</dt>
-          <dd className="text-foreground/65">
-            FRONTEND AT{' '}
-            <a
-              href="https://www.assessfirst.com"
-              target="_blank"
-              rel="noreferrer"
-              className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch transition-colors hover:text-foreground"
-            >
-              ASSESSFIRST
-            </a>
-          </dd>
-        </div>
-      </HudLine>
-      <HudLine index={6} exiting={exiting} pageOnly>
-        <div className="animate-boil flex flex-wrap items-baseline gap-x-1">
-          <dt className="text-foreground/35">EXPLORING:</dt>
-          <dd className="text-foreground/65">
-            <a
-              href="https://rive.app"
-              target="_blank"
-              rel="noreferrer"
-              className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch transition-colors hover:text-foreground"
-            >
-              RIVE
-            </a>{' '}
-            / GAMEDEV
-          </dd>
-        </div>
-      </HudLine>
-      <HudLine index={7} exiting={exiting} pageOnly>
-        <div className="animate-boil flex flex-wrap items-baseline gap-x-1">
-          <dt className="text-foreground/35">BUILDING:</dt>
-          <dd>
-            <RedactedScramble />
-          </dd>
-        </div>
-      </HudLine>
+      <div className="animate-boil flex flex-col items-start gap-1">
+        <HudLine index={3} exiting={exiting} pageOnly>
+          <div className="flex flex-wrap items-baseline gap-x-1">
+            <dt className="text-foreground/35">AGE:</dt>
+            <dd className="tabular-nums text-foreground/65">{age}</dd>
+          </div>
+        </HudLine>
+        <HudLine index={4} exiting={exiting} pageOnly>
+          <div className="flex flex-wrap items-baseline gap-x-1">
+            <dt className="text-foreground/35">LOCATION:</dt>
+            <dd className="text-foreground/65">FRANCE</dd>
+          </div>
+        </HudLine>
+        <HudLine index={5} exiting={exiting} pageOnly>
+          <div className="flex items-baseline gap-x-1 whitespace-nowrap">
+            <dt className="text-foreground/35">PREV:</dt>
+            <dd className="text-foreground/65">
+              FRONTEND AT{' '}
+              <a
+                href="https://www.assessfirst.com"
+                target="_blank"
+                rel="noreferrer"
+                className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch transition-colors hover:text-foreground"
+              >
+                ASSESSFIRST
+              </a>
+            </dd>
+          </div>
+        </HudLine>
+        <HudLine index={6} exiting={exiting} pageOnly>
+          <div className="flex flex-wrap items-baseline gap-x-1">
+            <dt className="text-foreground/35">EXPLORING:</dt>
+            <dd className="text-foreground/65">
+              <a
+                href="https://rive.app"
+                target="_blank"
+                rel="noreferrer"
+                className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch transition-colors hover:text-foreground"
+              >
+                RIVE
+              </a>{' '}
+              / GAMEDEV
+            </dd>
+          </div>
+        </HudLine>
+        <HudLine index={7} exiting={exiting} pageOnly>
+          <div className="flex flex-wrap items-baseline gap-x-1">
+            <dt className="text-foreground/35">BUILDING:</dt>
+            <dd>
+              <RedactedScramble />
+            </dd>
+          </div>
+        </HudLine>
+      </div>
     </dl>
   )
 }
@@ -359,30 +361,28 @@ function CrtLayout() {
             {isHome && (
               <nav
                 aria-label="Social"
-                className="flex flex-col items-start gap-0.5 text-3xs uppercase tracking-wider sm:gap-1 sm:text-2xs"
+                className="animate-boil flex flex-col items-start gap-0.5 text-3xs uppercase tracking-wider sm:gap-1 sm:text-2xs"
               >
                 {SOCIAL_LINKS.map(({ href, label }, i) => (
                   <HudLine key={href} index={i + 1} exiting={isExiting} pageOnly>
-                    <div className="animate-boil">
-                      <a
-                        href={href}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch text-foreground/55 transition-colors hover:text-foreground"
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch text-foreground/55 transition-colors hover:text-foreground"
+                    >
+                      <span>{label}</span>
+                      <span
+                        aria-hidden="true"
+                        className="hidden text-foreground/40 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none sm:ml-1 sm:inline"
                       >
-                        <span>{label}</span>
-                        <span
-                          aria-hidden="true"
-                          className="hidden text-foreground/40 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none sm:ml-1 sm:inline"
-                        >
-                          [
-                          <span className="inline-block transition-transform duration-150 group-hover:translate-x-px group-hover:-translate-y-px motion-reduce:transition-none">
-                            ↗
-                          </span>
-                          ]
+                        [
+                        <span className="inline-block transition-transform duration-150 group-hover:translate-x-px group-hover:-translate-y-px motion-reduce:transition-none">
+                          ↗
                         </span>
-                      </a>
-                    </div>
+                        ]
+                      </span>
+                    </a>
                   </HudLine>
                 ))}
                 <HudLine
@@ -390,9 +390,7 @@ function CrtLayout() {
                   exiting={isExiting}
                   pageOnly
                 >
-                  <div className="animate-boil">
-                    <CopyEmailButton />
-                  </div>
+                  <CopyEmailButton />
                 </HudLine>
               </nav>
             )}
@@ -411,7 +409,7 @@ function CrtLayout() {
         {/* Top-center on desktop, upright vertical right-aligned stack on mobile */}
         <nav
           aria-label="Primary"
-          className="col-start-2 row-start-1 flex flex-col items-end justify-self-end gap-0.5 text-3xs uppercase tracking-widest sm:flex-row sm:items-center sm:justify-self-center sm:gap-5 sm:text-2xs"
+          className="animate-boil col-start-2 row-start-1 flex flex-col items-end justify-self-end gap-0.5 text-3xs uppercase tracking-widest sm:flex-row sm:items-center sm:justify-self-center sm:gap-5 sm:text-2xs"
         >
           {NAV_LINKS.map(({ to, label }, i) => {
             const active =
@@ -420,41 +418,39 @@ function CrtLayout() {
               (to === '/lab' && isLab)
             return (
               <HudLine key={to} index={i + 1}>
-                <div className="animate-boil">
-                  <Link
-                    to={to}
-                    onClick={(e) => handleNavClick(e, to, active)}
-                    aria-current={active ? 'page' : undefined}
-                    className={[
-                      'group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch transition-colors',
-                      active
-                        ? 'text-foreground'
-                        : 'text-foreground/45 hover:text-foreground',
-                    ].join(' ')}
-                  >
-                    {active ? (
-                      <span className="inline-flex items-center gap-1">
-                        <span>[</span>
-                        <svg
-                          aria-hidden="true"
-                          viewBox="0 0 16 16"
-                          className="animate-vhs-step-spin h-2 w-2 shrink-0 text-accent"
-                          stroke="currentColor"
-                          strokeWidth="1.9"
-                          strokeLinecap="butt"
-                        >
-                          <line x1="8" y1="1.5" x2="8" y2="14.5" />
-                          <line x1="2.4" y1="4.75" x2="13.6" y2="11.25" />
-                          <line x1="13.6" y1="4.75" x2="2.4" y2="11.25" />
-                        </svg>
-                        <span>{label}</span>
-                        <span>]</span>
-                      </span>
-                    ) : (
+                <Link
+                  to={to}
+                  onClick={(e) => handleNavClick(e, to, active)}
+                  aria-current={active ? 'page' : undefined}
+                  className={[
+                    'group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch transition-colors',
+                    active
+                      ? 'text-foreground'
+                      : 'text-foreground/45 hover:text-foreground',
+                  ].join(' ')}
+                >
+                  {active ? (
+                    <span className="inline-flex items-center gap-1">
+                      <span>[</span>
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 16 16"
+                        className="animate-vhs-step-spin h-2 w-2 shrink-0 text-accent"
+                        stroke="currentColor"
+                        strokeWidth="1.9"
+                        strokeLinecap="butt"
+                      >
+                        <line x1="8" y1="1.5" x2="8" y2="14.5" />
+                        <line x1="2.4" y1="4.75" x2="13.6" y2="11.25" />
+                        <line x1="13.6" y1="4.75" x2="2.4" y2="11.25" />
+                      </svg>
                       <span>{label}</span>
-                    )}
-                  </Link>
-                </div>
+                      <span>]</span>
+                    </span>
+                  ) : (
+                    <span>{label}</span>
+                  )}
+                </Link>
               </HudLine>
             )
           })}
@@ -462,17 +458,15 @@ function CrtLayout() {
 
         <div className="hidden shrink-0 flex-col items-end gap-2 justify-self-end sm:col-start-3 sm:row-start-1 sm:flex">
           <div className={glitchSlot === 1 ? 'animate-vhs-glitch' : undefined}>
-            <div className="flex flex-col items-end gap-1 text-right">
+            <div className="animate-boil flex flex-col items-end gap-1 text-right">
               <HudLine index={0} className="hidden sm:block">
-                <div className="animate-boil flex items-center gap-2 sm:gap-2.5">
+                <div className="flex items-center gap-2 sm:gap-2.5">
                   <PlayTransportButton />
                   <SineWaveButton />
                 </div>
               </HudLine>
               <HudLine index={1} className="hidden sm:block">
-                <div className="animate-boil">
-                  <TapeCounter />
-                </div>
+                <TapeCounter />
               </HudLine>
               {isHome && (
                 <HudLine
@@ -481,15 +475,11 @@ function CrtLayout() {
                   pageOnly
                   className="hidden sm:block"
                 >
-                  <div className="animate-boil">
-                    <ViewportStats />
-                  </div>
+                  <ViewportStats />
                 </HudLine>
               )}
               <HudLine index={3}>
-                <div className="animate-boil">
-                  <AudioMeterButton />
-                </div>
+                <AudioMeterButton />
               </HudLine>
               {isHome && (
                 <HudLine
@@ -498,15 +488,11 @@ function CrtLayout() {
                   pageOnly
                   className="hidden sm:block"
                 >
-                  <div className="animate-boil">
-                    <ZoomControl />
-                  </div>
+                  <ZoomControl />
                 </HudLine>
               )}
               <HudLine index={5}>
-                <div className="animate-boil">
-                  <CursorToggleButton />
-                </div>
+                <CursorToggleButton />
               </HudLine>
             </div>
           </div>
@@ -546,37 +532,27 @@ function CrtLayout() {
           ].join(' ')}
         >
           <div className="flex flex-col items-start gap-0.5 sm:gap-1">
-            <HudLine index={0} className="sm:hidden">
-              <div className="animate-boil">
+            <div className="animate-boil flex flex-col items-start gap-0.5 sm:gap-1">
+              <HudLine index={0} className="sm:hidden">
                 <AudioMeterButton />
-              </div>
-            </HudLine>
-            <HudLine index={0}>
-              <div className="animate-boil">
+              </HudLine>
+              <HudLine index={0}>
                 <MagnetChargeHint />
-              </div>
-            </HudLine>
-            <div className="mt-0.5 flex flex-col items-start gap-0.5 sm:mt-1 sm:gap-1">
-              <HudLine index={1}>
-                <div className="animate-boil">
+              </HudLine>
+              <div className="mt-0.5 flex flex-col items-start gap-0.5 sm:mt-1 sm:gap-1">
+                <HudLine index={1}>
                   <LocaleToggle />
-                </div>
-              </HudLine>
-              <HudLine index={2}>
-                <div className="animate-boil">
+                </HudLine>
+                <HudLine index={2}>
                   <ThemeToggle />
-                </div>
-              </HudLine>
-              <HudLine index={3}>
-                <div className="animate-boil">
+                </HudLine>
+                <HudLine index={3}>
                   <PaletteToggle />
-                </div>
-              </HudLine>
-              <HudLine index={4}>
-                <div className="animate-boil">
+                </HudLine>
+                <HudLine index={4}>
                   <RasterToggle />
-                </div>
-              </HudLine>
+                </HudLine>
+              </div>
             </div>
             <HudLine index={5}>
               <span
@@ -615,9 +591,9 @@ function CrtLayout() {
               <HudLine index={0} exiting={isExiting} pageOnly>
                 <HeadSprite className="h-9 w-9 shrink-0 opacity-75 sm:h-[46px] sm:w-[46px]" />
               </HudLine>
-              <div className="flex flex-col items-end gap-0.5 text-right text-3xs uppercase tracking-wider sm:gap-1 sm:text-2xs">
+              <div className="animate-boil flex flex-col items-end gap-0.5 text-right text-3xs uppercase tracking-wider sm:gap-1 sm:text-2xs">
                 <HudLine index={1} exiting={isExiting} pageOnly>
-                  <span className="animate-boil block whitespace-nowrap tabular-nums text-foreground/85">
+                  <span className="block whitespace-nowrap tabular-nums text-foreground/85">
                     {getConditionLabel(homeData.weather?.condition ?? null)} ·{' '}
                     {homeData.weather
                       ? `${homeData.weather.temperature}°C`
@@ -625,9 +601,7 @@ function CrtLayout() {
                   </span>
                 </HudLine>
                 <HudLine index={2} exiting={isExiting} pageOnly>
-                  <div className="animate-boil">
-                    <LiveClock />
-                  </div>
+                  <LiveClock />
                 </HudLine>
                 <HudLine
                   index={3}
@@ -635,28 +609,26 @@ function CrtLayout() {
                   pageOnly
                   className="hidden sm:block"
                 >
-                  <span className="animate-boil block whitespace-nowrap tabular-nums text-foreground/45">
+                  <span className="block whitespace-nowrap tabular-nums text-foreground/45">
                     {COORDINATES}
                   </span>
                 </HudLine>
                 <HudLine index={4} exiting={isExiting} pageOnly>
                   <span
                     aria-label={`Total visits: ${homeData.visits}`}
-                    className="animate-boil block whitespace-nowrap tabular-nums text-foreground/45"
+                    className="block whitespace-nowrap tabular-nums text-foreground/45"
                   >
                     <span className="mr-1.5 text-foreground/30">VISITS</span>
                     {String(homeData.visits).padStart(5, '0')}
                   </span>
                 </HudLine>
                 <HudLine index={5} exiting={isExiting} pageOnly>
-                  <div className="animate-boil">
-                    <a
-                      href="/llms.txt"
-                      className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch whitespace-nowrap text-foreground/45 transition-colors hover:text-foreground"
-                    >
-                      LLMS.TXT
-                    </a>
-                  </div>
+                  <a
+                    href="/llms.txt"
+                    className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch whitespace-nowrap text-foreground/45 transition-colors hover:text-foreground"
+                  >
+                    LLMS.TXT
+                  </a>
                 </HudLine>
               </div>
             </div>
