@@ -9,15 +9,20 @@ function formatTapeCounter(totalSeconds: number) {
   return [hrs, mins, secs].map((n) => String(n).padStart(2, '0')).join(':')
 }
 
+let persistedElapsed = 0
+
 export function TapeCounter() {
   const paused = useStore(desktopStore, (s) => s.paused)
   const speed = useStore(desktopStore, (s) => s.speed)
-  const [elapsed, setElapsed] = useState(0)
+  const [elapsed, setElapsed] = useState(
+    typeof window === 'undefined' ? 0 : persistedElapsed,
+  )
 
   useEffect(() => {
     if (paused) return
     const id = window.setInterval(() => {
-      setElapsed((s) => s + 1)
+      persistedElapsed += 1
+      setElapsed(persistedElapsed)
     }, 1000 / speed)
     return () => window.clearInterval(id)
   }, [paused, speed])

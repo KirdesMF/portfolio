@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { notifyGpuTextDirty } from '../lib/gpu-text-layer'
 
 const SCRAMBLE_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ/:·-*[]'
 const FRAME_MS = 26
@@ -6,11 +7,15 @@ const FRAME_MS = 26
 interface RedactedScrambleProps {
   idleText?: string
   hoverText?: string
+  className?: string
+  gpuLine?: boolean
 }
 
 export function RedactedScramble({
   idleText = '*****',
   hoverText = '[COMING SOON]',
+  className,
+  gpuLine = false,
 }: RedactedScrambleProps) {
   const [display, setDisplay] = useState(idleText)
   const currentRef = useRef(idleText)
@@ -24,6 +29,10 @@ export function RedactedScramble({
   }
 
   useEffect(() => clearTimer, [])
+
+  useEffect(() => {
+    if (gpuLine) notifyGpuTextDirty()
+  }, [display, gpuLine])
 
   const scrambleTo = (target: string) => {
     clearTimer()
@@ -72,11 +81,15 @@ export function RedactedScramble({
     <span
       tabIndex={0}
       aria-label={hoverText}
+      data-gpu-line={gpuLine ? '' : undefined}
       onMouseEnter={() => scrambleTo(hoverText)}
       onMouseLeave={() => scrambleTo(idleText)}
       onFocus={() => scrambleTo(hoverText)}
       onBlur={() => scrambleTo(idleText)}
-      className="cursor-default select-none whitespace-nowrap tabular-nums text-foreground/45 transition-colors hover:text-foreground/75 focus-visible:text-foreground/75"
+      className={
+        className ??
+        'cursor-default select-none whitespace-nowrap tabular-nums text-foreground/45 transition-colors hover:text-foreground/75 focus-visible:text-foreground/75'
+      }
     >
       {display}
     </span>

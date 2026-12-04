@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/geist-mono';
+@import '@fontsource/anton';
 
 @property --prism-hue {
   syntax: '<angle>';
@@ -100,6 +101,7 @@ html[data-palette='prism'] {
   --font-mono:
     'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, Monaco,
     Consolas, monospace;
+  --font-display: 'Anton', Impact, 'Arial Narrow', sans-serif;
 
   --text-3xs: 0.5625rem;
   --text-2xs: 0.625rem;

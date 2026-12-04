@@ -1,12 +1,16 @@
 import { useHotkey } from '@tanstack/react-hotkeys'
-import { Link, createFileRoute } from '@tanstack/react-router'
-import { createServerFn } from '@tanstack/react-start'
+import {
+  Link,
+  Outlet,
+  createFileRoute,
+  useMatch,
+  useRouterState,
+} from '@tanstack/react-router'
 import { useStore } from '@tanstack/react-store'
 import { useEffect, useState } from 'react'
-import { AmbientQuotes } from '../components/AmbientQuotes'
 import { AudioMeterButton } from '../components/AudioMeterButton'
-import { BioScramble } from '../components/BioScramble'
 import { CopyEmailButton } from '../components/CopyEmailButton'
+import { ElasticBarcode } from '../components/ElasticBarcode'
 import { GlitchGraffiti } from '../components/GlitchGraffiti'
 import { GpuBackdrop } from '../components/GpuBackdrop'
 import { HeadSprite } from '../components/HeadSprite'
@@ -19,7 +23,6 @@ import { PlayTransportButton } from '../components/PlayTransportButton'
 import { RasterToggle } from '../components/RasterToggle'
 import { RedactedScramble } from '../components/RedactedScramble'
 import { SineWaveButton } from '../components/SineWaveButton'
-import { StatusScramble } from '../components/StatusScramble'
 import { TapeCounter } from '../components/TapeCounter'
 import { ThemeToggle } from '../components/ThemeToggle'
 import { ViewportStats } from '../components/ViewportStats'
@@ -34,9 +37,6 @@ import {
   toggleMousePos,
   toggleWidget,
 } from '../lib/desktop-store'
-import { gpuTextStore } from '../lib/gpu-text-layer'
-import { getVisitCount } from '../lib/visits'
-import { getWeather } from '../lib/weather'
 import { m } from '../paraglide/messages.js'
 import type { WeatherCondition } from '../lib/weather'
 
@@ -47,12 +47,9 @@ const SOCIAL_LINKS = [
 ] as const
 
 const COORDINATES = '48.0199° N, 3.5130° E'
-const BIRTH_YEAR = 1985
-const BIRTH_MONTH = 10
-const BIRTH_DAY = 8
+const CHEVRON_SLOTS = Array.from({ length: 18 }, (_, i) => i - 1)
 const ROLE_MARQUEE_TEXT =
   'SOFTWARE ENGINEER · DESIGN ENGINEER · FULLSTACK ENGINEER · CREATIVE DEVELOPER · '
-const CHEVRON_SLOTS = Array.from({ length: 18 }, (_, i) => i - 1)
 
 function getConditionLabel(condition: WeatherCondition | null) {
   switch (condition) {
@@ -96,34 +93,93 @@ function CursorToggleButton() {
   )
 }
 
-const getServerDateInfo = createServerFn({ method: 'GET' }).handler(() => {
-  const now = new Date()
-  const year = now.getFullYear()
-  const month = now.getMonth() + 1
-  const day = now.getDate()
-  let age = year - BIRTH_YEAR
-  if (month < BIRTH_MONTH || (month === BIRTH_MONTH && day < BIRTH_DAY)) {
-    age -= 1
-  }
-  return { year, age }
+function DossierSpec({ age }: { age: number }) {
+  return (
+    <dl className="flex flex-col items-start gap-1 text-2xs uppercase tracking-wider">
+      <div className="animate-boil flex flex-wrap items-baseline gap-x-1">
+        <dt className="text-foreground/35">NAME:</dt>
+        <dd className="text-foreground/65">CEDRIC GOURVILLE</dd>
+      </div>
+      <div className="flex items-baseline gap-x-1">
+        <dt className="animate-boil shrink-0 text-foreground/35">ROLE:</dt>
+        <dd
+          aria-label="Software Engineer, Design Engineer, Fullstack Engineer, Creative Developer"
+          className="w-40 overflow-hidden whitespace-nowrap text-foreground/65 [mask-image:linear-gradient(90deg,transparent,black_8%,black_92%,transparent)]"
+        >
+          <span
+            aria-hidden="true"
+            style={{
+              animationDuration: 'calc(18s / var(--vhs-speed, 1))',
+            }}
+            className="animate-vhs-marquee inline-flex w-max will-change-transform"
+          >
+            <span className="pr-1">{ROLE_MARQUEE_TEXT}</span>
+            <span className="pr-1">{ROLE_MARQUEE_TEXT}</span>
+          </span>
+        </dd>
+      </div>
+      <div className="animate-boil flex flex-col items-start gap-1">
+        <div className="flex flex-wrap items-baseline gap-x-1">
+          <dt className="text-foreground/35">AGE:</dt>
+          <dd className="tabular-nums text-foreground/65">{age}</dd>
+        </div>
+        <div className="flex flex-wrap items-baseline gap-x-1">
+          <dt className="text-foreground/35">LOCATION:</dt>
+          <dd className="text-foreground/65">FRANCE</dd>
+        </div>
+        <div className="flex flex-wrap items-baseline gap-x-1">
+          <dt className="text-foreground/35">PREVIOUS:</dt>
+          <dd className="text-foreground/65">
+            FRONTEND AT{' '}
+            <a
+              href="https://www.assessfirst.com"
+              target="_blank"
+              rel="noreferrer"
+              className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch transition-colors hover:text-foreground"
+            >
+              <span className="vhs-strike">ASSESSFIRST</span>
+            </a>
+          </dd>
+        </div>
+        <div className="flex flex-wrap items-baseline gap-x-1">
+          <dt className="text-foreground/35">EXPLORING:</dt>
+          <dd className="text-foreground/65">
+            <a
+              href="https://rive.app"
+              target="_blank"
+              rel="noreferrer"
+              className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch transition-colors hover:text-foreground"
+            >
+              <span className="vhs-strike">RIVE</span>
+            </a>{' '}
+            / GAMING
+          </dd>
+        </div>
+        <div className="flex flex-wrap items-baseline gap-x-1">
+          <dt className="text-foreground/35">BUILDING:</dt>
+          <dd>
+            <RedactedScramble />
+          </dd>
+        </div>
+      </div>
+    </dl>
+  )
+}
+
+export const Route = createFileRoute('/_crt')({
+  component: CrtLayout,
 })
 
-export const Route = createFileRoute('/')({
-  loader: async () => {
-    const [weather, dateInfo, visits] = await Promise.all([
-      getWeather(),
-      getServerDateInfo(),
-      getVisitCount(),
-    ])
-    return { weather, year: dateInfo.year, age: dateInfo.age, visits }
-  },
-  component: Home,
-})
+function CrtLayout() {
+  const homeMatch = useMatch({ from: '/_crt/', shouldThrow: false })
+  const aboutMatch = useMatch({ from: '/_crt/about', shouldThrow: false })
+  const isHome = Boolean(homeMatch)
+  const isAbout = Boolean(aboutMatch)
+  const homeData = homeMatch?.loaderData
+  const aboutData = aboutMatch?.loaderData
 
-function Home() {
-  const { weather, year, age, visits } = Route.useLoaderData()
+  const pathname = useRouterState({ select: (s) => s.location.pathname })
   const paused = useStore(desktopStore, (s) => s.paused)
-  const gpuTextActive = useStore(gpuTextStore, (s) => s.active)
   const hasOpenWidget = useStore(desktopStore, (s) =>
     Object.values(s.widgets).some(Boolean),
   )
@@ -168,17 +224,22 @@ function Home() {
   }, [paused])
 
   return (
-    <main className="relative flex min-h-dvh flex-col justify-between p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-8">
-      <GpuBackdrop />
-      <GlitchGraffiti />
+    <main
+      className={[
+        'relative flex flex-col justify-between p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-8',
+        isAbout ? 'h-dvh overflow-hidden' : 'min-h-dvh',
+      ].join(' ')}
+    >
+      <GpuBackdrop showArtifact={isHome} routeKey={pathname} />
+      {isHome && <GlitchGraffiti />}
       <MousePosition glitching={glitchSlot === 5} />
       <WidgetDock />
 
-      {/* Top row: title + socials left, status counter + viewport stats + artifact right */}
-      <header className="animate-vhs-cut-in relative z-10 flex items-start justify-between gap-3">
+      {/* Persistent top row (stays mounted across navigations — zero flicker) */}
+      <header className="animate-vhs-cut-in relative z-20 flex shrink-0 items-start justify-between gap-3">
         <div
           className={[
-            'min-w-0',
+            'relative min-w-0',
             glitchSlot === 0 ? 'animate-vhs-glitch' : '',
           ].join(' ')}
         >
@@ -212,104 +273,66 @@ function Home() {
                 </span>
               </Link>
             </h1>
+
             <nav
-              aria-label="Social"
+              aria-label="Primary"
               className="animate-boil flex flex-col items-start gap-0.5 text-3xs uppercase tracking-wider sm:gap-1 sm:text-2xs"
             >
-              {SOCIAL_LINKS.map(({ href, label }) => (
-                <a
-                  key={href}
-                  href={href}
-                  target="_blank"
-                  rel="noreferrer"
+              {isAbout ? (
+                <Link
+                  to="/"
                   className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch text-foreground/55 transition-colors hover:text-foreground"
                 >
-                  <span className="vhs-strike">{label}</span>
-                  <span
-                    aria-hidden="true"
-                    className="hidden text-foreground/40 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none sm:ml-1 sm:inline"
-                  >
-                    [
-                    <span className="inline-block transition-transform duration-150 group-hover:translate-x-px group-hover:-translate-y-px motion-reduce:transition-none">
-                      ↗
-                    </span>
-                    ]
-                  </span>
-                </a>
-              ))}
-              <CopyEmailButton />
+                  <span className="vhs-strike">[← INDEX]</span>
+                </Link>
+              ) : (
+                <Link
+                  to="/about"
+                  className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch text-foreground/65 transition-colors hover:text-foreground"
+                >
+                  <span className="vhs-strike">ABOUT</span>
+                </Link>
+              )}
             </nav>
 
-            <dl className="mt-0.5 flex flex-col items-start gap-0.5 text-3xs uppercase tracking-wider sm:mt-3 sm:gap-1 sm:text-2xs">
-              <div className="animate-boil flex flex-wrap items-baseline gap-x-1">
-                <dt className="text-foreground/35">NAME:</dt>
-                <dd className="text-foreground/60">CEDRIC GOURVILLE</dd>
-              </div>
-              <div className="flex items-baseline gap-x-1">
-                <dt className="animate-boil shrink-0 text-foreground/35">
-                  ROLE:
-                </dt>
-                <dd
-                  aria-label="Software Engineer, Design Engineer, Fullstack Engineer, Creative Developer"
-                  className="w-36 overflow-hidden whitespace-nowrap text-foreground/60 [mask-image:linear-gradient(90deg,transparent,black_8%,black_92%,transparent)] sm:w-44"
-                >
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      animationDuration: 'calc(18s / var(--vhs-speed, 1))',
-                    }}
-                    className="animate-vhs-marquee inline-flex w-max will-change-transform"
+            {isHome && (
+              <nav
+                aria-label="Social"
+                className="animate-boil flex flex-col items-start gap-0.5 text-3xs uppercase tracking-wider sm:gap-1 sm:text-2xs"
+              >
+                {SOCIAL_LINKS.map(({ href, label }) => (
+                  <a
+                    key={href}
+                    href={href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch text-foreground/55 transition-colors hover:text-foreground"
                   >
-                    <span className="pr-1">{ROLE_MARQUEE_TEXT}</span>
-                    <span className="pr-1">{ROLE_MARQUEE_TEXT}</span>
-                  </span>
-                </dd>
-              </div>
-              <div className="animate-boil flex flex-col items-start gap-0.5 sm:gap-1">
-                <div className="flex flex-wrap items-baseline gap-x-1">
-                  <dt className="text-foreground/35">AGE:</dt>
-                  <dd className="tabular-nums text-foreground/60">{age}</dd>
-                </div>
-                <div className="flex flex-wrap items-baseline gap-x-1">
-                  <dt className="text-foreground/35">LOCATION:</dt>
-                  <dd className="text-foreground/60">FRANCE</dd>
-                </div>
-                <div className="flex flex-wrap items-baseline gap-x-1">
-                  <dt className="text-foreground/35">PREVIOUS:</dt>
-                  <dd className="text-foreground/60">
-                    FRONTEND AT{' '}
-                    <a
-                      href="https://www.assessfirst.com"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch transition-colors hover:text-foreground"
+                    <span className="vhs-strike">{label}</span>
+                    <span
+                      aria-hidden="true"
+                      className="hidden text-foreground/40 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none sm:ml-1 sm:inline"
                     >
-                      <span className="vhs-strike">ASSESSFIRST</span>
-                    </a>
-                  </dd>
-                </div>
-                <div className="flex flex-wrap items-baseline gap-x-1">
-                  <dt className="text-foreground/35">EXPLORING:</dt>
-                  <dd className="text-foreground/60">
-                    <a
-                      href="https://rive.app"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch transition-colors hover:text-foreground"
-                    >
-                      <span className="vhs-strike">RIVE</span>
-                    </a>{' '}
-                    / GAMING
-                  </dd>
-                </div>
-                <div className="flex flex-wrap items-baseline gap-x-1">
-                  <dt className="text-foreground/35">BUILDING:</dt>
-                  <dd>
-                    <RedactedScramble />
-                  </dd>
-                </div>
-              </div>
-            </dl>
+                      [
+                      <span className="inline-block transition-transform duration-150 group-hover:translate-x-px group-hover:-translate-y-px motion-reduce:transition-none">
+                        ↗
+                      </span>
+                      ]
+                    </span>
+                  </a>
+                ))}
+                <CopyEmailButton />
+              </nav>
+            )}
+
+            {isAbout && aboutData && (
+              <aside
+                aria-label="Profile specifications"
+                className="hidden lg:block lg:absolute lg:top-full lg:left-0 lg:mt-4"
+              >
+                <DossierSpec age={aboutData.age} />
+              </aside>
+            )}
           </div>
         </div>
 
@@ -321,57 +344,42 @@ function Home() {
                 <SineWaveButton />
               </div>
               <TapeCounter />
-              <div className="hidden sm:block">
-                <ViewportStats />
-              </div>
+              {isHome && (
+                <div className="hidden sm:block">
+                  <ViewportStats />
+                </div>
+              )}
               <AudioMeterButton />
-              <div className="hidden sm:block">
-                <ZoomControl />
-              </div>
+              {isHome && (
+                <div className="hidden sm:block">
+                  <ZoomControl />
+                </div>
+              )}
               <CursorToggleButton />
             </div>
           </div>
-          <div className="hidden sm:block">
-            <WireframeArtifact externalGlitch={glitchSlot === 4} />
-          </div>
+          {isHome && (
+            <div className="hidden sm:block">
+              <WireframeArtifact externalGlitch={glitchSlot === 4} />
+            </div>
+          )}
         </div>
       </header>
 
-      {/* Center stage: pure CSS Grid anchored around the 3D object's center footprint */}
-      <div className="pointer-events-none relative z-10 flex w-full flex-1 flex-col items-center justify-center sm:grid sm:grid-cols-[1fr_min(20vmin,9.5rem)_1fr] sm:items-center">
-        <AmbientQuotes />
+      {/* Active route center stage */}
+      <Outlet />
 
-        {/* Static bio intro: left of the 3D object on desktop, cleanly below on mobile */}
-        <div
-          className={[
-            'order-2 mt-3 max-w-60 text-center sm:order-1 sm:col-start-1 sm:mt-0 sm:max-w-72 sm:justify-self-end sm:pr-4 sm:text-right',
-            gpuTextActive ? 'opacity-0' : '',
-          ].join(' ')}
-        >
-          <BioScramble />
-        </div>
+      {/* Right-edge vertical copyright (home only) */}
+      {isHome && homeData && (
+        <aside className="animate-vhs-cut-in pointer-events-none fixed top-1/2 right-2 z-10 -translate-y-1/2 sm:right-3">
+          <span className="animate-boil vertical-rl block rotate-180 whitespace-nowrap text-3xs uppercase tabular-nums tracking-widest text-foreground/40">
+            © {homeData.year} CEDRIC GOURVILLE
+          </span>
+        </aside>
+      )}
 
-        {/* Center 3D object footprint spacer on mobile */}
-        <div
-          aria-hidden="true"
-          className="order-1 h-[min(28vmin,8.5rem)] w-[min(28vmin,8.5rem)] shrink-0 sm:hidden"
-        />
-
-        {/* Periodic scrambled status: top-right shoulder of the 3D object */}
-        <div className="order-0 mb-3 flex items-start sm:order-2 sm:col-start-3 sm:mb-0 sm:h-[min(20vmin,9.5rem)] sm:justify-self-start sm:pl-4">
-          <StatusScramble />
-        </div>
-      </div>
-
-      {/* Right-edge vertical copyright */}
-      <aside className="animate-vhs-cut-in pointer-events-none fixed top-1/2 right-2 z-10 -translate-y-1/2 sm:right-3">
-        <span className="animate-boil vertical-rl block rotate-180 whitespace-nowrap text-3xs uppercase tabular-nums tracking-widest text-foreground/40">
-          © {year} CEDRIC GOURVILLE
-        </span>
-      </aside>
-
-      {/* Bottom row: left music & preferences, right live info */}
-      <footer className="animate-vhs-cut-in relative z-10 flex items-end justify-between gap-3 sm:gap-6">
+      {/* Persistent bottom row (stays mounted across navigations — zero flicker) */}
+      <footer className="animate-vhs-cut-in relative z-20 flex shrink-0 items-end justify-between gap-3 sm:gap-6">
         <div
           className={[
             'min-w-0',
@@ -418,23 +426,36 @@ function Home() {
             glitchSlot === 3 ? 'animate-vhs-glitch' : '',
           ].join(' ')}
         >
-          <HeadSprite className="h-9 w-9 shrink-0 opacity-75 sm:h-[46px] sm:w-[46px]" />
+          {isHome && homeData && (
+            <HeadSprite className="h-9 w-9 shrink-0 opacity-75 sm:h-[46px] sm:w-[46px]" />
+          )}
+          {isAbout && (
+            <div className="hidden sm:block">
+              <ElasticBarcode code="17708101985" />
+            </div>
+          )}
           <div className="animate-boil flex flex-col items-end gap-0.5 text-right text-3xs uppercase tracking-wider sm:gap-1 sm:text-2xs">
-            <span className="whitespace-nowrap tabular-nums text-foreground/85">
-              {getConditionLabel(weather?.condition ?? null)} ·{' '}
-              {weather ? `${weather.temperature}°C` : '--°C'}
-            </span>
+            {isHome && homeData && (
+              <span className="whitespace-nowrap tabular-nums text-foreground/85">
+                {getConditionLabel(homeData.weather?.condition ?? null)} ·{' '}
+                {homeData.weather ? `${homeData.weather.temperature}°C` : '--°C'}
+              </span>
+            )}
             <LiveClock />
-            <span className="hidden whitespace-nowrap tabular-nums text-foreground/45 sm:inline">
-              {COORDINATES}
-            </span>
-            <span
-              aria-label={`Total visits: ${visits}`}
-              className="whitespace-nowrap tabular-nums text-foreground/45"
-            >
-              <span className="mr-1.5 text-foreground/30">VISITS</span>
-              {String(visits).padStart(5, '0')}
-            </span>
+            {isHome && homeData && (
+              <>
+                <span className="hidden whitespace-nowrap tabular-nums text-foreground/45 sm:inline">
+                  {COORDINATES}
+                </span>
+                <span
+                  aria-label={`Total visits: ${homeData.visits}`}
+                  className="whitespace-nowrap tabular-nums text-foreground/45"
+                >
+                  <span className="mr-1.5 text-foreground/30">VISITS</span>
+                  {String(homeData.visits).padStart(5, '0')}
+                </span>
+              </>
+            )}
             <a
               href="/llms.txt"
               className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch whitespace-nowrap text-foreground/45 transition-colors hover:text-foreground"

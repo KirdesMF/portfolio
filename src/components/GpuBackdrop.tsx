@@ -4,6 +4,7 @@ import * as d from 'typegpu/data'
 import { cycleArtifact, desktopStore } from '../lib/desktop-store'
 import {
   hasActiveGpuGraffiti,
+  hasAnimatedGpuText,
   renderGpuTextCanvas,
   setGpuTextActive,
   subscribeGpuTextDirty,
@@ -22,7 +23,7 @@ const BackdropUniforms = d.struct({
   opts: d.vec4f, // isPrism (0 or 1), artifactType (0..4), themeWave (0..1), zoom
   signal: d.vec4f, // freq, amp, noise, audioBass (0..1)
   magnet: d.vec4f, // normX, normY, strength (0..1), degaussPhase (0..1)
-  degauss: d.vec4f, // power (0..1), rasterMode (0..3), 0, 0
+  degauss: d.vec4f, // power (0..1), rasterMode (0..3), showArtifact (0..1), 0
   accentColor: d.vec4f, // r, g, b, hasAccent (0 or 1)
   velFold: d.vec4f, // foldDirX, foldDirY, foldEnergy (0..1), 0
 })
@@ -634,6 +635,7 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
   let celGlitch = u.fgColor.w;
   let celSeed = u.cursor.w;
   let audioBass = u.signal.w;
+  if (u.degauss.z > 0.5) {
   let audioScale = 1.0 + audioBass * 0.14;
   var celPos = warpedCentered / (celZoom * audioScale) + cursorCentered * 0.055;
   var celSliceTear = 0.0;
@@ -739,8 +741,9 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
       alpha = max(alpha, 0.42 * eyeChroma);
     }
   }
+  }
 
-  // Warped center-stage text layer (bio, status, ambient quotes) with VHS boil, glitch slices & CRT magnet warp
+  // Warped center-stage text layer (bio, status, ambient quotes, poster dossier) with VHS boil, glitch slices & CRT magnet warp
   let boilTick = floor(time * 8.33);
   let boilAngle = hash21(vec2f(floor(in.uv.y * 38.0), boilTick)) * 6.2831853;
   let boilMag = select(0.0, 0.5, time > 0.001);
@@ -778,8 +781,25 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
   }
 
   let tearX = centered.x - rawCentered.x;
+  let isPoster = u.degauss.z < 0.5;
+  var posterWarp = vec2f(0.0, 0.0);
+  var posterChroma = 0.0;
+  if (isPoster && time > 0.001) {
+    // Subtle CRT scanline breath + pointer-proximity liquid refraction on giant poster typography
+    let posterLens = exp(-cursorDist * cursorDist * 10.5) * (0.28 + wakeFalloff * 0.72);
+    let posterWave = sin(in.uv.y * 28.0 - time * 2.6 + cursorCentered.x * 4.0) * 0.0016;
+    let enterDecay = exp(-time * 5.2);
+    let enterTear = sin(in.uv.y * 42.0 + time * 30.0) * 0.028 * enterDecay;
+    posterWarp =
+      -toCursor * (0.085 * posterLens) +
+      vec2f((posterWave + enterTear) / aspect, 0.0);
+    posterChroma = clamp(posterLens * 0.72 + enterDecay * 0.9, 0.0, 1.0);
+  }
   let textUv =
-    in.uv + vec2f((crtWarp.x + tearX) / aspect + textSliceX, crtWarp.y) + boilUv;
+    in.uv +
+    vec2f((crtWarp.x + tearX) / aspect + textSliceX, crtWarp.y) +
+    posterWarp +
+    boilUv;
   let inTextBounds =
     textUv.x >= 0.0 && textUv.x <= 1.0 && textUv.y >= 0.0 && textUv.y <= 1.0;
 
@@ -791,7 +811,7 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
 
     let textChroma = clamp(
       max(
-        max(textGlitch * 0.92, foldChroma * 0.85),
+        max(textGlitch * 0.92, max(foldChroma * 0.85, posterChroma)),
         magField * 0.95 + magRing * 0.75 + degRing * 0.95 + bandMask * 0.55
       ),
       0.0,
@@ -876,8 +896,23 @@ function rgbDiffers(a: [number, number, number], b: [number, number, number]) {
   )
 }
 
-export function GpuBackdrop() {
+export function GpuBackdrop({
+  showArtifact = true,
+  routeKey = '',
+}: {
+  showArtifact?: boolean
+  routeKey?: string
+} = {}) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const showArtifactRef = useRef(showArtifact)
+
+  useEffect(() => {
+    showArtifactRef.current = showArtifact
+    const raf = window.requestAnimationFrame(() => {
+      window.dispatchEvent(new CustomEvent('vhs:route-change'))
+    })
+    return () => window.cancelAnimationFrame(raf)
+  }, [showArtifact, routeKey])
 
   useEffect(() => {
     if (typeof navigator === 'undefined' || !('gpu' in navigator)) return
@@ -1054,7 +1089,7 @@ export function GpuBackdrop() {
           if (disposed || !bindGroup || !textTexture) return
           if (textDirty) {
             textDirty = false
-            renderGpuTextCanvas(textCanvas, width, height, dpr)
+            renderGpuTextCanvas(textCanvas, width, height, dpr, simTime)
             if (
               textCanvas.width === textTexture.width &&
               textCanvas.height === textTexture.height
@@ -1080,7 +1115,12 @@ export function GpuBackdrop() {
             opts: d.vec4f(isPrism, artifactType, themeWave, zoom),
             signal: d.vec4f(signal.freq, signal.amp, signal.noise, audioBass),
             magnet: d.vec4f(magnetX, magnetY, magnetStrength, degaussPhase),
-            degauss: d.vec4f(degaussPower, rasterMode, 0, 0),
+            degauss: d.vec4f(
+              degaussPower,
+              rasterMode,
+              showArtifactRef.current ? 1 : 0,
+              0,
+            ),
             accentColor: d.vec4f(accent[0], accent[1], accent[2], hasAccent),
             velFold: d.vec4f(foldDirX, foldDirY, foldEnergy, 0),
           })
@@ -1232,7 +1272,7 @@ export function GpuBackdrop() {
               time: simTime,
             })
           }
-          if (hasActiveGpuGraffiti()) {
+          if (hasActiveGpuGraffiti() || hasAnimatedGpuText()) {
             textDirty = true
           }
 
@@ -1319,6 +1359,7 @@ export function GpuBackdrop() {
           )
 
         const isOverEye = (clientX: number, clientY: number) => {
+          if (!showArtifactRef.current) return false
           const nx = clientX / Math.max(1, width)
           const ny = clientY / Math.max(1, height)
           const aspect = width / Math.max(1, height)
@@ -1610,12 +1651,20 @@ export function GpuBackdrop() {
             drawOnce()
           }
         }
+        const onRouteChange = () => {
+          textDirty = true
+          if (!showArtifactRef.current) {
+            setEyeCursor(false)
+          }
+          drawOnce()
+        }
         window.addEventListener('vhs:burst', onBurst)
         window.addEventListener('vhs:theme-wave', onThemeWave)
         window.addEventListener('vhs:signal', onSignal)
         window.addEventListener('vhs:zoom', onZoom)
         window.addEventListener('vhs:artifact', onArtifact)
         window.addEventListener('vhs:raster', onRaster)
+        window.addEventListener('vhs:route-change', onRouteChange)
 
         cleanup = () => {
           stopLoop()
@@ -1627,6 +1676,7 @@ export function GpuBackdrop() {
           window.removeEventListener('vhs:zoom', onZoom)
           window.removeEventListener('vhs:artifact', onArtifact)
           window.removeEventListener('vhs:raster', onRaster)
+          window.removeEventListener('vhs:route-change', onRouteChange)
           document.removeEventListener('visibilitychange', onVisibility)
           observer.disconnect()
           darkMedia.removeEventListener('change', refreshState)

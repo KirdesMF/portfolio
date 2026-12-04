@@ -9,14 +9,15 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
+import { Route as CrtRouteImport } from './routes/_crt'
 import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as CrtIndexRouteImport } from './routes/_crt/index'
+import { Route as CrtAboutRouteImport } from './routes/_crt/about'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const CrtRoute = CrtRouteImport.update({
+  id: '/_crt',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
@@ -34,36 +35,57 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CrtIndexRoute = CrtIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => CrtRoute,
+} as any)
+const CrtAboutRoute = CrtAboutRouteImport.update({
+  id: '/about',
+  path: '/about',
+  getParentRoute: () => CrtRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
+  '/': typeof CrtIndexRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/about': typeof CrtAboutRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/about': typeof CrtAboutRoute
+  '/': typeof CrtIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
+  '/_crt': typeof CrtRouteWithChildren
   '/llms.txt': typeof LlmsDottxtRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/_crt/about': typeof CrtAboutRoute
+  '/_crt/': typeof CrtIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/llms.txt' | '/robots.txt' | '/sitemap.xml'
+  fullPaths: '/' | '/llms.txt' | '/robots.txt' | '/sitemap.xml' | '/about'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/llms.txt' | '/robots.txt' | '/sitemap.xml'
-  id: '__root__' | '/' | '/llms.txt' | '/robots.txt' | '/sitemap.xml'
+  to: '/llms.txt' | '/robots.txt' | '/sitemap.xml' | '/about' | '/'
+  id:
+    | '__root__'
+    | '/_crt'
+    | '/llms.txt'
+    | '/robots.txt'
+    | '/sitemap.xml'
+    | '/_crt/about'
+    | '/_crt/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
+  CrtRoute: typeof CrtRouteWithChildren
   LlmsDottxtRoute: typeof LlmsDottxtRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
@@ -71,11 +93,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
+    '/_crt': {
+      id: '/_crt'
+      path: ''
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+      preLoaderRoute: typeof CrtRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/llms.txt': {
@@ -99,11 +121,37 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_crt/': {
+      id: '/_crt/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof CrtIndexRouteImport
+      parentRoute: typeof CrtRoute
+    }
+    '/_crt/about': {
+      id: '/_crt/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof CrtAboutRouteImport
+      parentRoute: typeof CrtRoute
+    }
   }
 }
 
+interface CrtRouteChildren {
+  CrtAboutRoute: typeof CrtAboutRoute
+  CrtIndexRoute: typeof CrtIndexRoute
+}
+
+const CrtRouteChildren: CrtRouteChildren = {
+  CrtAboutRoute: CrtAboutRoute,
+  CrtIndexRoute: CrtIndexRoute,
+}
+
+const CrtRouteWithChildren = CrtRoute._addFileChildren(CrtRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
+  CrtRoute: CrtRouteWithChildren,
   LlmsDottxtRoute: LlmsDottxtRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,

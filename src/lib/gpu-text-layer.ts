@@ -1,4 +1,5 @@
 import { Store } from '@tanstack/react-store'
+import headSpriteUrl from '../assets/head.png'
 
 export const gpuTextStore = new Store({
   active:
@@ -40,6 +41,15 @@ export function setGpuGraffitiFlashes(flashes: Array<GpuGraffitiFlash>) {
 
 export function hasActiveGpuGraffiti() {
   return activeGraffitiFlashes.length > 0
+}
+
+export function hasAnimatedGpuText() {
+  if (typeof document === 'undefined') return false
+  return (
+    document.querySelector(
+      '[data-gpu-glyph="chevrons"], [data-gpu-glyph="head"]',
+    ) !== null
+  )
 }
 
 export function notifyGpuTextDirty() {
@@ -120,6 +130,7 @@ export function renderGpuTextCanvas(
   cssWidth: number,
   cssHeight: number,
   dpr: number,
+  simTime = 0,
 ) {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
@@ -243,6 +254,171 @@ export function renderGpuTextCanvas(
               ? rect.left + rect.width * 0.5
               : rect.left
         ctx.fillText(text, anchorX, rect.top + leadingOffset)
+      }
+    } else if (kind === 'poster') {
+      const ruleEls = el.querySelectorAll<HTMLElement>('[data-gpu-rule]')
+      for (const ruleEl of ruleEls) {
+        const ruleRect = ruleEl.getBoundingClientRect()
+        if (ruleRect.width <= 0 || ruleRect.height <= 0) continue
+        const ruleCs = getComputedStyle(ruleEl)
+        const ruleAlpha = parseColorAlpha(ruleCs.backgroundColor)
+        if (ruleAlpha <= 0.01) continue
+        ctx.save()
+        ctx.globalAlpha = Math.max(0, Math.min(1, ruleAlpha * explicitOpacity))
+        ctx.fillRect(
+          ruleRect.left,
+          ruleRect.top,
+          ruleRect.width,
+          Math.max(1, ruleRect.height),
+        )
+        ctx.restore()
+      }
+
+      const boxEls = el.querySelectorAll<HTMLElement>('[data-gpu-box]')
+      for (const boxEl of boxEls) {
+        const r = boxEl.getBoundingClientRect()
+        if (r.width <= 0 || r.height <= 0) continue
+        const boxCs = getComputedStyle(boxEl)
+        const boxAlpha = parseColorAlpha(boxCs.borderTopColor || boxCs.color)
+        ctx.save()
+        ctx.globalAlpha = Math.max(
+          0,
+          Math.min(1, (boxAlpha || 0.75) * explicitOpacity),
+        )
+        ctx.strokeStyle = '#ffffff'
+        ctx.lineWidth = Math.max(1.5, Number.parseFloat(boxCs.borderTopWidth) || 1.5)
+        ctx.strokeRect(r.left + 0.75, r.top + 0.75, r.width - 1.5, r.height - 1.5)
+        ctx.restore()
+      }
+
+      const glyphEls = el.querySelectorAll<HTMLElement>('[data-gpu-glyph]')
+      for (const gEl of glyphEls) {
+        const r = gEl.getBoundingClientRect()
+        if (r.width <= 0 || r.height <= 0) continue
+        const gCs = getComputedStyle(gEl)
+        const gAlpha = parseColorAlpha(gCs.color) * explicitOpacity
+        if (gAlpha <= 0.01) continue
+        drawPosterGlyph(ctx, gEl.dataset.gpuGlyph || '', r, gAlpha, simTime)
+      }
+
+      const badgeEls = el.querySelectorAll<HTMLElement>('[data-gpu-badge]')
+      for (const bEl of badgeEls) {
+        const r = bEl.getBoundingClientRect()
+        if (r.width <= 0 || r.height <= 0) continue
+        const bCs = getComputedStyle(bEl)
+        const bAlpha = parseColorAlpha(bCs.backgroundColor) * explicitOpacity
+        if (bAlpha <= 0.01) continue
+
+        const shape = bEl.dataset.gpuBadge
+        ctx.save()
+        ctx.globalAlpha = Math.max(0, Math.min(1, bAlpha))
+        ctx.fillStyle = '#ffffff'
+        ctx.beginPath()
+        if (shape === 'circle') {
+          const rad = Math.min(r.width, r.height) * 0.5
+          ctx.arc(r.left + r.width * 0.5, r.top + r.height * 0.5, rad, 0, Math.PI * 2)
+        } else {
+          const rad = Math.min(r.height * 0.28, 12)
+          ctx.roundRect(r.left, r.top, r.width, r.height, rad)
+        }
+        ctx.fill()
+
+        // Knock out inner text or asterisk so it renders cleanly in both light & dark themes
+        ctx.globalCompositeOperation = 'destination-out'
+        ctx.globalAlpha = 1
+        if (bEl.dataset.gpuBadgeGlyph === 'asterisk') {
+          const innerSize = Math.min(r.width, r.height) * 0.56
+          drawAsterisk(
+            ctx,
+            r.left + r.width * 0.5,
+            r.top + r.height * 0.5,
+            innerSize * 0.5,
+            Math.max(2, innerSize * 0.12),
+          )
+        } else {
+          const rawText = (bEl.textContent || '').trim()
+          if (rawText) {
+            applyFontFromStyle(ctx, bCs)
+            ctx.textAlign = 'center'
+            ctx.textBaseline = 'middle'
+            ctx.fillText(
+              bCs.textTransform === 'uppercase' ? rawText.toUpperCase() : rawText,
+              r.left + r.width * 0.5,
+              r.top + r.height * 0.53,
+            )
+          }
+        }
+        ctx.restore()
+      }
+
+      const lineEls = el.querySelectorAll<HTMLElement>('[data-gpu-line]')
+      for (const lineEl of lineEls) {
+        const rawText = lineEl.textContent || ''
+        if (rawText.replace(/\u00A0/g, '').trim().length === 0) continue
+        const rect = lineEl.getBoundingClientRect()
+        if (rect.width <= 0 || rect.height <= 0) continue
+        const lineCs = getComputedStyle(lineEl)
+        const lineAlpha = parseColorAlpha(lineCs.color) * explicitOpacity
+        if (lineAlpha <= 0.01) continue
+
+        const text =
+          lineCs.textTransform === 'uppercase'
+            ? rawText.toUpperCase()
+            : rawText
+
+        ctx.save()
+        ctx.globalAlpha = Math.max(0, Math.min(1, lineAlpha))
+        applyFontFromStyle(ctx, lineCs)
+
+        const align = lineCs.textAlign
+        if (align === 'right' || align === 'end') {
+          ctx.textAlign = 'right'
+        } else if (align === 'center') {
+          ctx.textAlign = 'center'
+        } else {
+          ctx.textAlign = 'left'
+        }
+
+        const anchorX =
+          ctx.textAlign === 'right'
+            ? rect.right
+            : ctx.textAlign === 'center'
+              ? rect.left + rect.width * 0.5
+              : rect.left
+
+        ctx.textBaseline = 'alphabetic'
+        const metrics = ctx.measureText(text)
+        const boxMidY = rect.top + rect.height * 0.5
+        if (
+          Number.isFinite(metrics.actualBoundingBoxAscent) &&
+          Number.isFinite(metrics.actualBoundingBoxDescent) &&
+          metrics.actualBoundingBoxAscent > 0
+        ) {
+          const visualOffset =
+            (metrics.actualBoundingBoxAscent -
+              metrics.actualBoundingBoxDescent) *
+            0.5
+          ctx.fillText(text, anchorX, boxMidY + visualOffset)
+        } else {
+          ctx.textBaseline = 'middle'
+          ctx.fillText(text, anchorX, boxMidY)
+        }
+
+        if (lineEl.dataset.gpuUnderline !== undefined) {
+          const lineThickness = Math.max(
+            1.5,
+            Math.round((Number.parseFloat(lineCs.fontSize) || 14) * 0.055),
+          )
+          ctx.globalAlpha = Math.max(0, Math.min(1, lineAlpha * 0.65))
+          ctx.fillRect(
+            rect.left,
+            rect.bottom - lineThickness,
+            rect.width,
+            lineThickness,
+          )
+        }
+
+        ctx.restore()
       }
     }
 
@@ -529,4 +705,208 @@ function drawActiveGraffiti(
 
     ctx.restore()
   }
+}
+
+function drawAsterisk(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  strokeWidth: number,
+) {
+  ctx.save()
+  ctx.strokeStyle = '#ffffff'
+  ctx.lineWidth = strokeWidth
+  ctx.lineCap = 'butt'
+  for (let i = 0; i < 3; i++) {
+    const angle = (i * Math.PI) / 3 + Math.PI / 6
+    const dx = Math.cos(angle) * radius
+    const dy = Math.sin(angle) * radius
+    ctx.beginPath()
+    ctx.moveTo(cx - dx, cy - dy)
+    ctx.lineTo(cx + dx, cy + dy)
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
+function drawPosterGlyph(
+  ctx: CanvasRenderingContext2D,
+  kind: string,
+  r: DOMRect,
+  alpha: number,
+  simTime = 0,
+) {
+  const cx = r.left + r.width * 0.5
+  const cy = r.top + r.height * 0.5
+  const h = r.height
+  const w = r.width
+
+  ctx.save()
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha))
+  ctx.fillStyle = '#ffffff'
+  ctx.strokeStyle = '#ffffff'
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+
+  if (kind === 'asterisk') {
+    const rad = Math.min(w, h) * 0.44
+    drawAsterisk(ctx, cx, cy, rad, Math.max(2, rad * 0.19))
+  } else if (kind === 'arrow') {
+    const lineW = Math.max(2, h * 0.09)
+    const headLen = Math.min(w * 0.24, h * 0.34)
+    const headHalfH = Math.min(h * 0.24, headLen * 0.72)
+    ctx.lineWidth = lineW
+    ctx.beginPath()
+    ctx.moveTo(r.left + lineW, cy)
+    ctx.lineTo(r.right - headLen * 0.65, cy)
+    ctx.stroke()
+
+    ctx.beginPath()
+    ctx.moveTo(r.right, cy)
+    ctx.lineTo(r.right - headLen, cy - headHalfH)
+    ctx.lineTo(r.right - headLen * 0.75, cy)
+    ctx.lineTo(r.right - headLen, cy + headHalfH)
+    ctx.closePath()
+    ctx.fill()
+  } else if (kind === 'eye') {
+    const rx = w * 0.46
+    const ry = h * 0.34
+    const strokeW = Math.max(1.8, h * 0.08)
+    ctx.lineWidth = strokeW
+    ctx.beginPath()
+    ctx.moveTo(cx - rx, cy)
+    ctx.quadraticCurveTo(cx, cy - ry * 1.45, cx + rx, cy)
+    ctx.quadraticCurveTo(cx, cy + ry * 1.45, cx - rx, cy)
+    ctx.closePath()
+    ctx.stroke()
+
+    const irisR = Math.min(rx * 0.44, ry * 0.72)
+    ctx.beginPath()
+    ctx.arc(cx, cy, irisR, 0, Math.PI * 2)
+    ctx.stroke()
+
+    ctx.beginPath()
+    ctx.arc(cx, cy, irisR * 0.42, 0, Math.PI * 2)
+    ctx.fill()
+  } else if (kind === 'starburst') {
+    const count = 3
+    const slotW = w / count
+    const outerR = Math.min(slotW * 0.44, h * 0.44)
+    const innerR = outerR * 0.36
+    const spikes = 10
+    for (let s = 0; s < count; s++) {
+      const sx = r.left + slotW * (s + 0.5)
+      ctx.beginPath()
+      for (let i = 0; i < spikes * 2; i++) {
+        const rad = i % 2 === 0 ? outerR : innerR
+        const angle = (i * Math.PI) / spikes - Math.PI / 2
+        const px = sx + Math.cos(angle) * rad
+        const py = cy + Math.sin(angle) * rad
+        if (i === 0) ctx.moveTo(px, py)
+        else ctx.lineTo(px, py)
+      }
+      ctx.closePath()
+      ctx.fill()
+    }
+  } else if (kind === 'chevrons') {
+    const scale = h / 10
+    const step = 5 * scale
+    const travel = ((simTime * 1.4) % 1) * step
+    const fadeW = w * 0.16
+
+    ctx.beginPath()
+    ctx.rect(r.left, r.top, w, h)
+    ctx.clip()
+
+    const count = Math.ceil(w / step) + 3
+    for (let i = -1; i < count; i++) {
+      const x = r.left + i * step + travel - step
+      const midX = x + 3.2 * scale
+      const distLeft = Math.min(1, Math.max(0, (midX - r.left) / Math.max(1, fadeW)))
+      const distRight = Math.min(1, Math.max(0, (r.right - midX) / Math.max(1, fadeW)))
+      const edgeFade = Math.min(distLeft, distRight)
+      if (edgeFade <= 0.01) continue
+
+      ctx.globalAlpha = Math.max(0, Math.min(1, alpha * edgeFade))
+      ctx.beginPath()
+      ctx.moveTo(x, r.top + 1 * scale)
+      ctx.lineTo(x + 3.2 * scale, r.top + 1 * scale)
+      ctx.lineTo(x + 6.4 * scale, r.top + 5 * scale)
+      ctx.lineTo(x + 3.2 * scale, r.top + 9 * scale)
+      ctx.lineTo(x, r.top + 9 * scale)
+      ctx.lineTo(x + 3.2 * scale, r.top + 5 * scale)
+      ctx.closePath()
+      ctx.fill()
+    }
+  } else if (kind === 'head') {
+    const sheet = getGpuHeadMaskCanvas()
+    if (sheet) {
+      const frames = 8
+      const frameIdx = Math.floor(((simTime / 1.8) % 1) * frames) % frames
+      const frameW = sheet.width / frames
+      const frameH = sheet.height
+      ctx.drawImage(
+        sheet,
+        frameIdx * frameW,
+        0,
+        frameW,
+        frameH,
+        r.left,
+        r.top,
+        w,
+        h,
+      )
+    }
+  } else if (kind === 'rings') {
+    const rad = Math.min(h * 0.38, w * 0.23)
+    const step = rad * 1.15
+    const strokeW = Math.max(1.5, h * 0.065)
+    ctx.lineWidth = strokeW
+    for (let i = -1; i <= 1; i++) {
+      ctx.beginPath()
+      ctx.arc(cx + i * step, cy, rad, 0, Math.PI * 2)
+      ctx.stroke()
+    }
+  }
+
+  ctx.restore()
+}
+
+let gpuHeadMaskCanvas: HTMLCanvasElement | null = null
+let gpuHeadLoading = false
+
+function getGpuHeadMaskCanvas(): HTMLCanvasElement | null {
+  if (gpuHeadMaskCanvas) return gpuHeadMaskCanvas
+  if (gpuHeadLoading || typeof Image === 'undefined') return null
+  gpuHeadLoading = true
+  const img = new Image()
+  img.decoding = 'async'
+  img.onload = () => {
+    try {
+      const c = document.createElement('canvas')
+      c.width = img.naturalWidth
+      c.height = img.naturalHeight
+      const ctx = c.getContext('2d')
+      if (!ctx) return
+      ctx.drawImage(img, 0, 0)
+      const imageData = ctx.getImageData(0, 0, c.width, c.height)
+      const data = imageData.data
+      for (let i = 0; i < data.length; i += 4) {
+        const lum = (data[i] + data[i + 1] + data[i + 2]) / 765
+        const inkAlpha = Math.round(data[i + 3] * (1 - lum))
+        data[i] = 255
+        data[i + 1] = 255
+        data[i + 2] = 255
+        data[i + 3] = inkAlpha
+      }
+      ctx.putImageData(imageData, 0, 0)
+      gpuHeadMaskCanvas = c
+      notifyGpuTextDirty()
+    } catch {
+      // Ignore canvas decode failure
+    }
+  }
+  img.src = headSpriteUrl
+  return null
 }

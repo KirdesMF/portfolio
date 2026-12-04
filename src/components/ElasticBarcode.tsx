@@ -7,63 +7,23 @@ interface BarSpec {
   bottom: number
 }
 
-// Deterministic VHS-style barcode pattern (weights: 1 = thin, 2 = medium, 3 = thick)
-const PATTERN: ReadonlyArray<
-  [gap: number, weight: 1 | 2 | 3, guard?: boolean]
-> = [
-  [0, 1, true],
-  [3, 1, true],
-  [5, 2],
-  [4, 1],
-  [3, 3],
-  [5, 1],
-  [4, 2],
-  [3, 1],
-  [5, 1],
-  [3, 3],
-  [5, 2],
-  [4, 1],
-  [4, 1, true],
-  [3, 1, true],
-  [4, 2],
-  [5, 1],
-  [3, 3],
-  [5, 1],
-  [3, 2],
-  [5, 1],
-  [4, 2],
-  [4, 1],
-  [3, 3],
-  [5, 1],
-  [4, 2],
-  [4, 1],
-  [5, 1, true],
-  [3, 1, true],
-]
+const BAR_COUNT = 18
+const BAR_WIDTH = 2.2
+const BAR_SPACING = 6.5
+const PAD_X = 6
+const VIEW_HEIGHT = 42
 
-const WIDTH_MAP = { 1: 1.05, 2: 1.8, 3: 2.65 } as const
+const BARS: Array<BarSpec> = Array.from({ length: BAR_COUNT }, (_, i) => ({
+  x: PAD_X + i * BAR_SPACING,
+  width: BAR_WIDTH,
+  top: 2,
+  bottom: VIEW_HEIGHT - 2,
+}))
 
-const BARS: Array<BarSpec> = (() => {
-  const result: Array<BarSpec> = []
-  let cursor = 10
-  for (const [gap, weight] of PATTERN) {
-    cursor += gap
-    const width = WIDTH_MAP[weight]
-    result.push({
-      x: cursor + width / 2,
-      width,
-      top: 2,
-      bottom: 24,
-    })
-    cursor += width
-  }
-  return result
-})()
-
-const VIEW_WIDTH = Math.ceil(BARS[BARS.length - 1].x + 12)
-const VIEW_HEIGHT = 26
+const VIEW_WIDTH = Math.ceil(BARS[BARS.length - 1].x + PAD_X)
 const ENGAGE_RADIUS = 2.2
-const RELEASE_RADIUS = 8
+// Strictly smaller than BAR_SPACING - BAR_WIDTH (4.3) so a line releases before touching its neighbor
+const RELEASE_RADIUS = 3.6
 const STIFFNESS = 520
 const DAMPING = 14
 
@@ -78,7 +38,11 @@ function buildPath(bar: BarSpec, offset: number, bendY: number) {
   return `M ${bar.x} ${bar.top} Q ${ctrlX.toFixed(2)} ${bendY.toFixed(1)} ${bar.x} ${bar.bottom}`
 }
 
-export function ElasticBarcode() {
+interface ElasticBarcodeProps {
+  code?: string
+}
+
+export function ElasticBarcode({ code = '17708101985' }: ElasticBarcodeProps) {
   const svgRef = useRef<SVGSVGElement>(null)
   const pathRefs = useRef<Array<SVGPathElement | null>>([])
 
@@ -236,27 +200,39 @@ export function ElasticBarcode() {
   }, [])
 
   return (
-    <svg
-      ref={svgRef}
-      width={VIEW_WIDTH}
-      height={VIEW_HEIGHT}
-      viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
-      fill="none"
-      stroke="currentColor"
-      strokeLinecap="square"
+    <div
       aria-hidden="true"
-      className="mt-1 cursor-crosshair select-none overflow-visible text-foreground/45 transition-colors hover:text-foreground/75"
+      className="flex flex-col items-end gap-0.5 select-none text-foreground/45 transition-colors hover:text-foreground/75"
     >
-      {BARS.map((bar, i) => (
-        <path
-          key={bar.x}
-          ref={(el) => {
-            pathRefs.current[i] = el
-          }}
-          d={buildPath(bar, 0, (bar.top + bar.bottom) / 2)}
-          strokeWidth={bar.width}
-        />
-      ))}
-    </svg>
+      <svg
+        ref={svgRef}
+        width={VIEW_WIDTH}
+        height={VIEW_HEIGHT}
+        viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
+        fill="none"
+        stroke="currentColor"
+        strokeLinecap="square"
+        className="cursor-crosshair overflow-visible"
+      >
+        {BARS.map((bar, i) => (
+          <path
+            key={bar.x}
+            ref={(el) => {
+              pathRefs.current[i] = el
+            }}
+            d={buildPath(bar, 0, (bar.top + bar.bottom) / 2)}
+            strokeWidth={bar.width}
+          />
+        ))}
+      </svg>
+      {code && (
+        <span
+          style={{ width: VIEW_WIDTH }}
+          className="animate-boil flex justify-center text-3xs tabular-nums leading-none tracking-[0.16em] text-foreground/40"
+        >
+          {code}
+        </span>
+      )}
+    </div>
   )
 }
