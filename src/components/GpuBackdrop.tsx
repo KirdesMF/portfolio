@@ -22,7 +22,8 @@ const BackdropUniforms = d.struct({
   opts: d.vec4f, // isPrism (0 or 1), artifactType (0..4), themeWave (0..1), zoom
   signal: d.vec4f, // freq, amp, noise, audioBass (0..1)
   magnet: d.vec4f, // normX, normY, strength (0..1), degaussPhase (0..1)
-  degauss: d.vec4f, // power (0..1), 0, 0, 0
+  degauss: d.vec4f, // power (0..1), rasterMode (0..3), 0, 0
+  accentColor: d.vec4f, // r, g, b, hasAccent (0 or 1)
 })
 
 const SHADER_WGSL = /* wgsl */ `
@@ -35,6 +36,7 @@ struct BackdropUniforms {
   signal: vec4f,
   magnet: vec4f,
   degauss: vec4f,
+  accentColor: vec4f,
 };
 
 @group(0) @binding(0) var<uniform> u: BackdropUniforms;
@@ -119,6 +121,54 @@ fn sampleGlyph3x3(glyphIdx: u32, local: vec2u) -> f32 {
   let mask = glyphs[glyphIdx % 8u];
   let bitIdx = local.y * 3u + local.x;
   return f32((mask >> bitIdx) & 1u);
+}
+
+fn sampleAsciiRamp(lum: f32, local: vec2u) -> f32 {
+  if (local.x >= 3u || local.y >= 3u) {
+    return 0.0;
+  }
+  // Density-ordered 3x3 glyph ramp: ' ', '.', ':', '-', '/', '+', 'x', '=', '#', '█'
+  var ramp = array<u32, 10>(
+    0u,
+    16u,
+    130u,
+    56u,
+    84u,
+    186u,
+    341u,
+    455u,
+    495u,
+    511u
+  );
+  let idx = u32(clamp(floor(lum * 10.0), 0.0, 9.0));
+  let mask = ramp[idx];
+  let bitIdx = local.y * 3u + local.x;
+  return f32((mask >> bitIdx) & 1u);
+}
+
+fn rasterize(pix: vec2f, lum: f32, mode: u32) -> f32 {
+  if (mode == 1u) {
+    // 45-degree rotated risograph halftone dot screen
+    let c = 0.70710678;
+    let r = vec2f(pix.x * c - pix.y * c, pix.x * c + pix.y * c) / 4.2;
+    let d = length(fract(r) - vec2f(0.5, 0.5));
+    return step(d, sqrt(clamp(lum, 0.0, 1.0)) * 0.56);
+  }
+  if (mode == 2u) {
+    // Live ASCII 3x3 bitmap glyph matrix
+    let pxGrid = floor(pix);
+    let cellId = floor(pxGrid / 4.0);
+    let localPx = vec2u(pxGrid - cellId * 4.0);
+    return sampleAsciiRamp(clamp(lum, 0.0, 1.0), localPx);
+  }
+  if (mode == 3u) {
+    // Topographic iso-luminance contour lines with subtle dither body
+    let band = fract(lum * 6.5);
+    let lineMask = step(0.8, band) * step(0.08, lum);
+    let subtleFill = step(bayer4(floor(pix)), lum * 0.22);
+    return max(lineMask, subtleFill);
+  }
+  return step(bayer4(floor(pix)), lum);
 }
 
 fn prismRgb(t: f32, isLight: f32) -> vec3f {
@@ -480,7 +530,7 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
   let basePos = warpedCentered + (wakeDir * 0.045 + wakeSwirl * 0.03) * wakeFalloff - wavePush;
 
   let ditherScale = select(1.0, 2.0, bandMask > 0.28 || waveMask > 0.28 || degRing > 0.24);
-  let dither = bayer4(floor(ditherPix / ditherScale));
+  let rasterMode = u32(round(u.degauss.y));
 
   let zoom = max(0.25, u.opts.w);
   let celZoom = pow(zoom, 0.7);
@@ -493,7 +543,7 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
   let magGlow = magRing * 0.42 + magField * 0.18 + degRing * 0.36;
   let smokeWithScatter = (smokePair.x * (1.0 + scatter) + smokePair.y * 0.35) * u.signal.y + waveMask * 0.34 + magGlow;
   let luminance = clamp(smokeWithScatter * wakeAtten, 0.0, 1.0);
-  var bit = step(dither, luminance);
+  var bit = rasterize(ditherPix / ditherScale, luminance, rasterMode);
 
   // ASCII glyph breakup inside VHS glitch bands + organic scattered ASCII patches ("taches") from NOISE/glitches
   var asciiBoost = 1.0;
@@ -536,6 +586,10 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
     let prismMix = clamp(innerEdge * 0.92 + cursorLens + luminance * 0.25, 0.0, 0.95);
     rgb = mix(u.fgColor.rgb, spectral, prismMix);
     alpha = min(0.44, alpha * (1.0 + innerEdge * 0.28 + cursorLens * 0.25));
+  } else if (u.accentColor.w > 0.5 && bit > 0.5) {
+    // 2-ink Risograph overprint: subtle accent ink pooling in the inner halo & cursor wake
+    let innerOverprint = exp(-rBase * rBase * 6.5) * 0.62 + wakeFalloff * 0.35;
+    rgb = mix(u.fgColor.rgb, u.accentColor.rgb, clamp(innerOverprint, 0.0, 0.72));
   }
 
   // Lightweight VHS chroma tint on torn band pixels
@@ -575,11 +629,10 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
     }
   }
 
-  let celDither = bayer4(floor(ditherPix));
   let fgOcclusion = 1.0 - clamp(smokePair.y * 1.45, 0.0, 0.72);
   let artifactType = u32(round(u.opts.y));
   let celLum = sampleArtifact(celPos, cursorCentered, time, artifactType, isLight) * fgOcclusion;
-  var celBit = step(celDither, celLum);
+  var celBit = rasterize(ditherPix, celLum, rasterMode);
 
   // During glitch, break torn strips into compact 3x3 ASCII glyphs
   if (celGlitch > 0.08 && celLum > 0.14 && abs(celSliceTear) > 0.008) {
@@ -602,8 +655,8 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
     let disp = dispDir * 0.014;
     let rLum = sampleArtifact(celPos + disp, cursorCentered, time, artifactType, isLight) * fgOcclusion;
     let bLum = sampleArtifact(celPos - disp, cursorCentered, time, artifactType, isLight) * fgOcclusion;
-    let rBit = step(celDither, rLum);
-    let bBit = step(celDither, bLum);
+    let rBit = rasterize(ditherPix, rLum, rasterMode);
+    let bBit = rasterize(ditherPix, bLum, rasterMode);
     let prismHit = max(celBit, max(rBit, bBit));
 
     if (prismHit > 0.5) {
@@ -636,7 +689,12 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
     }
   } else if (celBaseAlpha > alpha) {
     alpha = celBaseAlpha;
-    rgb = u.fgColor.rgb;
+    if (u.accentColor.w > 0.5) {
+      // 2-ink centerpiece: accent ink on the 3D object with subtle primary ink depth on darker tones
+      rgb = mix(u.fgColor.rgb, u.accentColor.rgb, clamp(0.45 + celLum * 0.55, 0.0, 1.0));
+    } else {
+      rgb = u.fgColor.rgb;
+    }
   }
 
   // Obvious cyan/magenta RGB chromatic split on the artifact while glitching, under CRT magnet/degauss, or on bass hits
@@ -649,8 +707,8 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
     let splitAxis = select(vec2f(1.0, 0.0), magDir, magField + degRing > celGlitch);
     let celCyan = sampleArtifact(celPos + splitAxis * split, cursorCentered, time, artifactType, isLight);
     let celMag = sampleArtifact(celPos - splitAxis * split, cursorCentered, time, artifactType, isLight);
-    let cyanBit = max(0.0, step(celDither, celCyan) - celBit);
-    let magBit = max(0.0, step(celDither, celMag) - celBit);
+    let cyanBit = max(0.0, rasterize(ditherPix, celCyan, rasterMode) - celBit);
+    let magBit = max(0.0, rasterize(ditherPix, celMag, rasterMode) - celBit);
 
     if (cyanBit > 0.5) {
       let cyanCol = mix(vec3f(0.22, 0.9, 0.98), vec3f(0.08, 0.52, 0.78), isLight);
@@ -774,9 +832,9 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
 }
 `
 
-function readForegroundRgb(): [number, number, number] {
+function readCssRgb(cssVar: string): [number, number, number] {
   const probe = document.createElement('span')
-  probe.style.color = 'var(--foreground)'
+  probe.style.color = `var(${cssVar})`
   probe.style.display = 'none'
   document.body.appendChild(probe)
   const computed = getComputedStyle(probe).color
@@ -791,6 +849,12 @@ function readForegroundRgb(): [number, number, number] {
   ctx.fillRect(0, 0, 1, 1)
   const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data
   return [r / 255, g / 255, b / 255]
+}
+
+function rgbDiffers(a: [number, number, number], b: [number, number, number]) {
+  return (
+    Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) > 0.04
+  )
 }
 
 export function GpuBackdrop() {
@@ -884,7 +948,9 @@ export function GpuBackdrop() {
           textDirty = true
         }
 
-        let fg = readForegroundRgb()
+        let fg = readCssRgb('--foreground')
+        let accent = readCssRgb('--accent')
+        let hasAccent = rgbDiffers(fg, accent) ? 1 : 0
         let paused = document.documentElement.dataset.vhs === 'paused'
         let speed = Number(document.documentElement.dataset.vhsSpeed) || 1
         let signal = readVhsSignal()
@@ -928,6 +994,7 @@ export function GpuBackdrop() {
         let lastAudioGlitchAt = 0
         let themeWave = 0
         let artifactType = desktopStore.state.artifactIndex
+        let rasterMode = desktopStore.state.rasterIndex
 
         // CRT Magnet + Degauss state
         let magnetActive = false
@@ -988,7 +1055,8 @@ export function GpuBackdrop() {
             opts: d.vec4f(isPrism, artifactType, themeWave, zoom),
             signal: d.vec4f(signal.freq, signal.amp, signal.noise, audioBass),
             magnet: d.vec4f(magnetX, magnetY, magnetStrength, degaussPhase),
-            degauss: d.vec4f(degaussPower, 0, 0, 0),
+            degauss: d.vec4f(degaussPower, rasterMode, 0, 0),
+            accentColor: d.vec4f(accent[0], accent[1], accent[2], hasAccent),
           })
 
           const encoder = device.createCommandEncoder()
@@ -1168,7 +1236,9 @@ export function GpuBackdrop() {
         })
 
         const refreshState = () => {
-          fg = readForegroundRgb()
+          fg = readCssRgb('--foreground')
+          accent = readCssRgb('--accent')
+          hasAccent = rgbDiffers(fg, accent) ? 1 : 0
           paused = document.documentElement.dataset.vhs === 'paused'
           speed = Number(document.documentElement.dataset.vhsSpeed) || 1
           isLight = readIsLight()
@@ -1490,11 +1560,19 @@ export function GpuBackdrop() {
             drawOnce()
           }
         }
+        const onRaster = (e: Event) => {
+          const detail = (e as CustomEvent<{ index: number }>).detail
+          rasterMode = detail.index
+          if (!shouldRunLoop()) {
+            drawOnce()
+          }
+        }
         window.addEventListener('vhs:burst', onBurst)
         window.addEventListener('vhs:theme-wave', onThemeWave)
         window.addEventListener('vhs:signal', onSignal)
         window.addEventListener('vhs:zoom', onZoom)
         window.addEventListener('vhs:artifact', onArtifact)
+        window.addEventListener('vhs:raster', onRaster)
 
         cleanup = () => {
           stopLoop()
@@ -1505,6 +1583,7 @@ export function GpuBackdrop() {
           window.removeEventListener('vhs:signal', onSignal)
           window.removeEventListener('vhs:zoom', onZoom)
           window.removeEventListener('vhs:artifact', onArtifact)
+          window.removeEventListener('vhs:raster', onRaster)
           document.removeEventListener('visibilitychange', onVisibility)
           observer.disconnect()
           darkMedia.removeEventListener('change', refreshState)

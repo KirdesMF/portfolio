@@ -47,7 +47,7 @@ export function MagnetChargeHint() {
       <span
         ref={gaugeRef}
         aria-hidden="true"
-        className="inline-flex items-center gap-px text-foreground/85"
+        className="inline-flex items-center gap-px text-accent/85"
       >
         <span className="text-foreground/35">[</span>
         <span className="inline-flex items-center gap-0.5 px-0.5">

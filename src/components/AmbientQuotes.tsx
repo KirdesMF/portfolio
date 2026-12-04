@@ -145,6 +145,7 @@ export function AmbientQuotes() {
     m.quote_10(),
     m.quote_11(),
     m.quote_12(),
+    m.quote_13(),
   ]
   const quotesRef = useRef(quotes)
   quotesRef.current = quotes
@@ -362,7 +363,7 @@ export function AmbientQuotes() {
               data-gpu-opacity={isVisible ? '1' : '0'}
               className={[
                 gpuActive ? '' : 'animate-boil',
-                'select-none text-2xs uppercase leading-relaxed tabular-nums tracking-wider text-foreground/45 transition-opacity duration-200',
+                'select-none text-2xs leading-relaxed tabular-nums tracking-wider text-foreground/45 transition-opacity duration-200',
                 isVisible ? 'opacity-100' : 'opacity-0',
               ].join(' ')}
             >

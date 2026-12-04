@@ -15,6 +15,7 @@ export const PALETTES = [
   'crimson',
   'violet',
   'riso',
+  'zine',
   'prism',
 ] as const
 

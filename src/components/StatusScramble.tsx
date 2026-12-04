@@ -174,7 +174,7 @@ export function StatusScramble() {
         <span
           data-gpu-dot
           aria-hidden="true"
-          className="animate-vhs-rec inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-foreground/75"
+          className="animate-vhs-rec inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-accent/85"
         />
         <span data-gpu-line className="whitespace-nowrap">
           {display}

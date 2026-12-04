@@ -14,6 +14,9 @@ export const ARTIFACT_NAMES = [
 ] as const
 export type ArtifactName = (typeof ARTIFACT_NAMES)[number]
 
+export const RASTER_MODES = ['bayer', 'halftone', 'ascii', 'contour'] as const
+export type RasterMode = (typeof RASTER_MODES)[number]
+
 export const PLAYBACK_SPEEDS = [0.5, 1, 2, 4] as const
 export type PlaybackSpeed = (typeof PLAYBACK_SPEEDS)[number]
 
@@ -33,6 +36,7 @@ export interface DesktopState {
   showMousePos: boolean
   audioMode: VhsAudioMode
   artifactIndex: number
+  rasterIndex: number
   musicPlaying: boolean
   trackIndex: number
 }
@@ -53,6 +57,7 @@ const INITIAL_STATE: DesktopState = {
   showMousePos: true,
   audioMode: 'off',
   artifactIndex: 0,
+  rasterIndex: 0,
   musicPlaying: false,
   trackIndex: 0,
 }
@@ -196,6 +201,16 @@ export function cycleAudioMode() {
     desktopStore.state.audioMode === 'off' ? 'on' : 'off'
   desktopStore.setState((state) => ({ ...state, audioMode: next }))
   vhsAudio.setMode(next)
+}
+
+export function cycleRaster() {
+  const next = (desktopStore.state.rasterIndex + 1) % RASTER_MODES.length
+  desktopStore.setState((state) => ({ ...state, rasterIndex: next }))
+  vhsAudio.playClick()
+  window.dispatchEvent(
+    new CustomEvent('vhs:raster', { detail: { index: next } }),
+  )
+  window.dispatchEvent(new CustomEvent('vhs:theme-wave'))
 }
 
 export function toggleMusic() {

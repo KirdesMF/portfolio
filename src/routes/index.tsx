@@ -18,6 +18,7 @@ import { MousePosition } from '../components/MousePosition'
 import { MusicHudLine } from '../components/MusicHudLine'
 import { PaletteToggle } from '../components/PaletteToggle'
 import { PlayTransportButton } from '../components/PlayTransportButton'
+import { RasterToggle } from '../components/RasterToggle'
 import { RoleScramble } from '../components/RoleScramble'
 import { SineWaveButton } from '../components/SineWaveButton'
 import { StatusScramble } from '../components/StatusScramble'
@@ -284,6 +285,7 @@ function Home() {
               <LocaleToggle />
               <ThemeToggle />
               <PaletteToggle />
+              <RasterToggle />
             </div>
           </div>
         </div>
