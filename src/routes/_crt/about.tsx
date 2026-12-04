@@ -326,7 +326,7 @@ function AboutPage() {
         ].join(' ')}
       >
         {/* Line 1: CEDRIC AKA KIRDES * IS A / EST UN */}
-        <div className={ROW_CLASS}>
+        <div data-gpu-row="0" className={ROW_CLASS}>
           <span data-gpu-line="" className={WORD_CLASS}>
             CEDRIC
           </span>
@@ -360,7 +360,7 @@ function AboutPage() {
         </div>
 
         {/* Line 2: DESIGN ───→ ENGINEER (EN) / INGÉNIEUR ───→ DESIGN (FR) */}
-        <div className={ROW_CLASS}>
+        <div data-gpu-row="1" className={ROW_CLASS}>
           {isFr ? (
             <span data-gpu-line="" className={WORD_CLASS}>
               {m.about_engineer()}
@@ -388,7 +388,7 @@ function AboutPage() {
         </div>
 
         {/* Line 3: BASED IN FRANCE, / BASÉ EN FRANCE, */}
-        <div className={ROW_CLASS}>
+        <div data-gpu-row="2" className={ROW_CLASS}>
           <span data-gpu-line="" className={WORD_CLASS}>
             {m.about_based()}
           </span>
@@ -405,7 +405,7 @@ function AboutPage() {
         </div>
 
         {/* Line 4: EXPLORING THE WEB >>> SINCE 2019, */}
-        <div className={ROW_CLASS}>
+        <div data-gpu-row="3" className={ROW_CLASS}>
           <span data-gpu-line="" className={WORD_CLASS}>
             {m.about_exploring()}
           </span>
@@ -450,7 +450,7 @@ function AboutPage() {
         </div>
 
         {/* Line 5: CRAFTING ○○○ INTERFACES WITH (EN) / CRÉANT ○○○ DES INTERFACES (FR) */}
-        <div className={ROW_CLASS}>
+        <div data-gpu-row="4" className={ROW_CLASS}>
           <span data-gpu-line="" className={WORD_CLASS}>
             {m.about_crafting()}
           </span>
@@ -491,7 +491,7 @@ function AboutPage() {
         </div>
 
         {/* Line 6: MINDFUL MOTION AND TASTE. [HEAD] / AVEC GOÛT ET MOTION SOIGNÉ. [HEAD] */}
-        <div className={ROW_CLASS}>
+        <div data-gpu-row="5" className={ROW_CLASS}>
           <span data-gpu-line="" className={WORD_CLASS}>
             {m.about_line6_a()}
           </span>
@@ -518,10 +518,11 @@ function AboutPage() {
         </div>
       </div>
 
-        {/* Contact & social sentence rendered in the GPU canvas with accessible DOM & focus rings */}
+      {/* Contact & social sentence rendered in the GPU canvas with accessible DOM & focus rings */}
       <nav
         aria-label="Contact and social links"
         data-gpu-text="poster"
+        data-gpu-row="6"
         className="pointer-events-auto flex max-w-[min(92vw,42rem)] flex-wrap items-center justify-center gap-x-[clamp(0.32rem,1vw,0.55rem)] gap-y-2"
       >
         <span

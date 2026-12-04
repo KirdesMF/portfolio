@@ -5,6 +5,7 @@ import { BioScramble } from '../../components/BioScramble'
 import { StatusScramble } from '../../components/StatusScramble'
 import { gpuTextStore } from '../../lib/gpu-text-layer'
 import { getServerDateInfo } from '../../lib/profile'
+import { routeTransitionStore } from '../../lib/route-transition'
 import { getVisitCount } from '../../lib/visits'
 import { getWeather } from '../../lib/weather'
 
@@ -22,9 +23,18 @@ export const Route = createFileRoute('/_crt/')({
 
 function Home() {
   const gpuTextActive = useStore(gpuTextStore, (s) => s.active)
+  const isExiting = useStore(
+    routeTransitionStore,
+    (s) => s.phase === 'exiting',
+  )
 
   return (
-    <div className="pointer-events-none relative z-10 flex w-full flex-1 flex-col items-center justify-center sm:grid sm:grid-cols-[1fr_min(20vmin,9.5rem)_1fr] sm:items-center">
+    <div
+      className={[
+        'pointer-events-none relative z-10 flex w-full flex-1 flex-col items-center justify-center sm:grid sm:grid-cols-[1fr_min(20vmin,9.5rem)_1fr] sm:items-center',
+        isExiting ? 'animate-hud-out' : '',
+      ].join(' ')}
+    >
       <AmbientQuotes />
 
       {/* Static bio intro: left of the 3D object on desktop, cleanly below on mobile */}

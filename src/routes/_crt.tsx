@@ -4,6 +4,7 @@ import {
   Outlet,
   createFileRoute,
   useMatch,
+  useNavigate,
   useRouterState,
 } from '@tanstack/react-router'
 import { useStore } from '@tanstack/react-store'
@@ -37,7 +38,13 @@ import {
   toggleMousePos,
   toggleWidget,
 } from '../lib/desktop-store'
+import {
+  initInitialEnterTransition,
+  routeTransitionStore,
+  triggerRouteTransition,
+} from '../lib/route-transition'
 import { m } from '../paraglide/messages.js'
+import type { MouseEvent, ReactNode } from 'react'
 import type { WeatherCondition } from '../lib/weather'
 
 const NAV_LINKS = [
@@ -99,41 +106,74 @@ function CursorToggleButton() {
   )
 }
 
-function DossierSpec({ age }: { age: number }) {
+function HudLine({
+  index,
+  exiting = false,
+  pageOnly = false,
+  className = '',
+  children,
+}: {
+  index: number
+  exiting?: boolean
+  pageOnly?: boolean
+  className?: string
+  children: ReactNode
+}) {
+  const anim = pageOnly && exiting ? 'animate-hud-out' : 'animate-hud-in'
+  const delay = pageOnly && exiting ? index * 16 : 30 + index * 38
+  return (
+    <div
+      className={[anim, className].filter(Boolean).join(' ')}
+      style={{ animationDelay: `${delay}ms` }}
+    >
+      {children}
+    </div>
+  )
+}
+
+function DossierSpec({ age, exiting }: { age: number; exiting: boolean }) {
   return (
     <dl className="flex flex-col items-start gap-1 text-2xs uppercase tracking-wider">
-      <div className="animate-boil flex flex-wrap items-baseline gap-x-1">
-        <dt className="text-foreground/35">NAME:</dt>
-        <dd className="text-foreground/65">CEDRIC GOURVILLE</dd>
-      </div>
-      <div className="flex items-baseline gap-x-1">
-        <dt className="animate-boil shrink-0 text-foreground/35">ROLE:</dt>
-        <dd
-          aria-label="Software Engineer, Design Engineer, Fullstack Engineer, Creative Developer"
-          className="w-40 overflow-hidden whitespace-nowrap text-foreground/65 [mask-image:linear-gradient(90deg,transparent,black_8%,black_92%,transparent)]"
-        >
-          <span
-            aria-hidden="true"
-            style={{
-              animationDuration: 'calc(18s / var(--vhs-speed, 1))',
-            }}
-            className="animate-vhs-marquee inline-flex w-max will-change-transform"
+      <HudLine index={1} exiting={exiting} pageOnly>
+        <div className="animate-boil flex flex-wrap items-baseline gap-x-1">
+          <dt className="text-foreground/35">NAME:</dt>
+          <dd className="text-foreground/65">CEDRIC GOURVILLE</dd>
+        </div>
+      </HudLine>
+      <HudLine index={2} exiting={exiting} pageOnly>
+        <div className="flex items-baseline gap-x-1">
+          <dt className="animate-boil shrink-0 text-foreground/35">ROLE:</dt>
+          <dd
+            aria-label="Software Engineer, Design Engineer, Fullstack Engineer, Creative Developer"
+            className="w-40 overflow-hidden whitespace-nowrap text-foreground/65 [mask-image:linear-gradient(90deg,transparent,black_8%,black_92%,transparent)]"
           >
-            <span className="pr-1">{ROLE_MARQUEE_TEXT}</span>
-            <span className="pr-1">{ROLE_MARQUEE_TEXT}</span>
-          </span>
-        </dd>
-      </div>
-      <div className="animate-boil flex flex-col items-start gap-1">
-        <div className="flex flex-wrap items-baseline gap-x-1">
+            <span
+              aria-hidden="true"
+              style={{
+                animationDuration: 'calc(18s / var(--vhs-speed, 1))',
+              }}
+              className="animate-vhs-marquee inline-flex w-max will-change-transform"
+            >
+              <span className="pr-1">{ROLE_MARQUEE_TEXT}</span>
+              <span className="pr-1">{ROLE_MARQUEE_TEXT}</span>
+            </span>
+          </dd>
+        </div>
+      </HudLine>
+      <HudLine index={3} exiting={exiting} pageOnly>
+        <div className="animate-boil flex flex-wrap items-baseline gap-x-1">
           <dt className="text-foreground/35">AGE:</dt>
           <dd className="tabular-nums text-foreground/65">{age}</dd>
         </div>
-        <div className="flex flex-wrap items-baseline gap-x-1">
+      </HudLine>
+      <HudLine index={4} exiting={exiting} pageOnly>
+        <div className="animate-boil flex flex-wrap items-baseline gap-x-1">
           <dt className="text-foreground/35">LOCATION:</dt>
           <dd className="text-foreground/65">FRANCE</dd>
         </div>
-        <div className="flex items-baseline gap-x-1 whitespace-nowrap">
+      </HudLine>
+      <HudLine index={5} exiting={exiting} pageOnly>
+        <div className="animate-boil flex items-baseline gap-x-1 whitespace-nowrap">
           <dt className="text-foreground/35">PREV:</dt>
           <dd className="text-foreground/65">
             FRONTEND AT{' '}
@@ -147,7 +187,9 @@ function DossierSpec({ age }: { age: number }) {
             </a>
           </dd>
         </div>
-        <div className="flex flex-wrap items-baseline gap-x-1">
+      </HudLine>
+      <HudLine index={6} exiting={exiting} pageOnly>
+        <div className="animate-boil flex flex-wrap items-baseline gap-x-1">
           <dt className="text-foreground/35">EXPLORING:</dt>
           <dd className="text-foreground/65">
             <a
@@ -161,13 +203,15 @@ function DossierSpec({ age }: { age: number }) {
             / GAMEDEV
           </dd>
         </div>
-        <div className="flex flex-wrap items-baseline gap-x-1">
+      </HudLine>
+      <HudLine index={7} exiting={exiting} pageOnly>
+        <div className="animate-boil flex flex-wrap items-baseline gap-x-1">
           <dt className="text-foreground/35">BUILDING:</dt>
           <dd>
             <RedactedScramble />
           </dd>
         </div>
-      </div>
+      </HudLine>
     </dl>
   )
 }
@@ -187,7 +231,11 @@ function CrtLayout() {
   const aboutData = aboutMatch?.loaderData
 
   const pathname = useRouterState({ select: (s) => s.location.pathname })
+  const navigate = useNavigate()
   const paused = useStore(desktopStore, (s) => s.paused)
+  const transitionPhase = useStore(routeTransitionStore, (s) => s.phase)
+  const isExiting = transitionPhase === 'exiting'
+  const pageAnimClass = isExiting ? 'animate-hud-out' : 'animate-hud-in'
   const hasOpenWidget = useStore(desktopStore, (s) =>
     Object.values(s.widgets).some(Boolean),
   )
@@ -198,8 +246,31 @@ function CrtLayout() {
 
   useEffect(() => {
     initDesktopDom()
+    initInitialEnterTransition()
     return cleanupDesktopDom
   }, [])
+
+  const handleNavClick = (
+    e: MouseEvent<HTMLAnchorElement>,
+    to: '/' | '/about' | '/lab',
+    active: boolean,
+  ) => {
+    if (
+      e.defaultPrevented ||
+      e.button !== 0 ||
+      e.metaKey ||
+      e.ctrlKey ||
+      e.shiftKey ||
+      e.altKey
+    ) {
+      return
+    }
+    e.preventDefault()
+    if (active) return
+    triggerRouteTransition(() => {
+      void navigate({ to })
+    })
+  }
 
   // Random occasional VHS glitch pop on one of the 4 corners, wireframe artifact, or cursor HUD
   useEffect(() => {
@@ -252,63 +323,77 @@ function CrtLayout() {
           ].join(' ')}
         >
           <div className="flex flex-col items-start gap-1.5 text-left sm:gap-3">
-            <h1 className="text-hud font-medium uppercase tracking-widest sm:text-xs">
-              <Link
-                to="/"
-                className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch inline-flex items-center gap-2 transition-opacity hover:opacity-80"
-              >
-                <span className="animate-boil">KIRDES.ME</span>
-                <span
-                  aria-hidden="true"
-                  className="inline-flex h-2 w-10 shrink-0 overflow-hidden text-accent/85 [mask-image:linear-gradient(90deg,transparent,black_14%,black_86%,transparent)] sm:h-2.5 sm:w-12"
+            <HudLine index={0}>
+              <h1 className="text-hud font-medium uppercase tracking-widest sm:text-xs">
+                <Link
+                  to="/"
+                  onClick={(e) => handleNavClick(e, '/', isHome)}
+                  className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch inline-flex items-center gap-2 transition-opacity hover:opacity-80"
                 >
-                  <svg
-                    viewBox="0 0 80 10"
-                    className="animate-vhs-chevrons h-full w-[200%] shrink-0 will-change-transform"
-                    preserveAspectRatio="none"
-                    fill="currentColor"
+                  <span className="animate-boil">KIRDES.ME</span>
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex h-2 w-10 shrink-0 overflow-hidden text-accent/85 [mask-image:linear-gradient(90deg,transparent,black_14%,black_86%,transparent)] sm:h-2.5 sm:w-12"
                   >
-                    {CHEVRON_SLOTS.map((i) => {
-                      const x = i * 5
-                      return (
-                        <polygon
-                          key={i}
-                          points={`${x},1 ${x + 3.2},1 ${x + 6.4},5 ${x + 3.2},9 ${x},9 ${x + 3.2},5`}
-                        />
-                      )
-                    })}
-                  </svg>
-                </span>
-              </Link>
-            </h1>
+                    <svg
+                      viewBox="0 0 80 10"
+                      className="animate-vhs-chevrons h-full w-[200%] shrink-0 will-change-transform"
+                      preserveAspectRatio="none"
+                      fill="currentColor"
+                    >
+                      {CHEVRON_SLOTS.map((i) => {
+                        const x = i * 5
+                        return (
+                          <polygon
+                            key={i}
+                            points={`${x},1 ${x + 3.2},1 ${x + 6.4},5 ${x + 3.2},9 ${x},9 ${x + 3.2},5`}
+                          />
+                        )
+                      })}
+                    </svg>
+                  </span>
+                </Link>
+              </h1>
+            </HudLine>
 
             {isHome && (
               <nav
                 aria-label="Social"
-                className="animate-boil flex flex-col items-start gap-0.5 text-3xs uppercase tracking-wider sm:gap-1 sm:text-2xs"
+                className="flex flex-col items-start gap-0.5 text-3xs uppercase tracking-wider sm:gap-1 sm:text-2xs"
               >
-                {SOCIAL_LINKS.map(({ href, label }) => (
-                  <a
-                    key={href}
-                    href={href}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch text-foreground/55 transition-colors hover:text-foreground"
-                  >
-                    <span>{label}</span>
-                    <span
-                      aria-hidden="true"
-                      className="hidden text-foreground/40 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none sm:ml-1 sm:inline"
-                    >
-                      [
-                      <span className="inline-block transition-transform duration-150 group-hover:translate-x-px group-hover:-translate-y-px motion-reduce:transition-none">
-                        ↗
-                      </span>
-                      ]
-                    </span>
-                  </a>
+                {SOCIAL_LINKS.map(({ href, label }, i) => (
+                  <HudLine key={href} index={i + 1} exiting={isExiting} pageOnly>
+                    <div className="animate-boil">
+                      <a
+                        href={href}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch text-foreground/55 transition-colors hover:text-foreground"
+                      >
+                        <span>{label}</span>
+                        <span
+                          aria-hidden="true"
+                          className="hidden text-foreground/40 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none sm:ml-1 sm:inline"
+                        >
+                          [
+                          <span className="inline-block transition-transform duration-150 group-hover:translate-x-px group-hover:-translate-y-px motion-reduce:transition-none">
+                            ↗
+                          </span>
+                          ]
+                        </span>
+                      </a>
+                    </div>
+                  </HudLine>
                 ))}
-                <CopyEmailButton />
+                <HudLine
+                  index={SOCIAL_LINKS.length + 1}
+                  exiting={isExiting}
+                  pageOnly
+                >
+                  <div className="animate-boil">
+                    <CopyEmailButton />
+                  </div>
+                </HudLine>
               </nav>
             )}
 
@@ -317,66 +402,123 @@ function CrtLayout() {
                 aria-label="Profile specifications"
                 className="hidden lg:block lg:absolute lg:top-full lg:left-0 lg:mt-4"
               >
-                <DossierSpec age={aboutData.age} />
+                <DossierSpec age={aboutData.age} exiting={isExiting} />
               </aside>
             )}
           </div>
         </div>
 
-        {/* Top-center primary route navigation */}
+        {/* Top-center on desktop, upright vertical right-aligned stack on mobile */}
         <nav
           aria-label="Primary"
-          className="animate-boil order-last col-span-2 flex items-center justify-self-center gap-3 text-3xs uppercase tracking-widest sm:order-none sm:col-span-1 sm:gap-5 sm:text-2xs"
+          className="col-start-2 row-start-1 flex flex-col items-end justify-self-end gap-0.5 text-3xs uppercase tracking-widest sm:flex-row sm:items-center sm:justify-self-center sm:gap-5 sm:text-2xs"
         >
-          {NAV_LINKS.map(({ to, label }) => {
+          {NAV_LINKS.map(({ to, label }, i) => {
             const active =
               (to === '/' && isHome) ||
               (to === '/about' && isAbout) ||
               (to === '/lab' && isLab)
             return (
-              <Link
-                key={to}
-                to={to}
-                aria-current={active ? 'page' : undefined}
-                className={[
-                  'group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch transition-colors',
-                  active
-                    ? 'text-foreground'
-                    : 'text-foreground/45 hover:text-foreground',
-                ].join(' ')}
-              >
-                <span>{active ? `[${label}]` : label}</span>
-              </Link>
+              <HudLine key={to} index={i + 1}>
+                <div className="animate-boil">
+                  <Link
+                    to={to}
+                    onClick={(e) => handleNavClick(e, to, active)}
+                    aria-current={active ? 'page' : undefined}
+                    className={[
+                      'group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch transition-colors',
+                      active
+                        ? 'text-foreground'
+                        : 'text-foreground/45 hover:text-foreground',
+                    ].join(' ')}
+                  >
+                    {active ? (
+                      <span className="inline-flex items-center gap-1">
+                        <span>[</span>
+                        <svg
+                          aria-hidden="true"
+                          viewBox="0 0 16 16"
+                          className="animate-vhs-step-spin h-2 w-2 shrink-0 text-accent"
+                          stroke="currentColor"
+                          strokeWidth="1.9"
+                          strokeLinecap="butt"
+                        >
+                          <line x1="8" y1="1.5" x2="8" y2="14.5" />
+                          <line x1="2.4" y1="4.75" x2="13.6" y2="11.25" />
+                          <line x1="13.6" y1="4.75" x2="2.4" y2="11.25" />
+                        </svg>
+                        <span>{label}</span>
+                        <span>]</span>
+                      </span>
+                    ) : (
+                      <span>{label}</span>
+                    )}
+                  </Link>
+                </div>
+              </HudLine>
             )
           })}
         </nav>
 
-        <div className="flex shrink-0 flex-col items-end gap-2 justify-self-end">
+        <div className="hidden shrink-0 flex-col items-end gap-2 justify-self-end sm:col-start-3 sm:row-start-1 sm:flex">
           <div className={glitchSlot === 1 ? 'animate-vhs-glitch' : undefined}>
-            <div className="animate-boil flex flex-col items-end gap-1 text-right">
-              <div className="flex items-center gap-2 sm:gap-2.5">
-                <PlayTransportButton />
-                <SineWaveButton />
-              </div>
-              <TapeCounter />
-              {isHome && (
-                <div className="hidden sm:block">
-                  <ViewportStats />
+            <div className="flex flex-col items-end gap-1 text-right">
+              <HudLine index={0} className="hidden sm:block">
+                <div className="animate-boil flex items-center gap-2 sm:gap-2.5">
+                  <PlayTransportButton />
+                  <SineWaveButton />
                 </div>
-              )}
-              <AudioMeterButton />
-              {isHome && (
-                <div className="hidden sm:block">
-                  <ZoomControl />
+              </HudLine>
+              <HudLine index={1} className="hidden sm:block">
+                <div className="animate-boil">
+                  <TapeCounter />
                 </div>
+              </HudLine>
+              {isHome && (
+                <HudLine
+                  index={2}
+                  exiting={isExiting}
+                  pageOnly
+                  className="hidden sm:block"
+                >
+                  <div className="animate-boil">
+                    <ViewportStats />
+                  </div>
+                </HudLine>
               )}
-              <CursorToggleButton />
+              <HudLine index={3}>
+                <div className="animate-boil">
+                  <AudioMeterButton />
+                </div>
+              </HudLine>
+              {isHome && (
+                <HudLine
+                  index={4}
+                  exiting={isExiting}
+                  pageOnly
+                  className="hidden sm:block"
+                >
+                  <div className="animate-boil">
+                    <ZoomControl />
+                  </div>
+                </HudLine>
+              )}
+              <HudLine index={5}>
+                <div className="animate-boil">
+                  <CursorToggleButton />
+                </div>
+              </HudLine>
             </div>
           </div>
           {isHome && (
-            <div className="hidden sm:block">
+            <HudLine
+              index={6}
+              exiting={isExiting}
+              pageOnly
+              className="hidden sm:block"
+            >
               <WireframeArtifact externalGlitch={glitchSlot === 4} />
-            </div>
+            </HudLine>
           )}
         </div>
       </header>
@@ -384,9 +526,11 @@ function CrtLayout() {
       {/* Active route center stage */}
       <Outlet />
 
-      {/* Right-edge vertical copyright (home only) */}
+      {/* Right-edge vertical copyright (home desktop only) */}
       {isHome && homeData && (
-        <aside className="animate-vhs-cut-in pointer-events-none fixed top-1/2 right-2 z-10 -translate-y-1/2 sm:right-3">
+        <aside
+          className={`pointer-events-none fixed top-1/2 right-3 z-10 hidden -translate-y-1/2 sm:block ${pageAnimClass}`}
+        >
           <span className="animate-boil vertical-rl block rotate-180 whitespace-nowrap text-3xs uppercase tabular-nums tracking-widest text-foreground/40">
             © {homeData.year} CEDRIC GOURVILLE
           </span>
@@ -394,7 +538,7 @@ function CrtLayout() {
       )}
 
       {/* Persistent bottom row (stays mounted across navigations — zero flicker) */}
-      <footer className="animate-vhs-cut-in relative z-20 flex shrink-0 items-end justify-between gap-3 sm:gap-6">
+      <footer className="relative z-20 flex shrink-0 items-end justify-between gap-3 sm:gap-6">
         <div
           className={[
             'min-w-0',
@@ -402,36 +546,61 @@ function CrtLayout() {
           ].join(' ')}
         >
           <div className="flex flex-col items-start gap-0.5 sm:gap-1">
-            <div className="animate-boil flex flex-col items-start gap-0.5 sm:gap-1">
-              <MagnetChargeHint />
-              <div className="mt-0.5 flex flex-col items-start gap-0.5 sm:mt-1 sm:gap-1">
-                <LocaleToggle />
-                <ThemeToggle />
-                <PaletteToggle />
-                <RasterToggle />
+            <HudLine index={0} className="sm:hidden">
+              <div className="animate-boil">
+                <AudioMeterButton />
               </div>
+            </HudLine>
+            <HudLine index={0}>
+              <div className="animate-boil">
+                <MagnetChargeHint />
+              </div>
+            </HudLine>
+            <div className="mt-0.5 flex flex-col items-start gap-0.5 sm:mt-1 sm:gap-1">
+              <HudLine index={1}>
+                <div className="animate-boil">
+                  <LocaleToggle />
+                </div>
+              </HudLine>
+              <HudLine index={2}>
+                <div className="animate-boil">
+                  <ThemeToggle />
+                </div>
+              </HudLine>
+              <HudLine index={3}>
+                <div className="animate-boil">
+                  <PaletteToggle />
+                </div>
+              </HudLine>
+              <HudLine index={4}>
+                <div className="animate-boil">
+                  <RasterToggle />
+                </div>
+              </HudLine>
             </div>
-            <span
-              aria-hidden="true"
-              className="mt-1 inline-flex h-2 w-16 shrink-0 overflow-hidden text-foreground/35 [mask-image:linear-gradient(90deg,transparent,black_12%,black_88%,transparent)] sm:mt-1.5 sm:h-2.5 sm:w-20"
-            >
-              <svg
-                viewBox="0 0 80 10"
-                className="animate-vhs-chevrons h-full w-[200%] shrink-0 will-change-transform"
-                preserveAspectRatio="none"
-                fill="currentColor"
+            <HudLine index={5}>
+              <span
+                aria-hidden="true"
+                className="mt-1 inline-flex h-2 w-16 shrink-0 overflow-hidden text-foreground/35 [mask-image:linear-gradient(90deg,transparent,black_12%,black_88%,transparent)] sm:mt-1.5 sm:h-2.5 sm:w-20"
               >
-                {CHEVRON_SLOTS.map((i) => {
-                  const x = i * 5
-                  return (
-                    <polygon
-                      key={i}
-                      points={`${x + 2.6},1 ${x + 5.6},1 ${x + 3},9 ${x},9`}
-                    />
-                  )
-                })}
-              </svg>
-            </span>
+                <svg
+                  viewBox="0 0 80 10"
+                  className="animate-vhs-chevrons h-full w-[200%] shrink-0 will-change-transform"
+                  preserveAspectRatio="none"
+                  fill="currentColor"
+                >
+                  {CHEVRON_SLOTS.map((i) => {
+                    const x = i * 5
+                    return (
+                      <polygon
+                        key={i}
+                        points={`${x + 2.6},1 ${x + 5.6},1 ${x + 3},9 ${x},9`}
+                      />
+                    )
+                  })}
+                </svg>
+              </span>
+            </HudLine>
           </div>
         </div>
 
@@ -442,39 +611,65 @@ function CrtLayout() {
           ].join(' ')}
         >
           {isHome && homeData && (
-            <>
-              <HeadSprite className="h-9 w-9 shrink-0 opacity-75 sm:h-[46px] sm:w-[46px]" />
-              <div className="animate-boil flex flex-col items-end gap-0.5 text-right text-3xs uppercase tracking-wider sm:gap-1 sm:text-2xs">
-                <span className="whitespace-nowrap tabular-nums text-foreground/85">
-                  {getConditionLabel(homeData.weather?.condition ?? null)} ·{' '}
-                  {homeData.weather
-                    ? `${homeData.weather.temperature}°C`
-                    : '--°C'}
-                </span>
-                <LiveClock />
-                <span className="hidden whitespace-nowrap tabular-nums text-foreground/45 sm:inline">
-                  {COORDINATES}
-                </span>
-                <span
-                  aria-label={`Total visits: ${homeData.visits}`}
-                  className="whitespace-nowrap tabular-nums text-foreground/45"
+            <div className="flex flex-col items-end gap-1.5 sm:gap-2">
+              <HudLine index={0} exiting={isExiting} pageOnly>
+                <HeadSprite className="h-9 w-9 shrink-0 opacity-75 sm:h-[46px] sm:w-[46px]" />
+              </HudLine>
+              <div className="flex flex-col items-end gap-0.5 text-right text-3xs uppercase tracking-wider sm:gap-1 sm:text-2xs">
+                <HudLine index={1} exiting={isExiting} pageOnly>
+                  <span className="animate-boil block whitespace-nowrap tabular-nums text-foreground/85">
+                    {getConditionLabel(homeData.weather?.condition ?? null)} ·{' '}
+                    {homeData.weather
+                      ? `${homeData.weather.temperature}°C`
+                      : '--°C'}
+                  </span>
+                </HudLine>
+                <HudLine index={2} exiting={isExiting} pageOnly>
+                  <div className="animate-boil">
+                    <LiveClock />
+                  </div>
+                </HudLine>
+                <HudLine
+                  index={3}
+                  exiting={isExiting}
+                  pageOnly
+                  className="hidden sm:block"
                 >
-                  <span className="mr-1.5 text-foreground/30">VISITS</span>
-                  {String(homeData.visits).padStart(5, '0')}
-                </span>
-                <a
-                  href="/llms.txt"
-                  className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch whitespace-nowrap text-foreground/45 transition-colors hover:text-foreground"
-                >
-                  LLMS.TXT
-                </a>
+                  <span className="animate-boil block whitespace-nowrap tabular-nums text-foreground/45">
+                    {COORDINATES}
+                  </span>
+                </HudLine>
+                <HudLine index={4} exiting={isExiting} pageOnly>
+                  <span
+                    aria-label={`Total visits: ${homeData.visits}`}
+                    className="animate-boil block whitespace-nowrap tabular-nums text-foreground/45"
+                  >
+                    <span className="mr-1.5 text-foreground/30">VISITS</span>
+                    {String(homeData.visits).padStart(5, '0')}
+                  </span>
+                </HudLine>
+                <HudLine index={5} exiting={isExiting} pageOnly>
+                  <div className="animate-boil">
+                    <a
+                      href="/llms.txt"
+                      className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch whitespace-nowrap text-foreground/45 transition-colors hover:text-foreground"
+                    >
+                      LLMS.TXT
+                    </a>
+                  </div>
+                </HudLine>
               </div>
-            </>
+            </div>
           )}
           {isAbout && (
-            <div className="hidden sm:block">
+            <HudLine
+              index={1}
+              exiting={isExiting}
+              pageOnly
+              className="hidden sm:block"
+            >
               <ElasticBarcode code="17708101985" />
-            </div>
+            </HudLine>
           )}
         </div>
       </footer>

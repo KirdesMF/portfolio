@@ -64,18 +64,22 @@ function LabPage() {
           gpuTextActive ? 'opacity-0' : '',
         ].join(' ')}
       >
-        <span
-          data-gpu-line=""
-          className="font-display whitespace-nowrap text-[clamp(3rem,min(16vw,14vh),8.5rem)] font-normal uppercase leading-[0.88] tracking-[0.02em] text-foreground"
-        >
-          LAB
-        </span>
-        <span
-          data-gpu-line=""
-          className="text-3xs uppercase tracking-[0.22em] text-foreground/45 sm:text-2xs"
-        >
-          CH 00 · EXPERIMENTS · SHADERS · MOTION
-        </span>
+        <div data-gpu-row="0">
+          <span
+            data-gpu-line=""
+            className="font-display whitespace-nowrap text-[clamp(3rem,min(16vw,14vh),8.5rem)] font-normal uppercase leading-[0.88] tracking-[0.02em] text-foreground"
+          >
+            LAB
+          </span>
+        </div>
+        <div data-gpu-row="1">
+          <span
+            data-gpu-line=""
+            className="text-3xs uppercase tracking-[0.22em] text-foreground/45 sm:text-2xs"
+          >
+            CH 00 · EXPERIMENTS · SHADERS · MOTION
+          </span>
+        </div>
       </div>
     </section>
   )

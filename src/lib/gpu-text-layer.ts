@@ -1,5 +1,10 @@
 import { Store } from '@tanstack/react-store'
 import headSpriteUrl from '../assets/head.png'
+import {
+  EXIT_DURATION_MS,
+  isRouteTransitionActive,
+  routeTransitionStore,
+} from './route-transition'
 
 export const gpuTextStore = new Store({
   active:
@@ -45,6 +50,7 @@ export function hasActiveGpuGraffiti() {
 
 export function hasAnimatedGpuText() {
   if (typeof document === 'undefined') return false
+  if (isRouteTransitionActive()) return true
   return (
     document.querySelector(
       '[data-gpu-glyph="chevrons"], [data-gpu-glyph="head"], [data-gpu-glyph="asterisk"], [data-gpu-glyph="rings"]',
@@ -298,7 +304,19 @@ export function renderGpuTextCanvas(
         const gCs = getComputedStyle(gEl)
         const gAlpha = parseColorAlpha(gCs.color) * explicitOpacity
         if (gAlpha <= 0.01) continue
-        drawPosterGlyph(ctx, gEl.dataset.gpuGlyph || '', r, gAlpha, simTime)
+        const rowClip = applyPosterRowTransition(ctx, gEl, r)
+        if (!rowClip.visible) {
+          if (rowClip.pushed) ctx.restore()
+          continue
+        }
+        drawPosterGlyph(
+          ctx,
+          gEl.dataset.gpuGlyph || '',
+          r,
+          gAlpha * rowClip.alpha,
+          simTime,
+        )
+        if (rowClip.pushed) ctx.restore()
       }
 
       const badgeEls = el.querySelectorAll<HTMLElement>('[data-gpu-badge]')
@@ -367,7 +385,13 @@ export function renderGpuTextCanvas(
             : rawText
 
         ctx.save()
-        ctx.globalAlpha = Math.max(0, Math.min(1, lineAlpha))
+        const rowClip = applyPosterRowTransition(ctx, lineEl, rect)
+        if (!rowClip.visible) {
+          if (rowClip.pushed) ctx.restore()
+          ctx.restore()
+          continue
+        }
+        ctx.globalAlpha = Math.max(0, Math.min(1, lineAlpha * rowClip.alpha))
         applyFontFromStyle(ctx, lineCs)
 
         const align = lineCs.textAlign
@@ -409,7 +433,10 @@ export function renderGpuTextCanvas(
             1.5,
             Math.round((Number.parseFloat(lineCs.fontSize) || 14) * 0.055),
           )
-          ctx.globalAlpha = Math.max(0, Math.min(1, lineAlpha * 0.65))
+          ctx.globalAlpha = Math.max(
+            0,
+            Math.min(1, lineAlpha * rowClip.alpha * 0.65),
+          )
           ctx.fillRect(
             rect.left,
             rect.bottom - lineThickness,
@@ -418,6 +445,7 @@ export function renderGpuTextCanvas(
           )
         }
 
+        if (rowClip.pushed) ctx.restore()
         ctx.restore()
       }
     }
@@ -705,6 +733,57 @@ function drawActiveGraffiti(
 
     ctx.restore()
   }
+}
+
+function applyPosterRowTransition(
+  ctx: CanvasRenderingContext2D,
+  el: HTMLElement,
+  fallbackRect: DOMRect,
+): { pushed: boolean; visible: boolean; alpha: number } {
+  const { phase, startedAt } = routeTransitionStore.state
+  if (phase === 'idle' || startedAt <= 0) {
+    return { pushed: false, visible: true, alpha: 1 }
+  }
+  const rowEl = el.closest<HTMLElement>('[data-gpu-row]')
+  if (!rowEl) return { pushed: false, visible: true, alpha: 1 }
+
+  const rowIdx = Number.parseInt(rowEl.dataset.gpuRow || '0', 10) || 0
+  const rowRect = rowEl.getBoundingClientRect()
+  const clipTop = Math.min(rowRect.top, fallbackRect.top) - 4
+  const clipBottom = Math.max(rowRect.bottom, fallbackRect.bottom) + 6
+  const clipH = Math.max(1, clipBottom - clipTop)
+  const elapsed = Math.max(0, performance.now() - startedAt)
+
+  if (phase === 'entering') {
+    const delay = rowIdx * 48
+    const duration = 320
+    const raw = (elapsed - delay) / duration
+    if (raw <= 0) return { pushed: false, visible: false, alpha: 0 }
+    if (raw >= 1) return { pushed: false, visible: true, alpha: 1 }
+    const eased = 1 - Math.pow(1 - raw, 3)
+    const dy = (1 - eased) * clipH
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(0, clipTop, ctx.canvas.width, clipH)
+    ctx.clip()
+    ctx.translate(0, dy)
+    return { pushed: true, visible: true, alpha: Math.min(1, raw * 2.2) }
+  }
+
+  // Exiting: staggered upward slide out through row clip mask
+  const delay = rowIdx * 18
+  const duration = Math.max(120, EXIT_DURATION_MS - 30)
+  const raw = (elapsed - delay) / duration
+  if (raw <= 0) return { pushed: false, visible: true, alpha: 1 }
+  if (raw >= 1) return { pushed: false, visible: false, alpha: 0 }
+  const eased = raw * raw * raw
+  const dy = -eased * clipH
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(0, clipTop, ctx.canvas.width, clipH)
+  ctx.clip()
+  ctx.translate(0, dy)
+  return { pushed: true, visible: true, alpha: Math.max(0, 1 - raw * 1.15) }
 }
 
 function drawAsterisk(
