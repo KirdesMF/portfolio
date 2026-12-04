@@ -37,7 +37,7 @@ export function MagnetChargeHint() {
   }, [])
 
   return (
-    <div className="mb-0.5 flex select-none items-center gap-1.5 text-2xs uppercase tracking-wider text-foreground/35">
+    <div className="mb-0.5 hidden select-none items-center gap-1.5 text-2xs uppercase tracking-wider text-foreground/35 sm:flex">
       <span
         ref={labelRef}
         className="transition-opacity duration-150 motion-reduce:transition-none"

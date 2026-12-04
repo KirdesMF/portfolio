@@ -123,6 +123,8 @@ html[data-palette='prism'] {
   --animate-vhs-marquee: vhs-marquee calc(9s / var(--vhs-speed, 1)) linear
     infinite;
   --animate-vhs-charge-shake: vhs-charge-shake 0.14s steps(1, end) infinite;
+  --animate-vhs-chevrons: vhs-chevron-flow calc(2.4s / var(--vhs-speed, 1))
+    linear infinite;
 
   @keyframes prism-cycle {
     from {
@@ -287,6 +289,15 @@ html[data-palette='prism'] {
       filter: drop-shadow(1px 0 0 var(--vhs-chroma-cyan));
     }
   }
+
+  @keyframes vhs-chevron-flow {
+    from {
+      transform: translate3d(-50%, 0, 0);
+    }
+    to {
+      transform: translate3d(0, 0, 0);
+    }
+  }
 }
 
 @layer base {
@@ -395,7 +406,8 @@ html[data-vhs='paused'] .animate-vhs-scanlines,
 html[data-vhs='paused'] .animate-vhs-rec,
 html[data-vhs='paused'] .animate-vhs-sprite,
 html[data-vhs='paused'] .animate-vhs-marquee,
-html[data-vhs='paused'] .animate-vhs-charge-shake {
+html[data-vhs='paused'] .animate-vhs-charge-shake,
+html[data-vhs='paused'] .animate-vhs-chevrons {
   animation-play-state: paused;
 }
 

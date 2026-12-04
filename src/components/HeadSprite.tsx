@@ -60,7 +60,7 @@ function getHeadMaskUrl(): Promise<string> {
 }
 
 export function HeadSprite({
-  size = 56,
+  size,
   frames = 8,
   durationSeconds = 1.8,
   boil = true,
@@ -149,7 +149,7 @@ export function HeadSprite({
     <div
       aria-hidden="true"
       onMouseEnter={triggerGlitch}
-      style={{ width: size, height: size }}
+      style={size !== undefined ? { width: size, height: size } : undefined}
       className={['relative select-none overflow-hidden', className]
         .filter(Boolean)
         .join(' ')}

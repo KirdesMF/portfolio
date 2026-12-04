@@ -1,5 +1,5 @@
 import { useHotkey } from '@tanstack/react-hotkeys'
-import { createFileRoute } from '@tanstack/react-router'
+import { Link, createFileRoute } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
 import { useStore } from '@tanstack/react-store'
 import { useEffect, useState } from 'react'
@@ -7,7 +7,6 @@ import { AmbientQuotes } from '../components/AmbientQuotes'
 import { AudioMeterButton } from '../components/AudioMeterButton'
 import { BioScramble } from '../components/BioScramble'
 import { CopyEmailButton } from '../components/CopyEmailButton'
-import { DisabledMenuItem } from '../components/DisabledMenuItem'
 import { GlitchGraffiti } from '../components/GlitchGraffiti'
 import { GpuBackdrop } from '../components/GpuBackdrop'
 import { HeadSprite } from '../components/HeadSprite'
@@ -18,7 +17,7 @@ import { MousePosition } from '../components/MousePosition'
 import { PaletteToggle } from '../components/PaletteToggle'
 import { PlayTransportButton } from '../components/PlayTransportButton'
 import { RasterToggle } from '../components/RasterToggle'
-import { RoleScramble } from '../components/RoleScramble'
+import { RedactedScramble } from '../components/RedactedScramble'
 import { SineWaveButton } from '../components/SineWaveButton'
 import { StatusScramble } from '../components/StatusScramble'
 import { TapeCounter } from '../components/TapeCounter'
@@ -48,6 +47,12 @@ const SOCIAL_LINKS = [
 ] as const
 
 const COORDINATES = '48.0199° N, 3.5130° E'
+const BIRTH_YEAR = 1985
+const BIRTH_MONTH = 10
+const BIRTH_DAY = 8
+const ROLE_MARQUEE_TEXT =
+  'SOFTWARE ENGINEER · DESIGN ENGINEER · FULLSTACK ENGINEER · CREATIVE DEVELOPER · '
+const CHEVRON_SLOTS = Array.from({ length: 18 }, (_, i) => i - 1)
 
 function getConditionLabel(condition: WeatherCondition | null) {
   switch (condition) {
@@ -91,24 +96,32 @@ function CursorToggleButton() {
   )
 }
 
-const getServerYear = createServerFn({ method: 'GET' }).handler(() =>
-  new Date().getFullYear(),
-)
+const getServerDateInfo = createServerFn({ method: 'GET' }).handler(() => {
+  const now = new Date()
+  const year = now.getFullYear()
+  const month = now.getMonth() + 1
+  const day = now.getDate()
+  let age = year - BIRTH_YEAR
+  if (month < BIRTH_MONTH || (month === BIRTH_MONTH && day < BIRTH_DAY)) {
+    age -= 1
+  }
+  return { year, age }
+})
 
 export const Route = createFileRoute('/')({
   loader: async () => {
-    const [weather, year, visits] = await Promise.all([
+    const [weather, dateInfo, visits] = await Promise.all([
       getWeather(),
-      getServerYear(),
+      getServerDateInfo(),
       getVisitCount(),
     ])
-    return { weather, year, visits }
+    return { weather, year: dateInfo.year, age: dateInfo.age, visits }
   },
   component: Home,
 })
 
 function Home() {
-  const { weather, year, visits } = Route.useLoaderData()
+  const { weather, year, age, visits } = Route.useLoaderData()
   const paused = useStore(desktopStore, (s) => s.paused)
   const gpuTextActive = useStore(gpuTextStore, (s) => s.active)
   const hasOpenWidget = useStore(desktopStore, (s) =>
@@ -155,7 +168,7 @@ function Home() {
   }, [paused])
 
   return (
-    <main className="relative flex min-h-dvh flex-col justify-between p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-8">
+    <main className="relative flex min-h-dvh flex-col justify-between p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-8">
       <GpuBackdrop />
       <GlitchGraffiti />
       <MousePosition glitching={glitchSlot === 5} />
@@ -169,16 +182,39 @@ function Home() {
             glitchSlot === 0 ? 'animate-vhs-glitch' : '',
           ].join(' ')}
         >
-          <div className="animate-boil flex flex-col items-start gap-2 text-left sm:gap-3">
-            <div className="flex flex-col items-start gap-0.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-2">
-              <h1 className="text-2xs font-medium uppercase tracking-widest">
-                KIRDES.ME
-              </h1>
-              <RoleScramble />
-            </div>
+          <div className="animate-boil flex flex-col items-start gap-1.5 text-left sm:gap-3">
+            <h1 className="text-hud font-medium uppercase tracking-widest sm:text-xs">
+              <Link
+                to="/"
+                className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch inline-flex items-center gap-2 transition-opacity hover:opacity-80"
+              >
+                <span>KIRDES.ME</span>
+                <span
+                  aria-hidden="true"
+                  className="inline-flex h-2 w-10 shrink-0 overflow-hidden text-accent/85 [mask-image:linear-gradient(90deg,transparent,black_14%,black_86%,transparent)] sm:h-2.5 sm:w-12"
+                >
+                  <svg
+                    viewBox="0 0 80 10"
+                    className="animate-vhs-chevrons h-full w-[200%] shrink-0 will-change-transform"
+                    preserveAspectRatio="none"
+                    fill="currentColor"
+                  >
+                    {CHEVRON_SLOTS.map((i) => {
+                      const x = i * 5
+                      return (
+                        <polygon
+                          key={i}
+                          points={`${x},1 ${x + 3.2},1 ${x + 6.4},5 ${x + 3.2},9 ${x},9 ${x + 3.2},5`}
+                        />
+                      )
+                    })}
+                  </svg>
+                </span>
+              </Link>
+            </h1>
             <nav
               aria-label="Social"
-              className="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs uppercase tracking-wider sm:flex-col sm:items-start sm:gap-1"
+              className="flex flex-col items-start gap-0.5 text-3xs uppercase tracking-wider sm:gap-1 sm:text-2xs"
             >
               {SOCIAL_LINKS.map(({ href, label }) => (
                 <a
@@ -204,14 +240,72 @@ function Home() {
               <CopyEmailButton />
             </nav>
 
-            <nav
-              aria-label="Menu"
-              className="mt-1 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-2xs uppercase tracking-wider sm:mt-3 sm:flex-col sm:items-start sm:gap-1"
-            >
-              <DisabledMenuItem label="ABOUT" />
-              <DisabledMenuItem label="WORKS" />
-              <DisabledMenuItem label="LAB" />
-            </nav>
+            <dl className="mt-0.5 flex flex-col items-start gap-0.5 text-3xs uppercase tracking-wider sm:mt-3 sm:gap-1 sm:text-2xs">
+              <div className="flex flex-wrap items-baseline gap-x-1">
+                <dt className="text-foreground/35">NAME:</dt>
+                <dd className="text-foreground/60">CEDRIC GOURVILLE</dd>
+              </div>
+              <div className="flex items-baseline gap-x-1">
+                <dt className="shrink-0 text-foreground/35">ROLE:</dt>
+                <dd
+                  aria-label="Software Engineer, Design Engineer, Fullstack Engineer, Creative Developer"
+                  className="w-36 overflow-hidden whitespace-nowrap text-foreground/60 [mask-image:linear-gradient(90deg,transparent,black_8%,black_92%,transparent)] sm:w-44"
+                >
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      animationDuration: 'calc(18s / var(--vhs-speed, 1))',
+                    }}
+                    className="animate-vhs-marquee inline-flex w-max will-change-transform"
+                  >
+                    <span className="pr-1">{ROLE_MARQUEE_TEXT}</span>
+                    <span className="pr-1">{ROLE_MARQUEE_TEXT}</span>
+                  </span>
+                </dd>
+              </div>
+              <div className="flex flex-wrap items-baseline gap-x-1">
+                <dt className="text-foreground/35">AGE:</dt>
+                <dd className="tabular-nums text-foreground/60">{age}</dd>
+              </div>
+              <div className="flex flex-wrap items-baseline gap-x-1">
+                <dt className="text-foreground/35">LOCATION:</dt>
+                <dd className="text-foreground/60">FRANCE</dd>
+              </div>
+              <div className="flex flex-wrap items-baseline gap-x-1">
+                <dt className="text-foreground/35">PREVIOUS:</dt>
+                <dd className="text-foreground/60">
+                  FRONTEND AT{' '}
+                  <a
+                    href="https://www.assessfirst.com"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch transition-colors hover:text-foreground"
+                  >
+                    <span className="vhs-strike">ASSESSFIRST</span>
+                  </a>
+                </dd>
+              </div>
+              <div className="flex flex-wrap items-baseline gap-x-1">
+                <dt className="text-foreground/35">EXPLORING:</dt>
+                <dd className="text-foreground/60">
+                  <a
+                    href="https://rive.app"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch transition-colors hover:text-foreground"
+                  >
+                    <span className="vhs-strike">RIVE</span>
+                  </a>{' '}
+                  / GAMING
+                </dd>
+              </div>
+              <div className="flex flex-wrap items-baseline gap-x-1">
+                <dt className="text-foreground/35">BUILDING:</dt>
+                <dd>
+                  <RedactedScramble />
+                </dd>
+              </div>
+            </dl>
           </div>
         </div>
 
@@ -227,7 +321,9 @@ function Home() {
                 <ViewportStats />
               </div>
               <AudioMeterButton />
-              <ZoomControl />
+              <div className="hidden sm:block">
+                <ZoomControl />
+              </div>
               <CursorToggleButton />
             </div>
           </div>
@@ -244,7 +340,7 @@ function Home() {
         {/* Static bio intro: left of the 3D object on desktop, cleanly below on mobile */}
         <div
           className={[
-            'order-2 mt-4 max-w-72 text-center sm:order-1 sm:col-start-1 sm:mt-0 sm:max-w-72 sm:justify-self-end sm:pr-4 sm:text-right',
+            'order-2 mt-3 max-w-60 text-center sm:order-1 sm:col-start-1 sm:mt-0 sm:max-w-72 sm:justify-self-end sm:pr-4 sm:text-right',
             gpuTextActive ? 'opacity-0' : '',
           ].join(' ')}
         >
@@ -254,11 +350,11 @@ function Home() {
         {/* Center 3D object footprint spacer on mobile */}
         <div
           aria-hidden="true"
-          className="order-1 h-[min(22vmin,9.5rem)] w-[min(22vmin,9.5rem)] shrink-0 sm:hidden"
+          className="order-1 h-[min(28vmin,8.5rem)] w-[min(28vmin,8.5rem)] shrink-0 sm:hidden"
         />
 
         {/* Periodic scrambled status: top-right shoulder of the 3D object */}
-        <div className="order-0 mb-2 flex items-start sm:order-2 sm:col-start-3 sm:mb-0 sm:h-[min(20vmin,9.5rem)] sm:justify-self-start sm:pl-4">
+        <div className="order-0 mb-3 flex items-start sm:order-2 sm:col-start-3 sm:mb-0 sm:h-[min(20vmin,9.5rem)] sm:justify-self-start sm:pl-4">
           <StatusScramble />
         </div>
       </div>
@@ -295,14 +391,14 @@ function Home() {
             glitchSlot === 3 ? 'animate-vhs-glitch' : '',
           ].join(' ')}
         >
-          <HeadSprite size={46} className="shrink-0 opacity-75" />
-          <div className="animate-boil flex flex-col items-end gap-0.5 text-right text-2xs uppercase tracking-wider sm:gap-1">
+          <HeadSprite className="h-9 w-9 shrink-0 opacity-75 sm:h-[46px] sm:w-[46px]" />
+          <div className="animate-boil flex flex-col items-end gap-0.5 text-right text-3xs uppercase tracking-wider sm:gap-1 sm:text-2xs">
             <span className="whitespace-nowrap tabular-nums text-foreground/85">
               {getConditionLabel(weather?.condition ?? null)} ·{' '}
               {weather ? `${weather.temperature}°C` : '--°C'}
             </span>
             <LiveClock />
-            <span className="whitespace-nowrap tabular-nums text-foreground/45">
+            <span className="hidden whitespace-nowrap tabular-nums text-foreground/45 sm:inline">
               {COORDINATES}
             </span>
             <span

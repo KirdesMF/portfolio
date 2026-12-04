@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 
-const HINT_TEXT = 'COMING SOON'
-const SCRAMBLE_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ/:·-'
+const SCRAMBLE_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ/:·-*[]'
 const FRAME_MS = 26
 
-interface DisabledMenuItemProps {
-  label: string
+interface RedactedScrambleProps {
+  idleText?: string
+  hoverText?: string
 }
 
-export function DisabledMenuItem({ label }: DisabledMenuItemProps) {
-  const [status, setStatus] = useState('')
-  const statusRef = useRef('')
+export function RedactedScramble({
+  idleText = '*****',
+  hoverText = '[COMING SOON]',
+}: RedactedScrambleProps) {
+  const [display, setDisplay] = useState(idleText)
+  const currentRef = useRef(idleText)
   const intervalRef = useRef<number | null>(null)
 
   const clearTimer = () => {
@@ -26,12 +29,12 @@ export function DisabledMenuItem({ label }: DisabledMenuItemProps) {
     clearTimer()
 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      statusRef.current = target
-      setStatus(target)
+      currentRef.current = target
+      setDisplay(target)
       return
     }
 
-    const startLen = statusRef.current.length
+    const startLen = currentRef.current.length
     const endLen = target.length
     const totalTicks = Math.max(startLen, endLen) + 5
     let tick = 0
@@ -54,29 +57,28 @@ export function DisabledMenuItem({ label }: DisabledMenuItemProps) {
         }
       }
 
-      statusRef.current = next
-      setStatus(next)
+      currentRef.current = next
+      setDisplay(next)
 
       if (tick >= totalTicks) {
         clearTimer()
-        statusRef.current = target
-        setStatus(target)
+        currentRef.current = target
+        setDisplay(target)
       }
     }, FRAME_MS)
   }
 
   return (
-    <a
-      role="link"
-      aria-disabled="true"
-      onMouseEnter={() => scrambleTo(HINT_TEXT)}
-      onMouseLeave={() => scrambleTo('')}
-      className="group flex cursor-not-allowed select-none items-center gap-1.5 uppercase text-foreground/35 transition-colors hover:text-foreground/55"
+    <span
+      tabIndex={0}
+      aria-label={hoverText}
+      onMouseEnter={() => scrambleTo(hoverText)}
+      onMouseLeave={() => scrambleTo(idleText)}
+      onFocus={() => scrambleTo(hoverText)}
+      onBlur={() => scrambleTo(idleText)}
+      className="cursor-default select-none whitespace-nowrap tabular-nums text-foreground/45 transition-colors hover:text-foreground/75 focus-visible:text-foreground/75"
     >
-      <span className="line-through decoration-foreground/35">{label}</span>
-      {status && (
-        <span className="tabular-nums text-foreground/40">[{status}]</span>
-      )}
-    </a>
+      {display}
+    </span>
   )
 }

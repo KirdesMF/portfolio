@@ -11,10 +11,10 @@ const DECODE_HEAD = 4
 
 // 4 completely disjoint inner-orbit CSS Grid zones around the center 3D object
 const QUOTE_SLOTS = [
-  'col-span-12 row-start-2 self-start justify-self-center text-center sm:col-start-2 sm:col-span-4 sm:justify-self-start sm:text-left',
-  'col-span-12 row-start-2 self-start justify-self-center text-center sm:col-start-7 sm:col-span-5 sm:justify-self-end sm:text-right',
-  'col-span-12 row-start-5 self-end justify-self-center text-center sm:col-start-2 sm:col-span-4 sm:justify-self-start sm:text-left',
-  'col-span-12 row-start-5 self-end justify-self-center text-center sm:col-start-7 sm:col-span-5 sm:justify-self-end sm:text-right',
+  'col-span-12 row-start-1 self-start justify-self-center text-center sm:col-start-2 sm:col-span-4 sm:row-start-2 sm:justify-self-start sm:text-left',
+  'col-span-12 row-start-1 self-start justify-self-center text-center sm:col-start-7 sm:col-span-5 sm:row-start-2 sm:justify-self-end sm:text-right',
+  'col-span-12 row-start-6 self-end justify-self-center text-center sm:col-start-2 sm:col-span-4 sm:row-start-5 sm:justify-self-start sm:text-left',
+  'col-span-12 row-start-6 self-end justify-self-center text-center sm:col-start-7 sm:col-span-5 sm:row-start-5 sm:justify-self-end sm:text-right',
 ] as const
 
 const CHANNEL_CONFIGS = [
@@ -146,6 +146,10 @@ export function AmbientQuotes() {
     m.quote_11(),
     m.quote_12(),
     m.quote_13(),
+    '// SOFTWARE ENGINEER',
+    '// DESIGN ENGINEER',
+    '// FULLSTACK ENGINEER',
+    '// CREATIVE DEVELOPER',
   ]
   const quotesRef = useRef(quotes)
   quotesRef.current = quotes
@@ -348,7 +352,7 @@ export function AmbientQuotes() {
     <div
       aria-hidden="true"
       className={[
-        'pointer-events-none absolute inset-0 mx-auto grid w-full max-w-3xl grid-cols-12 grid-rows-6 py-4 sm:py-6',
+        'pointer-events-none absolute inset-0 mx-auto grid w-full max-w-3xl grid-cols-12 grid-rows-6 py-1 sm:py-6',
         gpuActive ? 'opacity-0' : '',
       ].join(' ')}
     >
@@ -363,7 +367,7 @@ export function AmbientQuotes() {
               data-gpu-opacity={isVisible ? '1' : '0'}
               className={[
                 gpuActive ? '' : 'animate-boil',
-                'select-none text-2xs leading-relaxed tabular-nums tracking-wider text-foreground/45 transition-opacity duration-200',
+                'select-none text-3xs leading-relaxed tabular-nums tracking-wider text-foreground/45 transition-opacity duration-200 sm:text-2xs',
                 isVisible ? 'opacity-100' : 'opacity-0',
               ].join(' ')}
             >

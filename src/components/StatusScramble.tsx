@@ -241,7 +241,7 @@ export function StatusScramble() {
         aria-label={`${m.status_open()} — ${m.status_contract()}, ${m.status_remote()}`}
         tabIndex={isVisible ? 0 : -1}
         className={[
-          'hover:animate-vhs-glitch focus-visible:animate-vhs-glitch inline-flex items-start gap-1.5 select-none text-left text-2xs uppercase leading-relaxed tabular-nums tracking-wider text-foreground/60 transition-opacity duration-200 hover:text-foreground',
+          'hover:animate-vhs-glitch focus-visible:animate-vhs-glitch inline-flex items-start gap-1.5 select-none text-left text-3xs uppercase leading-relaxed tabular-nums tracking-wider text-foreground/60 transition-opacity duration-200 hover:text-foreground sm:text-2xs',
           isVisible
             ? 'pointer-events-auto opacity-100'
             : 'pointer-events-none opacity-0',

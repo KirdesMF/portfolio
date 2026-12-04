@@ -499,17 +499,18 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
   var magWarp = vec2f(0.0, 0.0);
   var magRing = 0.0;
   if (magStrength > 0.001) {
-    // Starts tight & localized on press, then expands smoothly up to a cap the longer drag is held
-    let magScale = mix(0.42, 1.32, clamp(magStrength, 0.0, 1.0));
+    // Progresses smoothly from 0 on press up to full charge while held (no initial jump)
+    let ms = clamp(magStrength, 0.0, 1.0);
+    let magScale = max(0.001, 1.32 * pow(ms, 0.72));
     let scaledDist = magDist / magScale;
-    magField = exp(-scaledDist * scaledDist * 11.5) * (0.38 + 0.62 * magStrength);
+    magField = exp(-scaledDist * scaledDist * 11.5) * ms;
     let poleSmooth = smoothstep(0.0, 0.055 * magScale, magDist);
     // Lorentz pull + subtle vortex twist around the magnet pole
-    magWarp = (-magDir * (0.085 + 0.055 * magStrength) + magTang * (0.045 + 0.03 * magStrength)) * magField * poleSmooth;
-    // Crisp magnetic field ring that swells with charge
-    let ringRadius = mix(0.038, 0.135, magStrength) + 0.01 * magScale * sin(time * 7.0);
+    magWarp = (-magDir * mix(0.05, 0.14, ms) + magTang * mix(0.025, 0.075, ms)) * magField * poleSmooth;
+    // Crisp magnetic field ring that expands smoothly from 0 with charge
+    let ringRadius = 0.135 * ms + 0.01 * magScale * sin(time * 7.0);
     let ringDelta = magDist - ringRadius;
-    magRing = exp(-ringDelta * ringDelta * (520.0 / (magScale * magScale))) * (0.45 + 0.55 * magStrength);
+    magRing = exp(-ringDelta * ringDelta * (520.0 / (magScale * magScale))) * ms;
   }
 
   var degRing = 0.0;
@@ -1037,12 +1038,13 @@ export function GpuBackdrop() {
         let degaussPower = 0
 
         const readZoom = () => {
+          if (width < 640) return 0.4
           const z = Number(document.documentElement.dataset.vhsZoom)
           return Number.isFinite(z) && z > 0 ? z : 1
         }
         let targetZoom = readZoom()
         let introZooming = !reducedMotion.matches && !paused
-        let zoom = introZooming ? 0.4 : targetZoom
+        let zoom = introZooming ? Math.min(0.4, targetZoom * 0.6) : targetZoom
 
         let simTime = 0
         let lastNow = performance.now()
@@ -1160,9 +1162,10 @@ export function GpuBackdrop() {
             foldDirX = velX / speedMag
             foldDirY = velY / speedMag
           }
-          // Active even on gentle glides, swelling dramatically on fast swipes (paused while holding magnet)
+          // Active only on real pointer movement (never during autonomous idle eyeball glances or hold-magnet)
           const normSpeed = Math.min(1, Math.max(0, (speedMag - 0.04) / 1.45))
-          const targetFold = magnetActive ? 0 : Math.pow(normSpeed, 0.72)
+          const targetFold =
+            magnetActive || idleTime > 0.35 ? 0 : Math.pow(normSpeed, 0.72)
           const foldRate = targetFold > foldEnergy ? 11 : 3.2
           foldEnergy += (targetFold - foldEnergy) * Math.min(1, dt * foldRate)
           if (foldEnergy < 0.002) foldEnergy = 0
@@ -1203,15 +1206,11 @@ export function GpuBackdrop() {
           if (magnetActive) {
             magnetX += (magnetTargetX - magnetX) * Math.min(1, dt * 18)
             magnetY += (magnetTargetY - magnetY) * Math.min(1, dt * 18)
-            // Instant small tactile kick on press, then builds smoothly toward cap (1.0) while held
-            if (magnetStrength < 0.18) {
-              magnetStrength = Math.min(0.18, magnetStrength + dt * 6.5)
-            } else {
-              magnetStrength = Math.min(
-                1,
-                magnetStrength + dt * (0.48 * (1.15 - magnetStrength)),
-              )
-            }
+            // Smooth continuous charge from 0 up to cap (1.0) while held
+            magnetStrength = Math.min(
+              1,
+              magnetStrength + dt * (0.58 * (1.12 - magnetStrength)),
+            )
           } else if (magnetStrength > 0) {
             magnetStrength = Math.max(0, magnetStrength - dt * 8.5)
           }
@@ -1257,6 +1256,8 @@ export function GpuBackdrop() {
         const resize = () => {
           width = window.innerWidth
           height = window.innerHeight
+          targetZoom = readZoom()
+          if (!shouldRunLoop()) zoom = targetZoom
           dpr = Math.min(window.devicePixelRatio || 1, 1.5)
           canvas.width = Math.max(1, Math.round(width * dpr))
           canvas.height = Math.max(1, Math.round(height * dpr))
@@ -1339,7 +1340,7 @@ export function GpuBackdrop() {
           if (!magnetActive) return
           const heldMs = performance.now() - magnetDownTime
           const shouldDegauss =
-            magnetStrength > 0.14 && (magnetMoved || heldMs > 160)
+            magnetStrength > 0.08 && (magnetMoved || heldMs > 160)
           if (magnetMoved || heldMs > 220) {
             suppressNextClick = true
           }

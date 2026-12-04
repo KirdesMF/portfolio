@@ -108,7 +108,7 @@ export function BioScramble() {
         data-gpu-text="block"
         className={[
           gpuActive ? '' : 'animate-boil',
-          'select-none text-xs uppercase leading-relaxed tracking-wider text-foreground/65',
+          'select-none text-2xs uppercase leading-relaxed tracking-wider text-foreground/65 sm:text-xs',
         ].join(' ')}
       >
         {display}

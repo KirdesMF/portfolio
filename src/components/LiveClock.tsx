@@ -42,7 +42,8 @@ export function LiveClock() {
 
   return (
     <span className="whitespace-nowrap tabular-nums text-foreground/70">
-      D{dateStr} / T{time} <span className="text-foreground/45">PARIS</span>
+      D{dateStr} / T{time}
+      <span className="hidden text-foreground/45 sm:inline"> PARIS</span>
     </span>
   )
 }
