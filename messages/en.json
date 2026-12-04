@@ -24,5 +24,21 @@
   "settings_label": "Settings",
   "accent_label": "Accent",
   "intro_enter": "press play to enter",
-  "intro_play_aria": "Play and enter"
+  "intro_play_aria": "Play and enter",
+  "status_open": "OPEN TO WORK",
+  "status_contract": "FREELANCE / FULL-TIME",
+  "status_remote": "REMOTE",
+  "bio_intro": "Design-minded software engineer based in France. Crafting fullstack web & mobile apps with mindful, interactive motion.",
+  "quote_1": "LESS NOISE,\nMORE SIGNAL.",
+  "quote_2": "MOTION IS MEANING,\nNOT DECORATION.",
+  "quote_3": "DETAILS ARE NOT THE DETAILS.\nTHEY MAKE THE DESIGN.",
+  "quote_4": "SIMPLICITY IS\nTHE HARDEST FEATURE.",
+  "quote_5": "BUILD THINGS\nTHAT FEEL ALIVE.",
+  "quote_6": "CRAFT LIVES IN\nTHE QUIET CORNERS.",
+  "quote_7": "DESIGN IS HOW IT WORKS,\nNOT JUST HOW IT LOOKS.",
+  "quote_8": "GOOD SOFTWARE FEELS\nLIKE AN INSTRUMENT.",
+  "quote_9": "FAST IS A FEATURE.\nFLUID IS A FEELING.",
+  "quote_10": "EVERY PIXEL HAS\nA REASON TO EXIST.",
+  "quote_11": "SHIP WITH CARE.\nPOLISH WITH OBSESSION.",
+  "quote_12": "QUIET INTERFACES\nSPEAK THE LOUDEST."
 }

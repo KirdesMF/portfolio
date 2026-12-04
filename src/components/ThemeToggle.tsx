@@ -51,7 +51,7 @@ export function ThemeToggle() {
       role="group"
       aria-label={m.theme_label()}
       aria-keyshortcuts="m"
-      className="group flex flex-wrap items-center gap-x-2 gap-y-0.5 text-hud uppercase tracking-wider sm:gap-3 sm:text-xs"
+      className="group flex flex-wrap items-center gap-x-2 gap-y-0.5 text-2xs uppercase tracking-wider sm:gap-3"
     >
       {themes.map(({ value, label }) => {
         const isActive = activeTheme === value

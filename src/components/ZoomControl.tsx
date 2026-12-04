@@ -44,7 +44,7 @@ export function ZoomControl() {
     <div
       role="group"
       aria-label="Background zoom"
-      className="flex select-none items-center gap-1.5 text-hud uppercase tabular-nums tracking-wider text-foreground/45"
+      className="flex select-none items-center gap-1.5 text-2xs uppercase tabular-nums tracking-wider text-foreground/45"
     >
       <span className="mr-0.5 text-foreground/35">ZOOM</span>
       <button

@@ -37,7 +37,7 @@ export function MusicHudLine() {
 
   return (
     <div
-      className="flex items-center justify-start gap-1 whitespace-nowrap text-2xs uppercase tabular-nums tracking-wider sm:text-xs"
+      className="flex items-center justify-start gap-1 whitespace-nowrap text-2xs uppercase tabular-nums tracking-wider"
       role="region"
       aria-label="Music player"
     >
@@ -55,7 +55,7 @@ export function MusicHudLine() {
         aria-label={`${isPlaying ? 'Pause' : 'Play'} ${track.title}`}
         onClick={toggleMusic}
         className={[
-          'hover:animate-vhs-glitch focus-visible:animate-vhs-glitch inline-block w-3 cursor-pointer text-center text-3xs transition-colors hover:text-foreground sm:text-2xs',
+          'hover:animate-vhs-glitch focus-visible:animate-vhs-glitch inline-block w-3 cursor-pointer text-center text-3xs transition-colors hover:text-foreground',
           isPlaying ? 'text-foreground/80' : 'text-foreground/55',
         ].join(' ')}
       >

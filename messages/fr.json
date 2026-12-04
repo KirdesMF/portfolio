@@ -24,5 +24,21 @@
   "settings_label": "Paramètres",
   "accent_label": "Accent",
   "intro_enter": "appuyer pour entrer",
-  "intro_play_aria": "Lire et entrer"
+  "intro_play_aria": "Lire et entrer",
+  "status_open": "DISPONIBLE",
+  "status_contract": "FREELANCE / CDI",
+  "status_remote": "REMOTE",
+  "bio_intro": "Ingénieur logiciel basé en France. Je conçois des apps web & mobiles fullstack avec un motion soigné et interactif.",
+  "quote_1": "MOINS DE BRUIT,\nPLUS DE SIGNAL.",
+  "quote_2": "LE MOUVEMENT EST SENS,\nPAS DÉCORATION.",
+  "quote_3": "LES DÉTAILS NE SONT PAS DES DÉTAILS.\nILS FONT LE DESIGN.",
+  "quote_4": "LA SIMPLICITÉ EST\nLA FEATURE LA PLUS DIFFICILE.",
+  "quote_5": "CRÉER DES INTERFACES\nQUI SEMBLENT VIVANTES.",
+  "quote_6": "LE SOIN SE CACHE DANS\nLES DÉTAILS SILENCIEUX.",
+  "quote_7": "LE DESIGN EST COMMENT ÇA MARCHE,\nPAS SEULEMENT SON APPARENCE.",
+  "quote_8": "UN BON LOGICIEL SE JOUE\nCOMME UN INSTRUMENT.",
+  "quote_9": "LA VITESSE EST UNE FEATURE.\nLA FLUIDITÉ EST UN RESSENTI.",
+  "quote_10": "CHAQUE PIXEL A\nUNE RAISON D'EXISTER.",
+  "quote_11": "LIVRER AVEC SOIN.\nPEAUFINER AVEC OBSESSION.",
+  "quote_12": "LES INTERFACES CALMES\nPARLENT LE PLUS FORT."
 }

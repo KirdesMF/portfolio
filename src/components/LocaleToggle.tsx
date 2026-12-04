@@ -22,7 +22,7 @@ export function LocaleToggle() {
       role="group"
       aria-label={m.language_label()}
       aria-keyshortcuts="l"
-      className="group flex items-center gap-2.5 text-hud uppercase tracking-wider sm:gap-3 sm:text-xs"
+      className="group flex items-center gap-2.5 text-2xs uppercase tracking-wider sm:gap-3"
     >
       {ORDERED_LOCALES.map((locale) => {
         const isActive = currentLocale === locale

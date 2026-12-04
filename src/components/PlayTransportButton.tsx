@@ -60,7 +60,7 @@ export function PlayTransportButton() {
       type="button"
       aria-pressed={paused}
       onClick={togglePaused}
-      className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer text-xs uppercase tabular-nums tracking-widest text-foreground/75 transition-colors hover:text-foreground"
+      className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer text-2xs uppercase tabular-nums tracking-widest text-foreground/75 transition-colors hover:text-foreground"
     >
       {playWord} {paused ? '❚❚' : speed > 1 ? '▶▶' : '▶'}{' '}
       <span className="ml-1.5 text-foreground/45">

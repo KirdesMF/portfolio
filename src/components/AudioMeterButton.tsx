@@ -158,7 +158,7 @@ export function AudioMeterButton() {
       type="button"
       aria-label={`Sound effects: ${mode}`}
       onClick={cycleAudioMode}
-      className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch flex cursor-pointer select-none items-center gap-1.5 text-hud uppercase tabular-nums tracking-wider text-foreground/45 transition-colors hover:text-foreground"
+      className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch flex cursor-pointer select-none items-center gap-1.5 text-2xs uppercase tabular-nums tracking-wider text-foreground/45 transition-colors hover:text-foreground"
     >
       <span className="text-foreground/35">SFX</span>
       <span

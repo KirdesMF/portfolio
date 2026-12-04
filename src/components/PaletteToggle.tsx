@@ -46,7 +46,7 @@ export function PaletteToggle() {
       onClick={() => void handleCycle()}
       aria-label={`${m.theme_label()}: ${activePalette}`}
       aria-keyshortcuts="t"
-      className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch flex cursor-pointer items-center gap-1.5 text-hud uppercase tracking-wider text-foreground/75 transition-colors hover:text-foreground sm:gap-2 sm:text-xs"
+      className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch flex cursor-pointer items-center gap-1.5 text-2xs uppercase tracking-wider text-foreground/75 transition-colors hover:text-foreground sm:gap-2"
     >
       <span>{m.theme_label()}</span>
       <span className="text-foreground/45">{activePalette}</span>

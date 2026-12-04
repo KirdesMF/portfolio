@@ -313,6 +313,10 @@ html[data-palette='prism'] {
     -0.75px 0 0 color-mix(in oklch, var(--vhs-chroma-red) 16%, transparent);
 }
 
+@utility vertical-rl {
+  writing-mode: vertical-rl;
+}
+
 @utility vhs-strike {
   position: relative;
   display: inline-block;

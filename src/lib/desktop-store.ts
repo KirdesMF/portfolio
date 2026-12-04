@@ -3,7 +3,7 @@ import { MUSIC_TRACKS, vhsAudio } from './vhs-audio'
 import { clearVhsSignal } from './vhs-signal'
 import type { VhsAudioMode } from './vhs-audio'
 
-export type WidgetId = 'bio' | 'status' | 'osc' | 'wx' | 'lab' | 'work'
+export type WidgetId = 'osc' | 'lab' | 'work'
 
 export const ARTIFACT_NAMES = [
   'planet',
@@ -39,24 +39,18 @@ export interface DesktopState {
 
 const INITIAL_STATE: DesktopState = {
   widgets: {
-    bio: true,
-    status: true,
     osc: false,
-    wx: false,
     lab: false,
     work: false,
   },
   minimized: {
-    bio: false,
-    status: false,
     osc: false,
-    wx: false,
     lab: false,
     work: false,
   },
-  focusedWidget: 'bio',
+  focusedWidget: 'osc',
   isMobile: false,
-  mobileExpanded: 'bio',
+  mobileExpanded: null,
   paused: false,
   speed: 1,
   zoom: 1,
@@ -69,14 +63,7 @@ const INITIAL_STATE: DesktopState = {
 
 export const desktopStore = new Store<DesktopState>(INITIAL_STATE)
 
-const WIDGET_ORDER: ReadonlyArray<WidgetId> = [
-  'bio',
-  'status',
-  'osc',
-  'wx',
-  'lab',
-  'work',
-]
+const WIDGET_ORDER: ReadonlyArray<WidgetId> = ['osc', 'lab', 'work']
 
 export function selectWidgetExpanded(state: DesktopState, id: WidgetId) {
   if (!state.widgets[id]) return false
@@ -295,11 +282,9 @@ export function initDesktopDom() {
   const syncMobile = (mobile: boolean, isInitial: boolean) => {
     desktopStore.setState((state) => {
       if (isInitial && mobile) {
-        // Start with BIO and STATUS closed on mobile so the eyeball & HUD aren't buried on first visit
         return {
           ...state,
           isMobile: true,
-          widgets: { ...state.widgets, bio: false, status: false },
           mobileExpanded: null,
         }
       }

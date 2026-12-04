@@ -1,17 +1,9 @@
 import { useStore } from '@tanstack/react-store'
 import { desktopStore } from '../lib/desktop-store'
-import { AboutWidget } from './AboutWidget'
 import { ComingSoonWidget } from './ComingSoonWidget'
 import { OscilloscopeWidget } from './OscilloscopeWidget'
-import { StatusWidget } from './StatusWidget'
-import { WeatherWidget } from './WeatherWidget'
-import type { WeatherData } from '../lib/weather'
 
-interface WidgetDockProps {
-  weather: WeatherData | null
-}
-
-export function WidgetDock({ weather }: WidgetDockProps) {
+export function WidgetDock() {
   const isMobile = useStore(desktopStore, (s) => s.isMobile)
   const hasOpen = useStore(desktopStore, (s) =>
     Object.values(s.widgets).some(Boolean),
@@ -20,9 +12,6 @@ export function WidgetDock({ weather }: WidgetDockProps) {
   const widgets = (
     <>
       <OscilloscopeWidget />
-      <AboutWidget />
-      <StatusWidget />
-      <WeatherWidget weather={weather} />
       <ComingSoonWidget id="lab" title="LAB" />
       <ComingSoonWidget id="work" title="WORK" />
     </>

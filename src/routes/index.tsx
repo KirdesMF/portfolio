@@ -3,11 +3,13 @@ import { createFileRoute } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
 import { useStore } from '@tanstack/react-store'
 import { useEffect, useState } from 'react'
+import { AmbientQuotes } from '../components/AmbientQuotes'
 import { AudioMeterButton } from '../components/AudioMeterButton'
 import { CopyEmailButton } from '../components/CopyEmailButton'
 import { DisabledMenuItem } from '../components/DisabledMenuItem'
 import { GlitchGraffiti } from '../components/GlitchGraffiti'
 import { GpuBackdrop } from '../components/GpuBackdrop'
+import { HeadSprite } from '../components/HeadSprite'
 import { LiveClock } from '../components/LiveClock'
 import { LocaleToggle } from '../components/LocaleToggle'
 import { MousePosition } from '../components/MousePosition'
@@ -16,6 +18,7 @@ import { PaletteToggle } from '../components/PaletteToggle'
 import { PlayTransportButton } from '../components/PlayTransportButton'
 import { RoleScramble } from '../components/RoleScramble'
 import { SineWaveButton } from '../components/SineWaveButton'
+import { StatusScramble } from '../components/StatusScramble'
 import { TapeCounter } from '../components/TapeCounter'
 import { ThemeToggle } from '../components/ThemeToggle'
 import { ViewportStats } from '../components/ViewportStats'
@@ -33,11 +36,11 @@ import {
 import { getVisitCount } from '../lib/visits'
 import { getWeather } from '../lib/weather'
 import { m } from '../paraglide/messages.js'
-import type { WeatherCondition, WeatherData } from '../lib/weather'
+import type { WeatherCondition } from '../lib/weather'
 
 const SOCIAL_LINKS = [
   { href: '/github', label: 'GITHUB' },
-  { href: '/x', label: 'X' },
+  { href: '/x', label: 'X.COM' },
   { href: '/linkedin', label: 'LINKEDIN' },
 ] as const
 
@@ -66,52 +69,6 @@ function getConditionLabel(condition: WeatherCondition | null) {
   }
 }
 
-function BioMenuButton() {
-  const open = useStore(desktopStore, (s) => s.widgets.bio)
-  return (
-    <button
-      type="button"
-      aria-expanded={open}
-      onClick={() => toggleWidget('bio')}
-      className={
-        open
-          ? 'group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer uppercase text-foreground'
-          : 'group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer uppercase text-foreground/55 transition-colors hover:text-foreground'
-      }
-    >
-      <span className="vhs-strike">BIO</span>
-      {open && (
-        <span aria-hidden="true" className="ml-1.5 text-foreground/50">
-          [*]
-        </span>
-      )}
-    </button>
-  )
-}
-
-function StatusMenuButton() {
-  const open = useStore(desktopStore, (s) => s.widgets.status)
-  return (
-    <button
-      type="button"
-      aria-expanded={open}
-      onClick={() => toggleWidget('status')}
-      className={
-        open
-          ? 'group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer uppercase text-foreground'
-          : 'group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer uppercase text-foreground/55 transition-colors hover:text-foreground'
-      }
-    >
-      <span className="vhs-strike">STATUS</span>
-      {open && (
-        <span aria-hidden="true" className="ml-1.5 text-foreground/50">
-          [*]
-        </span>
-      )}
-    </button>
-  )
-}
-
 function ComingSoonMenuButton({
   id,
   label,
@@ -136,39 +93,13 @@ function CursorToggleButton() {
       type="button"
       aria-pressed={showMousePos}
       onClick={toggleMousePos}
-      className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch hidden cursor-pointer select-none items-center gap-1.5 text-hud uppercase tabular-nums tracking-wider text-foreground/45 transition-colors hover:text-foreground pointer-fine:flex"
+      className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch hidden cursor-pointer select-none items-center gap-1.5 text-2xs uppercase tabular-nums tracking-wider text-foreground/45 transition-colors hover:text-foreground pointer-fine:flex"
     >
       <span className="text-foreground/35">CURSOR</span>
       <span
         className={showMousePos ? 'text-foreground/65' : 'text-foreground/30'}
       >
         {showMousePos ? 'ON' : 'OFF'}
-      </span>
-    </button>
-  )
-}
-
-function WeatherToggleButton({ weather }: { weather: WeatherData | null }) {
-  const open = useStore(desktopStore, (s) => s.widgets.wx)
-  const conditionLabel = getConditionLabel(weather?.condition ?? null)
-  return (
-    <button
-      type="button"
-      aria-expanded={open}
-      onClick={() => toggleWidget('wx')}
-      className={
-        open
-          ? 'group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer tabular-nums uppercase text-foreground'
-          : 'group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer tabular-nums uppercase text-foreground/85 transition-colors hover:text-foreground'
-      }
-    >
-      {open && (
-        <span aria-hidden="true" className="mr-1.5 text-foreground/50">
-          [*]
-        </span>
-      )}
-      <span>
-        {conditionLabel} · {weather ? `${weather.temperature}°C` : '--°C'}
       </span>
     </button>
   )
@@ -241,7 +172,7 @@ function Home() {
       <GpuBackdrop />
       <GlitchGraffiti />
       <MousePosition glitching={glitchSlot === 5} />
-      <WidgetDock weather={weather} />
+      <WidgetDock />
 
       {/* Top row: title + socials left, status counter + viewport stats + artifact right */}
       <header className="animate-vhs-cut-in relative z-10 flex items-start justify-between gap-3">
@@ -253,14 +184,14 @@ function Home() {
         >
           <div className="animate-boil flex flex-col items-start gap-2 text-left sm:gap-3">
             <div className="flex flex-col items-start gap-0.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-2">
-              <h1 className="text-sm font-medium uppercase tracking-widest">
+              <h1 className="text-2xs font-medium uppercase tracking-widest">
                 KIRDES.ME
               </h1>
               <RoleScramble />
             </div>
             <nav
               aria-label="Social"
-              className="flex flex-wrap items-center gap-x-3 gap-y-1 text-hud uppercase tracking-wider sm:flex-col sm:items-start sm:gap-1 sm:text-xs"
+              className="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs uppercase tracking-wider sm:flex-col sm:items-start sm:gap-1"
             >
               {SOCIAL_LINKS.map(({ href, label }) => (
                 <a
@@ -288,10 +219,8 @@ function Home() {
 
             <nav
               aria-label="Menu"
-              className="mt-1 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-hud uppercase tracking-wider sm:mt-3 sm:flex-col sm:items-start sm:gap-1 sm:text-xs"
+              className="mt-1 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-2xs uppercase tracking-wider sm:mt-3 sm:flex-col sm:items-start sm:gap-1"
             >
-              <BioMenuButton />
-              <StatusMenuButton />
               <ComingSoonMenuButton id="lab" label="LAB" />
               <ComingSoonMenuButton id="work" label="WORK" />
             </nav>
@@ -320,6 +249,36 @@ function Home() {
         </div>
       </header>
 
+      {/* Center stage: pure CSS Grid anchored around the 3D object's center footprint */}
+      <div className="pointer-events-none relative z-10 flex w-full flex-1 flex-col items-center justify-center sm:grid sm:grid-cols-[1fr_min(20vmin,9.5rem)_1fr] sm:items-center">
+        <AmbientQuotes />
+
+        {/* Static bio intro: left of the 3D object on desktop, cleanly below on mobile */}
+        <div className="order-2 mt-4 max-w-72 text-center sm:order-1 sm:col-start-1 sm:mt-0 sm:max-w-72 sm:justify-self-end sm:pr-4 sm:text-right">
+          <p className="animate-boil select-none text-xs uppercase leading-relaxed tracking-wider text-foreground/65">
+            {m.bio_intro()}
+          </p>
+        </div>
+
+        {/* Center 3D object footprint spacer on mobile */}
+        <div
+          aria-hidden="true"
+          className="order-1 h-[min(22vmin,9.5rem)] w-[min(22vmin,9.5rem)] shrink-0 sm:hidden"
+        />
+
+        {/* Periodic scrambled status: top-right shoulder of the 3D object */}
+        <div className="order-0 mb-2 flex items-start sm:order-2 sm:col-start-3 sm:mb-0 sm:h-[min(20vmin,9.5rem)] sm:justify-self-start sm:pl-4">
+          <StatusScramble />
+        </div>
+      </div>
+
+      {/* Right-edge vertical copyright */}
+      <aside className="animate-vhs-cut-in pointer-events-none fixed top-1/2 right-2 z-10 -translate-y-1/2 sm:right-3">
+        <span className="animate-boil vertical-rl block rotate-180 whitespace-nowrap text-3xs uppercase tabular-nums tracking-widest text-foreground/40">
+          © {year} CEDRIC GOURVILLE
+        </span>
+      </aside>
+
       {/* Bottom row: left music & preferences, right live info */}
       <footer className="animate-vhs-cut-in relative z-10 flex items-end justify-between gap-3 sm:gap-6">
         <div
@@ -328,9 +287,9 @@ function Home() {
             glitchSlot === 2 ? 'animate-vhs-glitch' : '',
           ].join(' ')}
         >
-          <div className="animate-boil flex flex-col items-start gap-1 sm:gap-1.5">
+          <div className="animate-boil flex flex-col items-start gap-0.5 sm:gap-1">
             <MusicHudLine />
-            <div className="mt-1 flex flex-col items-start gap-1 sm:mt-1.5 sm:gap-1.5">
+            <div className="mt-0.5 flex flex-col items-start gap-0.5 sm:mt-1 sm:gap-1">
               <LocaleToggle />
               <ThemeToggle />
               <PaletteToggle />
@@ -340,14 +299,16 @@ function Home() {
 
         <div
           className={[
-            'shrink-0',
+            'flex shrink-0 flex-col items-end gap-1.5 sm:gap-2',
             glitchSlot === 3 ? 'animate-vhs-glitch' : '',
           ].join(' ')}
         >
-          <div className="animate-boil flex flex-col items-end gap-0.5 text-right text-2xs uppercase tracking-wider sm:gap-1 sm:text-xs">
-            <div className="text-hud sm:text-xs">
-              <WeatherToggleButton weather={weather} />
-            </div>
+          <HeadSprite size={46} className="shrink-0 opacity-75" />
+          <div className="animate-boil flex flex-col items-end gap-0.5 text-right text-2xs uppercase tracking-wider sm:gap-1">
+            <span className="whitespace-nowrap tabular-nums text-foreground/85">
+              {getConditionLabel(weather?.condition ?? null)} ·{' '}
+              {weather ? `${weather.temperature}°C` : '--°C'}
+            </span>
             <LiveClock />
             <span className="whitespace-nowrap tabular-nums text-foreground/45">
               {COORDINATES}
@@ -358,9 +319,6 @@ function Home() {
             >
               <span className="mr-1.5 text-foreground/30">VISITS</span>
               {String(visits).padStart(5, '0')}
-            </span>
-            <span className="whitespace-nowrap tabular-nums text-foreground/45">
-              © {year} CEDRIC GOURVILLE
             </span>
           </div>
         </div>

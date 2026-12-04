@@ -201,7 +201,7 @@ export function MousePosition({ glitching = false }: { glitching?: boolean }) {
       ref={containerRef}
       aria-hidden="true"
       style={{ opacity: 0 }}
-      className="pointer-events-none fixed inset-0 z-30 select-none font-mono text-hud leading-none text-foreground/45 transition-opacity duration-150"
+      className="pointer-events-none fixed inset-0 z-30 select-none font-mono text-2xs leading-none text-foreground/45 transition-opacity duration-150"
     >
       <div
         ref={leftRef}
