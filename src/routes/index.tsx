@@ -382,6 +382,27 @@ function Home() {
               <PaletteToggle />
               <RasterToggle />
             </div>
+            <span
+              aria-hidden="true"
+              className="mt-1 inline-flex h-2 w-16 shrink-0 overflow-hidden text-foreground/35 [mask-image:linear-gradient(90deg,transparent,black_12%,black_88%,transparent)] sm:mt-1.5 sm:h-2.5 sm:w-20"
+            >
+              <svg
+                viewBox="0 0 80 10"
+                className="animate-vhs-chevrons h-full w-[200%] shrink-0 will-change-transform"
+                preserveAspectRatio="none"
+                fill="currentColor"
+              >
+                {CHEVRON_SLOTS.map((i) => {
+                  const x = i * 5
+                  return (
+                    <polygon
+                      key={i}
+                      points={`${x + 2.6},1 ${x + 5.6},1 ${x + 3},9 ${x},9`}
+                    />
+                  )
+                })}
+              </svg>
+            </span>
           </div>
         </div>
 

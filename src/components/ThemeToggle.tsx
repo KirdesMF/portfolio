@@ -51,7 +51,7 @@ export function ThemeToggle() {
       role="group"
       aria-label={m.theme_label()}
       aria-keyshortcuts="m"
-      className="group flex flex-wrap items-center gap-x-2 gap-y-0.5 text-2xs uppercase tracking-wider sm:gap-3"
+      className="group/row flex flex-wrap items-center gap-x-2 gap-y-0.5 text-2xs uppercase tracking-wider sm:gap-3"
     >
       {themes.map(({ value, label }) => {
         const isActive = activeTheme === value
@@ -74,7 +74,7 @@ export function ThemeToggle() {
       })}
       <kbd
         aria-hidden="true"
-        className="pointer-events-none hidden select-none font-mono text-foreground/40 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none sm:inline"
+        className="pointer-events-none hidden select-none font-mono text-foreground/40 opacity-0 transition-opacity duration-150 group-hover/row:opacity-100 group-focus-within/row:opacity-100 motion-reduce:transition-none sm:inline"
       >
         [M]
       </kbd>
