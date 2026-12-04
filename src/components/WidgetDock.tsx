@@ -1,6 +1,5 @@
 import { useStore } from '@tanstack/react-store'
 import { desktopStore } from '../lib/desktop-store'
-import { ComingSoonWidget } from './ComingSoonWidget'
 import { OscilloscopeWidget } from './OscilloscopeWidget'
 
 export function WidgetDock() {
@@ -9,13 +8,7 @@ export function WidgetDock() {
     Object.values(s.widgets).some(Boolean),
   )
 
-  const widgets = (
-    <>
-      <OscilloscopeWidget />
-      <ComingSoonWidget id="lab" title="LAB" />
-      <ComingSoonWidget id="work" title="WORK" />
-    </>
-  )
+  const widgets = <OscilloscopeWidget />
 
   if (!isMobile) {
     return widgets

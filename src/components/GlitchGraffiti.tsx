@@ -1,4 +1,6 @@
+import { useStore } from '@tanstack/react-store'
 import { useEffect, useState } from 'react'
+import { gpuTextStore, setGpuGraffitiFlashes } from '../lib/gpu-text-layer'
 import { readVhsSignal } from '../lib/vhs-signal'
 
 interface GraffitiFlash {
@@ -10,6 +12,7 @@ interface GraffitiFlash {
   scale: number
   opacity: number
   delayMs: number
+  startedAt: number
 }
 
 // Open mid-ground zones that avoid the 4 HUD corners and the center moon
@@ -241,6 +244,7 @@ function shuffleIndices(len: number) {
 }
 
 export function GlitchGraffiti() {
+  const gpuActive = useStore(gpuTextStore, (s) => s.active)
   const [flashes, setFlashes] = useState<Array<GraffitiFlash>>([])
 
   useEffect(() => {
@@ -268,6 +272,7 @@ export function GlitchGraffiti() {
 
       const next: Array<GraffitiFlash> = []
       let maxDelay = 0
+      const startedAt = performance.now()
 
       for (let i = 0; i < count; i++) {
         const zone = SAFE_ZONES[zoneOrder[i % zoneOrder.length]]
@@ -283,14 +288,17 @@ export function GlitchGraffiti() {
           scale: randRange(0.82, 1.08),
           opacity: randRange(0.46, 0.64),
           delayMs,
+          startedAt,
         })
       }
 
       setFlashes(next)
+      setGpuGraffitiFlashes(next)
 
       window.clearTimeout(clearId)
       clearId = window.setTimeout(() => {
         setFlashes([])
+        setGpuGraffitiFlashes([])
       }, 620 + maxDelay)
     }
 
@@ -316,6 +324,7 @@ export function GlitchGraffiti() {
     const onPauseChange = () => {
       if (document.documentElement.dataset.vhs === 'paused') {
         setFlashes([])
+        setGpuGraffitiFlashes([])
       }
     }
 
@@ -333,10 +342,11 @@ export function GlitchGraffiti() {
       window.clearTimeout(clearId)
       window.removeEventListener('vhs:burst', onBurst)
       observer.disconnect()
+      setGpuGraffitiFlashes([])
     }
   }, [])
 
-  if (flashes.length === 0) return null
+  if (gpuActive || flashes.length === 0) return null
 
   return (
     <>

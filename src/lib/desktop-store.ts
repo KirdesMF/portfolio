@@ -3,7 +3,7 @@ import { MUSIC_TRACKS, vhsAudio } from './vhs-audio'
 import { clearVhsSignal } from './vhs-signal'
 import type { VhsAudioMode } from './vhs-audio'
 
-export type WidgetId = 'osc' | 'lab' | 'work'
+export type WidgetId = 'osc'
 
 export const ARTIFACT_NAMES = [
   'planet',
@@ -24,7 +24,7 @@ export const ZOOM_STEP = 0.2
 export interface DesktopState {
   widgets: Record<WidgetId, boolean>
   minimized: Record<WidgetId, boolean>
-  focusedWidget: WidgetId
+  focusedWidget: WidgetId | null
   isMobile: boolean
   mobileExpanded: WidgetId | null
   paused: boolean
@@ -40,15 +40,11 @@ export interface DesktopState {
 const INITIAL_STATE: DesktopState = {
   widgets: {
     osc: false,
-    lab: false,
-    work: false,
   },
   minimized: {
     osc: false,
-    lab: false,
-    work: false,
   },
-  focusedWidget: 'osc',
+  focusedWidget: null,
   isMobile: false,
   mobileExpanded: null,
   paused: false,
@@ -63,7 +59,7 @@ const INITIAL_STATE: DesktopState = {
 
 export const desktopStore = new Store<DesktopState>(INITIAL_STATE)
 
-const WIDGET_ORDER: ReadonlyArray<WidgetId> = ['osc', 'lab', 'work']
+const WIDGET_ORDER: ReadonlyArray<WidgetId> = ['osc']
 
 export function selectWidgetExpanded(state: DesktopState, id: WidgetId) {
   if (!state.widgets[id]) return false
@@ -84,54 +80,39 @@ export function toggleWidget(id: WidgetId) {
     const minimized = nextOpen
       ? { ...state.minimized, [id]: false }
       : state.minimized
-    let focusedWidget = state.focusedWidget
-    let mobileExpanded = state.mobileExpanded
 
-    if (nextOpen) {
-      focusedWidget = id
-      mobileExpanded = id
-    } else {
-      const fallback = WIDGET_ORDER.find((k) => k !== id && widgets[k])
-      if (focusedWidget === id && fallback) {
-        focusedWidget = fallback
-      }
-      if (mobileExpanded === id) {
-        mobileExpanded = fallback ?? null
-      }
+    return {
+      ...state,
+      widgets,
+      minimized,
+      focusedWidget: nextOpen ? id : null,
+      mobileExpanded: nextOpen ? id : null,
     }
-
-    return { ...state, widgets, minimized, focusedWidget, mobileExpanded }
   })
 
-  if (id === 'osc') vhsAudio.setScopeOpen(nextOpen)
+  vhsAudio.setScopeOpen(nextOpen)
 }
 
 export function closeWidget(id: WidgetId) {
   if (!desktopStore.state.widgets[id]) return
   vhsAudio.playWidget(false)
 
-  desktopStore.setState((state) => {
-    const widgets = { ...state.widgets, [id]: false }
-    const fallback = WIDGET_ORDER.find((k) => k !== id && widgets[k])
-    let focusedWidget = state.focusedWidget
-    let mobileExpanded = state.mobileExpanded
-    if (focusedWidget === id && fallback) {
-      focusedWidget = fallback
-    }
-    if (mobileExpanded === id) {
-      mobileExpanded = fallback ?? null
-    }
-    return { ...state, widgets, focusedWidget, mobileExpanded }
-  })
+  desktopStore.setState((state) => ({
+    ...state,
+    widgets: { ...state.widgets, [id]: false },
+    focusedWidget: state.focusedWidget === id ? null : state.focusedWidget,
+    mobileExpanded: state.mobileExpanded === id ? null : state.mobileExpanded,
+  }))
 
-  if (id === 'osc') vhsAudio.setScopeOpen(false)
+  vhsAudio.setScopeOpen(false)
 }
 
 export function closeFocusedWidget() {
   const state = desktopStore.state
-  const target = state.widgets[state.focusedWidget]
-    ? state.focusedWidget
-    : WIDGET_ORDER.find((k) => state.widgets[k])
+  const target =
+    state.focusedWidget && state.widgets[state.focusedWidget]
+      ? state.focusedWidget
+      : WIDGET_ORDER.find((k) => state.widgets[k])
   if (target) closeWidget(target)
 }
 
@@ -289,9 +270,10 @@ export function initDesktopDom() {
         }
       }
       if (state.isMobile === mobile) return state
-      const fallback = state.widgets[state.focusedWidget]
-        ? state.focusedWidget
-        : (WIDGET_ORDER.find((k) => state.widgets[k]) ?? null)
+      const fallback =
+        state.focusedWidget && state.widgets[state.focusedWidget]
+          ? state.focusedWidget
+          : (WIDGET_ORDER.find((k) => state.widgets[k]) ?? null)
       return {
         ...state,
         isMobile: mobile,

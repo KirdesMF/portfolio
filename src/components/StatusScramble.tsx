@@ -1,6 +1,7 @@
 import { useStore } from '@tanstack/react-store'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { desktopStore } from '../lib/desktop-store'
+import { gpuTextStore, notifyGpuTextDirty } from '../lib/gpu-text-layer'
 import { m } from '../paraglide/messages.js'
 
 const SCRAMBLE_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ/:·-'
@@ -12,6 +13,7 @@ const IDLE_JITTER_MS = 5500
 
 export function StatusScramble() {
   const paused = useStore(desktopStore, (s) => s.paused)
+  const gpuActive = useStore(gpuTextStore, (s) => s.active)
   const [display, setDisplay] = useState('')
   const currentRef = useRef('')
   const stepRef = useRef(-1)
@@ -148,12 +150,18 @@ export function StatusScramble() {
     }
   }, [paused, scrambleTo, clearScramble])
 
+  useEffect(() => {
+    notifyGpuTextDirty()
+  }, [display])
+
   const isVisible = display.length > 0
 
   return (
-    <div className="animate-boil min-h-4">
+    <div className={gpuActive ? 'min-h-4 opacity-0' : 'animate-boil min-h-4'}>
       <a
         href="mailto:hello@kirdes.me"
+        data-gpu-text="status"
+        data-gpu-opacity={isVisible ? '1' : '0'}
         aria-label={`${m.status_open()} — ${m.status_contract()}, ${m.status_remote()}`}
         tabIndex={isVisible ? 0 : -1}
         className={[
@@ -164,10 +172,13 @@ export function StatusScramble() {
         ].join(' ')}
       >
         <span
+          data-gpu-dot
           aria-hidden="true"
           className="animate-vhs-rec inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-foreground/75"
         />
-        <span className="whitespace-nowrap">{display}</span>
+        <span data-gpu-line className="whitespace-nowrap">
+          {display}
+        </span>
       </a>
     </div>
   )

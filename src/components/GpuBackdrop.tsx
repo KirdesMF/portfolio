@@ -2,8 +2,14 @@ import { useEffect, useRef } from 'react'
 import tgpu from 'typegpu'
 import * as d from 'typegpu/data'
 import { cycleArtifact, desktopStore } from '../lib/desktop-store'
+import {
+  hasActiveGpuGraffiti,
+  renderGpuTextCanvas,
+  setGpuTextActive,
+  subscribeGpuTextDirty,
+} from '../lib/gpu-text-layer'
 import { vhsAudio } from '../lib/vhs-audio'
-import { readVhsSignal } from '../lib/vhs-signal'
+import { publishMagnetCharge, readVhsSignal } from '../lib/vhs-signal'
 
 const TARGET_FPS = 30
 const FRAME_MS = 1000 / TARGET_FPS
@@ -16,6 +22,7 @@ const BackdropUniforms = d.struct({
   opts: d.vec4f, // isPrism (0 or 1), artifactType (0..4), themeWave (0..1), zoom
   signal: d.vec4f, // freq, amp, noise, audioBass (0..1)
   magnet: d.vec4f, // normX, normY, strength (0..1), degaussPhase (0..1)
+  degauss: d.vec4f, // power (0..1), 0, 0, 0
 })
 
 const SHADER_WGSL = /* wgsl */ `
@@ -27,9 +34,12 @@ struct BackdropUniforms {
   opts: vec4f,
   signal: vec4f,
   magnet: vec4f,
+  degauss: vec4f,
 };
 
 @group(0) @binding(0) var<uniform> u: BackdropUniforms;
+@group(0) @binding(1) var textTex: texture_2d<f32>;
+@group(0) @binding(2) var textSamp: sampler;
 
 struct VertexOut {
   @builtin(position) pos: vec4f,
@@ -375,10 +385,13 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
   let time = u.res.z;
   let isLight = u.res.w;
   let aspect = res.x / max(res.y, 1.0);
+  // Quantized 0.5x CSS-px grid preserves chunky 2x2 Bayer dither blocks while canvas runs at full DPR for crisp text
+  let ditherPix = in.uv * res * 0.5;
 
-  var centered = vec2f((in.uv.x - 0.5) * aspect, in.uv.y - 0.5);
+  let rawCentered = vec2f((in.uv.x - 0.5) * aspect, in.uv.y - 0.5);
+  var centered = rawCentered;
 
-  // VHS horizontal tear bands & dither breakup (canvas runs at 0.5x CSS px = 2x2 dither blocks)
+  // VHS horizontal tear bands & dither breakup
   let sigNoise = max(0.0, u.signal.z - 0.15) * 1.18;
   let gStrength = max(u.glitch.x, sigNoise * 0.48);
   let band1 = smoothstep(0.065 + sigNoise * 0.06, 0.0, abs(in.uv.y - u.glitch.y));
@@ -386,14 +399,14 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
   let bandMask = max(band1, band2) * gStrength;
 
   if (bandMask > 0.01) {
-    let scanRow = floor(in.pos.y / 2.0);
+    let scanRow = floor(ditherPix.y / 2.0);
     let rowRand = hash21(vec2f(scanRow, floor(time * 24.0) + u.glitch.w));
     let tear = (rowRand - 0.5) * 0.18 * bandMask;
     centered.x += tear;
   }
 
   if (sigNoise > 0.08) {
-    let jitterRow = floor(in.pos.y / 2.0);
+    let jitterRow = floor(ditherPix.y / 2.0);
     let jRand = hash21(vec2f(jitterRow, floor(time * 20.0) + 11.7));
     if (jRand > 0.86 - sigNoise * 0.22) {
       centered.x += (jRand - 0.5) * 0.045 * sigNoise;
@@ -434,24 +447,32 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
   var magWarp = vec2f(0.0, 0.0);
   var magRing = 0.0;
   if (magStrength > 0.001) {
-    magField = exp(-magDist * magDist * 8.5) * magStrength;
-    let poleSmooth = smoothstep(0.0, 0.065, magDist);
+    // Starts tight & localized on press, then expands smoothly up to a cap the longer drag is held
+    let magScale = mix(0.42, 1.32, clamp(magStrength, 0.0, 1.0));
+    let scaledDist = magDist / magScale;
+    magField = exp(-scaledDist * scaledDist * 11.5) * (0.38 + 0.62 * magStrength);
+    let poleSmooth = smoothstep(0.0, 0.055 * magScale, magDist);
     // Lorentz pull + subtle vortex twist around the magnet pole
-    magWarp = (-magDir * 0.11 + magTang * 0.06) * magField * poleSmooth;
-    // Crisp magnetic field ring so the effect reads clearly even over sparse background
-    let ringDelta = magDist - (0.085 + 0.015 * sin(time * 7.0));
-    magRing = exp(-ringDelta * ringDelta * 420.0) * magStrength;
+    magWarp = (-magDir * (0.085 + 0.055 * magStrength) + magTang * (0.045 + 0.03 * magStrength)) * magField * poleSmooth;
+    // Crisp magnetic field ring that swells with charge
+    let ringRadius = mix(0.038, 0.135, magStrength) + 0.01 * magScale * sin(time * 7.0);
+    let ringDelta = magDist - ringRadius;
+    magRing = exp(-ringDelta * ringDelta * (520.0 / (magScale * magScale))) * (0.45 + 0.55 * magStrength);
   }
 
   var degRing = 0.0;
   var degWarp = vec2f(0.0, 0.0);
   if (degPhase > 0.001) {
-    let degDecay = (1.0 - degPhase) * (1.0 - degPhase);
-    let degRadius = degPhase * 1.15;
+    let degPower = clamp(u.degauss.x, 0.15, 1.0);
+    let degDecay = (1.0 - degPhase) * (1.0 - degPhase) * mix(0.32, 1.35, degPower);
+    let degRadius = degPhase * mix(0.45, 1.45, degPower);
+    let degSharpness = mix(85.0, 32.0, degPower);
     let dRing = magDist - degRadius;
-    degRing = exp(-dRing * dRing * 48.0) * degDecay;
-    let wobble = sin(degPhase * 30.0 - magDist * 14.0) * degDecay;
-    degWarp = magDir * (degRing * 0.065 + wobble * 0.018) + vec2f(wobble * 0.022, 0.0);
+    degRing = exp(-dRing * dRing * degSharpness) * degDecay;
+    let wobble = sin(degPhase * mix(22.0, 34.0, degPower) - magDist * 14.0) * degDecay;
+    degWarp =
+      magDir * (degRing * mix(0.035, 0.095, degPower) + wobble * mix(0.008, 0.028, degPower)) +
+      vec2f(wobble * mix(0.01, 0.032, degPower), 0.0);
   }
 
   let crtWarp = magWarp + degWarp;
@@ -459,7 +480,7 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
   let basePos = warpedCentered + (wakeDir * 0.045 + wakeSwirl * 0.03) * wakeFalloff - wavePush;
 
   let ditherScale = select(1.0, 2.0, bandMask > 0.28 || waveMask > 0.28 || degRing > 0.24);
-  let dither = bayer4(floor(in.pos.xy / ditherScale));
+  let dither = bayer4(floor(ditherPix / ditherScale));
 
   let zoom = max(0.25, u.opts.w);
   let celZoom = pow(zoom, 0.7);
@@ -486,7 +507,7 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
   }
 
   if ((bandMask > 0.12 || inAsciiPatch) && luminance > 0.15) {
-    let pxGrid = floor(in.pos.xy);
+    let pxGrid = floor(ditherPix);
     let cellId = floor(pxGrid / 4.0);
     let localPx = vec2u(pxGrid - cellId * 4.0);
     let cellChance = hash21(cellId + vec2f(3.1, u.glitch.w));
@@ -519,7 +540,7 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
 
   // Lightweight VHS chroma tint on torn band pixels
   if (bandMask > 0.15 && bit > 0.5) {
-    let stripe = hash21(vec2f(floor(in.pos.y / 2.0), u.glitch.w));
+    let stripe = hash21(vec2f(floor(ditherPix.y / 2.0), u.glitch.w));
     if (stripe > 0.65) {
       rgb = mix(rgb, vec3f(0.28, 0.88, 0.96), 0.55 * bandMask);
     } else if (stripe < 0.35) {
@@ -545,7 +566,7 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
   var celSliceTear = 0.0;
 
   if (celGlitch > 0.01) {
-    let strip = floor(in.pos.y / 3.0);
+    let strip = floor(ditherPix.y / 3.0);
     let tick = floor(time * 26.0) + celSeed;
     let sr = hash21(vec2f(strip, tick));
     if (sr > 0.32) {
@@ -554,7 +575,7 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
     }
   }
 
-  let celDither = bayer4(floor(in.pos.xy));
+  let celDither = bayer4(floor(ditherPix));
   let fgOcclusion = 1.0 - clamp(smokePair.y * 1.45, 0.0, 0.72);
   let artifactType = u32(round(u.opts.y));
   let celLum = sampleArtifact(celPos, cursorCentered, time, artifactType, isLight) * fgOcclusion;
@@ -562,7 +583,7 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
 
   // During glitch, break torn strips into compact 3x3 ASCII glyphs
   if (celGlitch > 0.08 && celLum > 0.14 && abs(celSliceTear) > 0.008) {
-    let pxGrid = floor(in.pos.xy);
+    let pxGrid = floor(ditherPix);
     let cellId = floor(pxGrid / 4.0);
     let localPx = vec2u(pxGrid - cellId * 4.0);
     let gIdx = u32(floor(hash21(cellId + vec2f(floor(time * 22.0), celSeed)) * 8.0));
@@ -642,6 +663,113 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
     }
   }
 
+  // Warped center-stage text layer (bio, status, ambient quotes) with VHS boil, glitch slices & CRT magnet warp
+  let boilTick = floor(time * 8.33);
+  let boilAngle = hash21(vec2f(floor(in.uv.y * 38.0), boilTick)) * 6.2831853;
+  let boilMag = select(0.0, 0.5, time > 0.001);
+  let boilUv =
+    vec2f(cos(boilAngle), sin(boilAngle)) * (boilMag / max(res, vec2f(1.0, 1.0)));
+
+  // Periodic ~220ms VHS text glitch bursts + reactive to global VHS bursts, artifact glitch, and bass hits
+  let textGlitchBucket = floor(time * 0.22);
+  let textGlitchPhase = fract(time * 0.22);
+  let textGlitchChance = hash21(vec2f(textGlitchBucket, 73.1));
+  let textGlitchPulse = select(
+    0.0,
+    smoothstep(0.0, 0.012, textGlitchPhase) *
+      (1.0 - smoothstep(0.032, 0.052, textGlitchPhase)),
+    textGlitchChance > 0.32 && time > 1.0
+  );
+  let textGlitch = clamp(
+    max(
+      textGlitchPulse * 0.92,
+      max(u.glitch.x * 0.85, max(celGlitch * 0.65, audioBass * 0.45))
+    ),
+    0.0,
+    1.0
+  );
+
+  var textSliceX = 0.0;
+  if (textGlitch > 0.05) {
+    let tStrip = floor(ditherPix.y / 2.5);
+    let tTick = floor(time * 24.0) + u.glitch.w;
+    let tHit = hash21(vec2f(tStrip, tTick));
+    if (tHit > 0.56 - textGlitch * 0.18) {
+      let tOffset = hash21(vec2f(tStrip + 41.7, tTick)) - 0.5;
+      textSliceX = tOffset * 0.032 * textGlitch;
+    }
+  }
+
+  let tearX = centered.x - rawCentered.x;
+  let textUv =
+    in.uv + vec2f((crtWarp.x + tearX) / aspect + textSliceX, crtWarp.y) + boilUv;
+  let inTextBounds =
+    textUv.x >= 0.0 && textUv.x <= 1.0 && textUv.y >= 0.0 && textUv.y <= 1.0;
+
+  var textA = 0.0;
+  var textRgb = u.fgColor.rgb;
+  if (inTextBounds) {
+    let tMid = textureSampleLevel(textTex, textSamp, textUv, 0.0).a;
+    textA = tMid;
+
+    let textChroma = clamp(
+      max(
+        textGlitch * 0.92,
+        magField * 0.95 + magRing * 0.75 + degRing * 0.95 + bandMask * 0.55
+      ),
+      0.0,
+      1.0
+    );
+    if (textChroma > 0.03) {
+      let splitDir = select(
+        vec2f(1.0 / aspect, 0.0),
+        vec2f(magDir.x / aspect, magDir.y),
+        magField + degRing > max(bandMask, textGlitch)
+      );
+      let chromaStep = splitDir * (0.0055 * textChroma);
+      let uvC = textUv + chromaStep;
+      let uvM = textUv - chromaStep;
+      let tC = select(
+        0.0,
+        textureSampleLevel(textTex, textSamp, uvC, 0.0).a,
+        uvC.x >= 0.0 && uvC.x <= 1.0 && uvC.y >= 0.0 && uvC.y <= 1.0
+      );
+      let tM = select(
+        0.0,
+        textureSampleLevel(textTex, textSamp, uvM, 0.0).a,
+        uvM.x >= 0.0 && uvM.x <= 1.0 && uvM.y >= 0.0 && uvM.y <= 1.0
+      );
+
+      let cyanCol = mix(vec3f(0.22, 0.9, 0.98), vec3f(0.08, 0.52, 0.78), isLight);
+      let magCol = mix(vec3f(0.98, 0.3, 0.56), vec3f(0.84, 0.16, 0.42), isLight);
+
+      let fringeC = max(0.0, tC - tMid);
+      let fringeM = max(0.0, tM - tMid);
+      let totalT = clamp(tMid + (fringeC + fringeM) * 0.85, 0.0, 1.0);
+      if (totalT > 0.005) {
+        let weightedCol =
+          u.fgColor.rgb * tMid +
+          cyanCol * fringeC * 0.9 +
+          magCol * fringeM * 0.9;
+        textRgb = weightedCol / max(tMid + (fringeC + fringeM) * 0.9, 0.001);
+        textA = totalT;
+      }
+    }
+
+    if (purityAmt > 0.05 && textA > 0.01) {
+      let textPurityPhase =
+        atan2(toMag.y, toMag.x) * 0.15915494 + magDist * 2.4 - time * 0.25;
+      let textPurityRgb = prismRgb(textPurityPhase, isLight);
+      textRgb = mix(textRgb, textPurityRgb, purityAmt * mix(0.65, 0.55, isLight));
+    }
+  }
+
+  if (textA > 0.004) {
+    let outAlpha = textA + alpha * (1.0 - textA);
+    let outPremul = textRgb * textA + rgb * alpha * (1.0 - textA);
+    return vec4f(outPremul, outAlpha);
+  }
+
   return vec4f(rgb * alpha, alpha);
 }
 `
@@ -715,12 +843,46 @@ export function GpuBackdrop() {
           primitive: { topology: 'triangle-list' },
         })
 
-        const bindGroup = device.createBindGroup({
-          layout: pipeline.getBindGroupLayout(0),
-          entries: [
-            { binding: 0, resource: { buffer: root.unwrap(uniformBuffer) } },
-          ],
+        const textCanvas = document.createElement('canvas')
+        const textSampler = device.createSampler({
+          magFilter: 'linear',
+          minFilter: 'linear',
+          addressModeU: 'clamp-to-edge',
+          addressModeV: 'clamp-to-edge',
         })
+        let textTexture: GPUTexture | null = null
+        let bindGroup: GPUBindGroup | null = null
+        let textDirty = true
+        let dpr = Math.min(window.devicePixelRatio || 1, 1.5)
+
+        const ensureTextResources = (texW: number, texH: number) => {
+          if (
+            textTexture &&
+            textTexture.width === texW &&
+            textTexture.height === texH &&
+            bindGroup
+          ) {
+            return
+          }
+          textTexture?.destroy()
+          textTexture = device.createTexture({
+            size: [texW, texH, 1],
+            format: 'rgba8unorm',
+            usage:
+              GPUTextureUsage.TEXTURE_BINDING |
+              GPUTextureUsage.COPY_DST |
+              GPUTextureUsage.RENDER_ATTACHMENT,
+          })
+          bindGroup = device.createBindGroup({
+            layout: pipeline.getBindGroupLayout(0),
+            entries: [
+              { binding: 0, resource: { buffer: root.unwrap(uniformBuffer) } },
+              { binding: 1, resource: textTexture.createView() },
+              { binding: 2, resource: textSampler },
+            ],
+          })
+          textDirty = true
+        }
 
         let fg = readForegroundRgb()
         let paused = document.documentElement.dataset.vhs === 'paused'
@@ -780,7 +942,9 @@ export function GpuBackdrop() {
         let magnetTargetX = 0.5
         let magnetTargetY = 0.5
         let magnetStrength = 0
+        let magnetHudActive = false
         let degaussPhase = 0
+        let degaussPower = 0
 
         const readZoom = () => {
           const z = Number(document.documentElement.dataset.vhsZoom)
@@ -795,7 +959,22 @@ export function GpuBackdrop() {
         let lastDraw = 0
 
         const drawOnce = () => {
-          if (disposed) return
+          if (disposed || !bindGroup || !textTexture) return
+          if (textDirty) {
+            textDirty = false
+            renderGpuTextCanvas(textCanvas, width, height, dpr)
+            if (
+              textCanvas.width === textTexture.width &&
+              textCanvas.height === textTexture.height
+            ) {
+              device.queue.copyExternalImageToTexture(
+                { source: textCanvas },
+                { texture: textTexture },
+                [textTexture.width, textTexture.height],
+              )
+            }
+          }
+
           uniformBuffer.write({
             res: d.vec4f(width, height, simTime, isLight),
             fgColor: d.vec4f(fg[0], fg[1], fg[2], celGlitchStrength),
@@ -809,6 +988,7 @@ export function GpuBackdrop() {
             opts: d.vec4f(isPrism, artifactType, themeWave, zoom),
             signal: d.vec4f(signal.freq, signal.amp, signal.noise, audioBass),
             magnet: d.vec4f(magnetX, magnetY, magnetStrength, degaussPhase),
+            degauss: d.vec4f(degaussPower, 0, 0, 0),
           })
 
           const encoder = device.createCommandEncoder()
@@ -913,13 +1093,38 @@ export function GpuBackdrop() {
           if (magnetActive) {
             magnetX += (magnetTargetX - magnetX) * Math.min(1, dt * 18)
             magnetY += (magnetTargetY - magnetY) * Math.min(1, dt * 18)
-            magnetStrength = Math.min(1, magnetStrength + dt * 8.5)
+            // Instant small tactile kick on press, then builds smoothly toward cap (1.0) while held
+            if (magnetStrength < 0.18) {
+              magnetStrength = Math.min(0.18, magnetStrength + dt * 6.5)
+            } else {
+              magnetStrength = Math.min(
+                1,
+                magnetStrength + dt * (0.48 * (1.15 - magnetStrength)),
+              )
+            }
           } else if (magnetStrength > 0) {
-            magnetStrength = Math.max(0, magnetStrength - dt * 9.5)
+            magnetStrength = Math.max(0, magnetStrength - dt * 8.5)
           }
           if (degaussPhase > 0) {
-            degaussPhase += dt * 1.65
-            if (degaussPhase >= 1) degaussPhase = 0
+            const degSpeed = 2.2 - degaussPower * 0.85
+            degaussPhase += dt * degSpeed
+            if (degaussPhase >= 1) {
+              degaussPhase = 0
+              degaussPower = 0
+            }
+          }
+          const isHudActive = magnetStrength > 0.002 || degaussPhase > 0.002
+          if (isHudActive || magnetHudActive) {
+            magnetHudActive = isHudActive
+            publishMagnetCharge({
+              charge: magnetStrength,
+              degaussPhase,
+              degaussPower,
+              time: simTime,
+            })
+          }
+          if (hasActiveGpuGraffiti()) {
+            textDirty = true
           }
 
           drawOnce()
@@ -938,16 +1143,29 @@ export function GpuBackdrop() {
           }
         }
 
-        // Half-res canvas (0.5x CSS px) matches our 2x2 Bayer dither blocks at 1/9th the GPU cost
+        // Full DPR (capped at 1.5x) for crisp warped text; Bayer dither stays quantized to 2x2 CSS px in WGSL
         const resize = () => {
           width = window.innerWidth
           height = window.innerHeight
-          canvas.width = Math.max(1, Math.floor(width * 0.5))
-          canvas.height = Math.max(1, Math.floor(height * 0.5))
+          dpr = Math.min(window.devicePixelRatio || 1, 1.5)
+          canvas.width = Math.max(1, Math.round(width * dpr))
+          canvas.height = Math.max(1, Math.round(height * dpr))
+          ensureTextResources(canvas.width, canvas.height)
           drawOnce()
         }
+        setGpuTextActive(true)
         resize()
         window.addEventListener('resize', resize, { passive: true })
+
+        const unsubscribeTextDirty = subscribeGpuTextDirty(() => {
+          textDirty = true
+          if (!rafId) drawOnce()
+        })
+        void document.fonts.ready.then(() => {
+          if (disposed) return
+          textDirty = true
+          if (!rafId) drawOnce()
+        })
 
         const refreshState = () => {
           fg = readForegroundRgb()
@@ -955,6 +1173,7 @@ export function GpuBackdrop() {
           speed = Number(document.documentElement.dataset.vhsSpeed) || 1
           isLight = readIsLight()
           isPrism = document.documentElement.dataset.palette === 'prism' ? 1 : 0
+          textDirty = true
           if (paused || reducedMotion.matches) {
             magnetActive = false
             magnetPointerId = null
@@ -1015,7 +1234,20 @@ export function GpuBackdrop() {
           magnetActive = false
           magnetPointerId = null
           if (shouldDegauss && shouldRunLoop()) {
+            degaussPower = Math.max(0.15, Math.min(1, magnetStrength))
             degaussPhase = 0.001
+            if (degaussPower > 0.65) {
+              const kick = (degaussPower - 0.5) * 1.15
+              glitchStrength = Math.max(glitchStrength, Math.min(1, kick))
+              glitchBand1 = Math.max(0.08, Math.min(0.92, magnetY))
+              glitchBand2 = (glitchBand1 + 0.25 + Math.random() * 0.3) % 1
+              glitchSeed = Math.random() * 100
+              celGlitchStrength = Math.max(
+                celGlitchStrength,
+                Math.min(1, kick * 0.9),
+              )
+              celGlitchSeed = Math.random() * 100
+            }
             vhsAudio.playDegauss()
           }
         }
@@ -1290,11 +1522,21 @@ export function GpuBackdrop() {
             window.removeEventListener('orientationchange', onOrientationChange)
           }
           setEyeCursor(false)
+          publishMagnetCharge({
+            charge: 0,
+            degaussPhase: 0,
+            degaussPower: 0,
+            time: 0,
+          })
+          unsubscribeTextDirty()
+          setGpuTextActive(false)
+          textTexture?.destroy()
           root.destroy()
         }
 
         syncLoop(true)
       } catch {
+        setGpuTextActive(false)
         // Fallback silently to clean noisy background
       }
     }
@@ -1312,7 +1554,6 @@ export function GpuBackdrop() {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      style={{ imageRendering: 'pixelated' }}
       className="pointer-events-none fixed inset-0 z-0 h-full w-full"
     />
   )

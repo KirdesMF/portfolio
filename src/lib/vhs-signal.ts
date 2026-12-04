@@ -38,3 +38,27 @@ export function clearVhsSignal() {
   delete document.documentElement.dataset.vhsAmp
   delete document.documentElement.dataset.vhsNoise
 }
+
+export interface MagnetChargeState {
+  charge: number
+  degaussPhase: number
+  degaussPower: number
+  time: number
+}
+
+const magnetListeners = new Set<(state: MagnetChargeState) => void>()
+
+export function publishMagnetCharge(state: MagnetChargeState) {
+  for (const listener of magnetListeners) {
+    listener(state)
+  }
+}
+
+export function subscribeMagnetCharge(
+  listener: (state: MagnetChargeState) => void,
+) {
+  magnetListeners.add(listener)
+  return () => {
+    magnetListeners.delete(listener)
+  }
+}

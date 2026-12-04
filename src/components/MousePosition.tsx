@@ -1,6 +1,8 @@
 import { useStore } from '@tanstack/react-store'
 import { useEffect, useRef, useState } from 'react'
 import { desktopStore } from '../lib/desktop-store'
+import { subscribeMagnetCharge } from '../lib/vhs-signal'
+import type { RefObject } from 'react'
 
 function formatCoord(value: number) {
   return String(Math.max(0, Math.round(value))).padStart(4, '0')
@@ -161,9 +163,13 @@ export function MousePosition({ glitching = false }: { glitching?: boolean }) {
       containerRef.current.style.opacity = '1'
     }
 
+    let isHolding = false
+
     const scheduleIdleCenter = () => {
       window.clearTimeout(idleTimer)
+      if (isHolding) return
       idleTimer = window.setTimeout(() => {
+        if (isHolding) return
         isIdle = true
         enteringGlide = false
         targetX = window.innerWidth * 0.5
@@ -183,14 +189,113 @@ export function MousePosition({ glitching = false }: { glitching?: boolean }) {
       scheduleIdleCenter()
     }
 
+    const handlePointerDown = (event: PointerEvent) => {
+      if (event.button !== 0) return
+      isHolding = true
+      window.clearTimeout(idleTimer)
+      if (isIdle) {
+        isIdle = false
+        enteringGlide = true
+      }
+      targetX = event.clientX
+      targetY = event.clientY
+      startAnim()
+    }
+
+    const handlePointerRelease = () => {
+      if (!isHolding) return
+      isHolding = false
+      scheduleIdleCenter()
+    }
+
     window.addEventListener('mousemove', handleMove, { passive: true })
+    window.addEventListener('pointerdown', handlePointerDown, { passive: true })
+    window.addEventListener('pointerup', handlePointerRelease, {
+      passive: true,
+    })
+    window.addEventListener('pointercancel', handlePointerRelease, {
+      passive: true,
+    })
+    window.addEventListener('blur', handlePointerRelease)
     window.addEventListener('resize', measure, { passive: true })
 
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId)
       window.clearTimeout(idleTimer)
       window.removeEventListener('mousemove', handleMove)
+      window.removeEventListener('pointerdown', handlePointerDown)
+      window.removeEventListener('pointerup', handlePointerRelease)
+      window.removeEventListener('pointercancel', handlePointerRelease)
+      window.removeEventListener('blur', handlePointerRelease)
       window.removeEventListener('resize', measure)
+    }
+  }, [enabled])
+
+  // Animate crosshair lines with CRT warp colors flowing edge -> cursor during hold,
+  // and blasting cursor -> edges on degauss release
+  useEffect(() => {
+    if (!enabled) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+    const lines: ReadonlyArray<{
+      ref: RefObject<HTMLSpanElement | null>
+      dir: string
+    }> = [
+      { ref: leftLineRef, dir: 'to right' },
+      { ref: rightLineRef, dir: 'to left' },
+      { ref: topLineRef, dir: 'to bottom' },
+      { ref: bottomLineRef, dir: 'to top' },
+    ]
+
+    const clearLines = () => {
+      for (const { ref } of lines) {
+        if (ref.current) ref.current.style.backgroundImage = ''
+      }
+    }
+
+    const unsubscribe = subscribeMagnetCharge(
+      ({ charge, degaussPhase, degaussPower, time }) => {
+        if (charge <= 0.002 && degaussPhase <= 0.002) {
+          clearLines()
+          return
+        }
+
+        const buildGradient = (dir: string) => {
+          if (charge > 0.002) {
+            // Energy flows inward from edge (0%) toward cursor (100%)
+            const speed = 1.15 + charge * 1.35
+            const head = ((time * speed) % 1) * 100
+            const tail = Math.max(0, head - (18 + charge * 22))
+            const mid = Math.max(0, head - (7 + charge * 10))
+            const lead = Math.min(100, head + 5)
+            const aPeak = Math.round((28 + charge * 62) * 10) / 10
+            const aMid = Math.round((20 + charge * 52) * 10) / 10
+            const aTip = Math.round(charge * 48 * 10) / 10
+            return `linear-gradient(${dir}, color-mix(in oklch, var(--foreground) 14%, transparent) 0%, transparent ${tail.toFixed(1)}%, color-mix(in oklch, var(--vhs-chroma-cyan) ${aMid}%, transparent) ${mid.toFixed(1)}%, color-mix(in oklch, var(--vhs-chroma-magenta) ${aPeak}%, transparent) ${head.toFixed(1)}%, transparent ${lead.toFixed(1)}%, color-mix(in oklch, var(--vhs-chroma-red) ${aTip}%, transparent) 100%)`
+          }
+
+          // Degauss blast shoots outward from cursor (100%) back to edge (0%)
+          const decay = (1 - degaussPhase) * (1 - degaussPhase) * degaussPower
+          const head = (1 - degaussPhase) * 100
+          const lead = Math.max(0, head - 8)
+          const mid = Math.min(100, head + 10)
+          const tail = Math.min(100, head + 26)
+          const aPeak = Math.round(Math.min(95, decay * 105) * 10) / 10
+          const aTrail = Math.round(Math.min(80, decay * 78) * 10) / 10
+          return `linear-gradient(${dir}, color-mix(in oklch, var(--foreground) 14%, transparent) 0%, transparent ${lead.toFixed(1)}%, color-mix(in oklch, var(--vhs-chroma-cyan) ${aPeak}%, transparent) ${head.toFixed(1)}%, color-mix(in oklch, var(--vhs-chroma-magenta) ${aTrail}%, transparent) ${mid.toFixed(1)}%, transparent ${tail.toFixed(1)}%)`
+        }
+
+        for (const { ref, dir } of lines) {
+          if (ref.current) {
+            ref.current.style.backgroundImage = buildGradient(dir)
+          }
+        }
+      },
+    )
+
+    return () => {
+      unsubscribe()
+      clearLines()
     }
   }, [enabled])
 

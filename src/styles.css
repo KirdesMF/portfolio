@@ -114,6 +114,7 @@ html[data-palette='prism'] {
     steps(var(--sprite-frames, 8), end) infinite;
   --animate-vhs-marquee: vhs-marquee calc(9s / var(--vhs-speed, 1)) linear
     infinite;
+  --animate-vhs-charge-shake: vhs-charge-shake 0.14s steps(1, end) infinite;
 
   @keyframes prism-cycle {
     from {
@@ -256,6 +257,28 @@ html[data-palette='prism'] {
       transform: translate3d(-50%, 0, 0);
     }
   }
+
+  @keyframes vhs-charge-shake {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0);
+      filter: none;
+    }
+    20% {
+      transform: translate3d(-1.5px, 0.5px, 0);
+      filter: drop-shadow(1.5px 0 0 var(--vhs-chroma-cyan))
+        drop-shadow(-1.5px 0 0 var(--vhs-chroma-red));
+    }
+    45% {
+      transform: translate3d(1.5px, -0.5px, 0);
+      filter: drop-shadow(-1.5px 0 0 var(--vhs-chroma-cyan))
+        drop-shadow(1.5px 0 0 var(--vhs-chroma-red));
+    }
+    70% {
+      transform: translate3d(-1px, -0.5px, 0);
+      filter: drop-shadow(1px 0 0 var(--vhs-chroma-cyan));
+    }
+  }
 }
 
 @layer base {
@@ -354,12 +377,17 @@ html[data-palette='prism'] {
   }
 }
 
+html[data-gpu-text='active'] [data-gpu-text] {
+  opacity: 0 !important;
+}
+
 html[data-vhs='paused'],
 html[data-vhs='paused'] .animate-boil,
 html[data-vhs='paused'] .animate-vhs-scanlines,
 html[data-vhs='paused'] .animate-vhs-rec,
 html[data-vhs='paused'] .animate-vhs-sprite,
-html[data-vhs='paused'] .animate-vhs-marquee {
+html[data-vhs='paused'] .animate-vhs-marquee,
+html[data-vhs='paused'] .animate-vhs-charge-shake {
   animation-play-state: paused;
 }
 

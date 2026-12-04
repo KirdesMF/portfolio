@@ -1,6 +1,7 @@
 import { useStore } from '@tanstack/react-store'
 import { useEffect, useRef, useState } from 'react'
 import { desktopStore } from '../lib/desktop-store'
+import { gpuTextStore, notifyGpuTextDirty } from '../lib/gpu-text-layer'
 import { m } from '../paraglide/messages.js'
 
 const SCRAMBLE_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ/:·-'
@@ -106,6 +107,7 @@ function pickAvailable(count: number, excluded: Set<number>) {
 export function AmbientQuotes() {
   const paused = useStore(desktopStore, (s) => s.paused)
   const isMobile = useStore(desktopStore, (s) => s.isMobile)
+  const gpuActive = useStore(gpuTextStore, (s) => s.active)
   const [views, setViews] = useState<Array<ChannelView>>([
     { lines: [], slotIndex: 0 },
     { lines: [], slotIndex: 3 },
@@ -337,10 +339,17 @@ export function AmbientQuotes() {
     }
   }, [paused, isMobile])
 
+  useEffect(() => {
+    notifyGpuTextDirty()
+  }, [views])
+
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 mx-auto grid w-full max-w-3xl grid-cols-12 grid-rows-6 py-4 sm:py-6"
+      className={[
+        'pointer-events-none absolute inset-0 mx-auto grid w-full max-w-3xl grid-cols-12 grid-rows-6 py-4 sm:py-6',
+        gpuActive ? 'opacity-0' : '',
+      ].join(' ')}
     >
       {views.map((view, chIdx) => {
         const isVisible = view.lines.some(
@@ -349,14 +358,18 @@ export function AmbientQuotes() {
         return (
           <div key={chIdx} className={QUOTE_SLOTS[view.slotIndex]}>
             <p
+              data-gpu-text="quote"
+              data-gpu-opacity={isVisible ? '1' : '0'}
               className={[
-                'animate-boil select-none text-2xs uppercase leading-relaxed tabular-nums tracking-wider text-foreground/45 transition-opacity duration-200',
+                gpuActive ? '' : 'animate-boil',
+                'select-none text-2xs uppercase leading-relaxed tabular-nums tracking-wider text-foreground/45 transition-opacity duration-200',
                 isVisible ? 'opacity-100' : 'opacity-0',
               ].join(' ')}
             >
               {view.lines.map((line, lineIdx) => (
                 <span
                   key={lineIdx}
+                  data-gpu-line
                   className="block min-h-[1.2em] whitespace-pre"
                 >
                   {line}

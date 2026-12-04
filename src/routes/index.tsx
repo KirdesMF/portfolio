@@ -5,6 +5,7 @@ import { useStore } from '@tanstack/react-store'
 import { useEffect, useState } from 'react'
 import { AmbientQuotes } from '../components/AmbientQuotes'
 import { AudioMeterButton } from '../components/AudioMeterButton'
+import { BioScramble } from '../components/BioScramble'
 import { CopyEmailButton } from '../components/CopyEmailButton'
 import { DisabledMenuItem } from '../components/DisabledMenuItem'
 import { GlitchGraffiti } from '../components/GlitchGraffiti'
@@ -12,6 +13,7 @@ import { GpuBackdrop } from '../components/GpuBackdrop'
 import { HeadSprite } from '../components/HeadSprite'
 import { LiveClock } from '../components/LiveClock'
 import { LocaleToggle } from '../components/LocaleToggle'
+import { MagnetChargeHint } from '../components/MagnetChargeHint'
 import { MousePosition } from '../components/MousePosition'
 import { MusicHudLine } from '../components/MusicHudLine'
 import { PaletteToggle } from '../components/PaletteToggle'
@@ -33,6 +35,7 @@ import {
   toggleMousePos,
   toggleWidget,
 } from '../lib/desktop-store'
+import { gpuTextStore } from '../lib/gpu-text-layer'
 import { getVisitCount } from '../lib/visits'
 import { getWeather } from '../lib/weather'
 import { m } from '../paraglide/messages.js'
@@ -67,23 +70,6 @@ function getConditionLabel(condition: WeatherCondition | null) {
     default:
       return m.weather_unavailable()
   }
-}
-
-function ComingSoonMenuButton({
-  id,
-  label,
-}: {
-  id: 'lab' | 'work'
-  label: string
-}) {
-  const open = useStore(desktopStore, (s) => s.widgets[id])
-  return (
-    <DisabledMenuItem
-      label={label}
-      open={open}
-      onClick={() => toggleWidget(id)}
-    />
-  )
 }
 
 function CursorToggleButton() {
@@ -124,6 +110,7 @@ export const Route = createFileRoute('/')({
 function Home() {
   const { weather, year, visits } = Route.useLoaderData()
   const paused = useStore(desktopStore, (s) => s.paused)
+  const gpuTextActive = useStore(gpuTextStore, (s) => s.active)
   const hasOpenWidget = useStore(desktopStore, (s) =>
     Object.values(s.widgets).some(Boolean),
   )
@@ -221,8 +208,8 @@ function Home() {
               aria-label="Menu"
               className="mt-1 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-2xs uppercase tracking-wider sm:mt-3 sm:flex-col sm:items-start sm:gap-1"
             >
-              <ComingSoonMenuButton id="lab" label="LAB" />
-              <ComingSoonMenuButton id="work" label="WORK" />
+              <DisabledMenuItem label="WORKS" />
+              <DisabledMenuItem label="LAB" />
             </nav>
           </div>
         </div>
@@ -254,10 +241,13 @@ function Home() {
         <AmbientQuotes />
 
         {/* Static bio intro: left of the 3D object on desktop, cleanly below on mobile */}
-        <div className="order-2 mt-4 max-w-72 text-center sm:order-1 sm:col-start-1 sm:mt-0 sm:max-w-72 sm:justify-self-end sm:pr-4 sm:text-right">
-          <p className="animate-boil select-none text-xs uppercase leading-relaxed tracking-wider text-foreground/65">
-            {m.bio_intro()}
-          </p>
+        <div
+          className={[
+            'order-2 mt-4 max-w-72 text-center sm:order-1 sm:col-start-1 sm:mt-0 sm:max-w-72 sm:justify-self-end sm:pr-4 sm:text-right',
+            gpuTextActive ? 'opacity-0' : '',
+          ].join(' ')}
+        >
+          <BioScramble />
         </div>
 
         {/* Center 3D object footprint spacer on mobile */}
@@ -288,6 +278,7 @@ function Home() {
           ].join(' ')}
         >
           <div className="animate-boil flex flex-col items-start gap-0.5 sm:gap-1">
+            <MagnetChargeHint />
             <MusicHudLine />
             <div className="mt-0.5 flex flex-col items-start gap-0.5 sm:mt-1 sm:gap-1">
               <LocaleToggle />
