@@ -28,6 +28,8 @@ const BackdropUniforms = d.struct({
   degauss: d.vec4f, // power (0..1), rasterMode (0..3), showArtifact (0..1), 0
   accentColor: d.vec4f, // r, g, b, hasAccent (0 or 1)
   velFold: d.vec4f, // foldDirX, foldDirY, foldEnergy (0..1), tiltEnergy (0..1)
+  bgColor: d.vec4f, // r, g, b, 0
+  labState: d.vec4f, // active (0..1), scrollPos, scrollVel, enterProgress (0..1)
 })
 
 const SHADER_WGSL = /* wgsl */ `
@@ -42,6 +44,8 @@ struct BackdropUniforms {
   degauss: vec4f,
   accentColor: vec4f,
   velFold: vec4f,
+  bgColor: vec4f,
+  labState: vec4f,
 };
 
 @group(0) @binding(0) var<uniform> u: BackdropUniforms;
@@ -267,6 +271,11 @@ fn rot2(v: vec2f, a: f32) -> vec2f {
   let c = cos(a);
   let s = sin(a);
   return vec2f(v.x * c - v.y * s, v.x * s + v.y * c);
+}
+
+fn sdRoundedBox(p: vec2f, b: vec2f, r: f32) -> f32 {
+  let q = abs(p) - b + vec2f(r, r);
+  return min(max(q.x, q.y), 0.0) + length(max(q, vec2f(0.0, 0.0))) - r;
 }
 
 fn sdArtifactShape(pIn: vec3f, artifactType: u32, spinY: f32, tiltX: f32) -> f32 {
@@ -512,10 +521,26 @@ fn fsBg(in: VertexOut) -> @location(0) vec4f {
     let poleSmooth = smoothstep(0.0, 0.055 * magScale, magDist);
     // Lorentz pull + subtle vortex twist around the magnet pole
     magWarp = (-magDir * mix(0.05, 0.14, ms) + magTang * mix(0.025, 0.075, ms)) * magField * poleSmooth;
-    // Crisp magnetic field ring that expands smoothly from 0 with charge
-    let ringRadius = 0.135 * ms + 0.01 * magScale * sin(time * 7.0);
+    // Crisp magnetic field ring that expands smoothly from 0 with charge (+ overload hum at cap)
+    let overload = smoothstep(0.86, 1.0, ms);
+    let ringRadius =
+      0.135 * ms +
+      0.01 * magScale * sin(time * 7.0) +
+      0.011 * overload * sin(time * 42.0);
     let ringDelta = magDist - ringRadius;
     magRing = exp(-ringDelta * ringDelta * (520.0 / (magScale * magScale))) * ms;
+    if (overload > 0.005) {
+      let humPulse = sin(time * 48.0) * 0.65 + sin(time * 79.0 + magDist * 24.0) * 0.35;
+      let buzzTick = floor(time * 28.0);
+      let scanRow = floor(ditherPix.y / 2.0);
+      let syncJitter =
+        (hash21(vec2f(scanRow, buzzTick)) - 0.5) * 0.014 * overload * (magField + magRing);
+      let coilTremor =
+        (magDir * (0.011 * humPulse) + magTang * (0.006 * cos(time * 54.0))) *
+        overload *
+        (magField + magRing * 0.8);
+      magWarp += coilTremor + vec2f(syncJitter, 0.0);
+    }
   }
 
   var degRing = 0.0;
@@ -750,10 +775,10 @@ fn fsBg(in: VertexOut) -> @location(0) vec4f {
   return vec4f(rgb * alpha, alpha);
 }
 
-// Pass 2 (full DPR): lightweight composite of half-res dithered backdrop + crisp warped text layer
+// Pass 2 (full DPR): lightweight composite of half-res dithered backdrop + optical lab glass + crisp warped text layer
 @fragment
 fn fsComposite(in: VertexOut) -> @location(0) vec4f {
-  let bg = textureSampleLevel(bgTex, bgSamp, in.uv, 0.0);
+  var bg = textureSampleLevel(bgTex, bgSamp, in.uv, 0.0);
 
   let res = u.res.xy;
   let time = u.res.z;
@@ -808,9 +833,25 @@ fn fsComposite(in: VertexOut) -> @location(0) vec4f {
     let poleSmooth = smoothstep(0.0, 0.055 * magScale, magDist);
     let magTang = vec2f(-magDir.y, magDir.x);
     magWarp = (-magDir * mix(0.05, 0.14, ms) + magTang * mix(0.025, 0.075, ms)) * magField * poleSmooth;
-    let ringRadius = 0.135 * ms + 0.01 * magScale * sin(time * 7.0);
+    let overload = smoothstep(0.86, 1.0, ms);
+    let ringRadius =
+      0.135 * ms +
+      0.01 * magScale * sin(time * 7.0) +
+      0.011 * overload * sin(time * 42.0);
     let ringDelta = magDist - ringRadius;
     magRing = exp(-ringDelta * ringDelta * (520.0 / (magScale * magScale))) * ms;
+    if (overload > 0.005) {
+      let humPulse = sin(time * 48.0) * 0.65 + sin(time * 79.0 + magDist * 24.0) * 0.35;
+      let buzzTick = floor(time * 28.0);
+      let scanRow = floor(ditherPix.y / 2.0);
+      let syncJitter =
+        (hash21(vec2f(scanRow, buzzTick)) - 0.5) * 0.014 * overload * (magField + magRing);
+      let coilTremor =
+        (magDir * (0.011 * humPulse) + magTang * (0.006 * cos(time * 54.0))) *
+        overload *
+        (magField + magRing * 0.8);
+      magWarp += coilTremor + vec2f(syncJitter, 0.0);
+    }
   }
 
   var degRing = 0.0;
@@ -1008,6 +1049,155 @@ fn fsComposite(in: VertexOut) -> @location(0) vec4f {
     }
   }
 
+  // Optical CRT glass 3-row staggered card grid on /lab (refract live bgTex smoke directly!)
+  let labActive = u.labState.x;
+  if (labActive > 0.005) {
+    let scrollPos = u.labState.y;
+    let scrollVel = clamp(u.labState.z, -3.0, 3.0);
+    let enterProg = u.labState.w;
+
+    // CRT tube barrel bend (bends top row up & bottom row down) + thick glass bezel pinch on left/right edges
+    let n = (in.uv - vec2f(0.5, 0.5)) * 2.0;
+    let r2 = dot(n, n);
+    let edgeX = smoothstep(0.42, 1.0, abs(n.x));
+    let bezelPinch = edgeX * edgeX;
+    let crtX = n.x * (1.0 + 0.16 * r2 + bezelPinch * 0.42);
+    let crtY = n.y * (1.0 + 0.36 * n.x * n.x + 0.16 * n.y * n.y + bezelPinch * 0.24);
+
+    var lp =
+      vec2f(crtX * 0.5 * aspect + tearX + crtWarp.x, crtY * 0.5 + crtWarp.y) +
+      vec2f(boilUv.x * aspect, boilUv.y);
+    // Subtle proximity liquid refraction (matches About)
+    let labProx = exp(-cursorDist * cursorDist * 11.0) * (0.22 + wakeFalloff * 0.78) * u.cursor.z;
+    if (labProx > 0.002) {
+      lp += -toCursor * (0.075 * labProx);
+    }
+    lp.x += lp.y * scrollVel * 0.03;
+
+    // Map cursor into the same CRT space for per-card hover lift
+    let cn = (vec2f(u.cursor.x, u.cursor.y) - vec2f(0.5, 0.5)) * 2.0;
+    let cr2 = dot(cn, cn);
+    let cEdgeX = smoothstep(0.42, 1.0, abs(cn.x));
+    let cPinch = cEdgeX * cEdgeX;
+    let curP = vec2f(
+      cn.x * (1.0 + 0.16 * cr2 + cPinch * 0.42) * 0.5 * aspect,
+      cn.y * (1.0 + 0.36 * cn.x * cn.x + 0.16 * cn.y * cn.y + cPinch * 0.24) * 0.5
+    );
+
+    let isMobile = select(0.0, 1.0, res.x < 640.0);
+    let cardW = mix(0.30, 0.26, isMobile);
+    let cardH = mix(0.17, 0.15, isMobile);
+    let strideX = mix(0.324, 0.282, isMobile);
+    let rowSpacing = mix(0.194, 0.172, isMobile);
+    let cornerR = 0.006;
+    let halfSize = vec2f(cardW * 0.5, cardH * 0.5);
+
+    if (abs(lp.y) <= rowSpacing + halfSize.y + 0.07) {
+      let shadowOffset = vec2f(0.006, 0.011);
+      let aa = 1.6 / max(res.y, 1.0);
+      let shadowStrength = mix(0.24, 0.09, isLight);
+      let bezelFade = (1.0 - smoothstep(0.68, 1.0, abs(n.x))) * labActive;
+
+      var cardMask = 0.0;
+      var shadowAlpha = 0.0;
+      var hitDist = 1.0;
+      var hitHover = 0.0;
+
+      for (var r = -1; r <= 1; r++) {
+        let fr = f32(r);
+        let rowY = fr * rowSpacing;
+        let localY = lp.y - rowY;
+        if (abs(localY) > halfSize.y + 0.06) {
+          continue;
+        }
+
+        let isMiddle = abs(fr) < 0.5;
+        let dir = select(1.0, -1.0, isMiddle);
+        let stagger = select(0.0, 0.5, isMiddle);
+        let rowSpeed = select(1.0, 1.15, isMiddle);
+
+        // Staggered opposing entrance (#3): rows glide in across a longer opposing scroll with smooth deceleration
+        let rowDelay = f32(r + 1) * 0.12;
+        let rowT = clamp((enterProg - rowDelay) / 0.76, 0.0, 1.0);
+        let ease = 1.0 - pow(1.0 - rowT, 4.0);
+        let enterOffset = (1.0 - ease) * dir * 2.15;
+        let rowAlpha = smoothstep(0.0, 0.22, rowT);
+
+        let worldX = lp.x - dir * scrollPos * rowSpeed * strideX + stagger * strideX + enterOffset;
+        let slotIdx = floor(worldX / strideX + 0.5);
+        let localX = worldX - slotIdx * strideX;
+
+        // Per-card hover check in the same row/slot space
+        let curWorldX = curP.x - dir * scrollPos * rowSpeed * strideX + stagger * strideX + enterOffset;
+        let curSlotIdx = floor(curWorldX / strideX + 0.5);
+        let curLocalX = curWorldX - curSlotIdx * strideX;
+        let curLocalY = curP.y - rowY;
+        let isHovered = select(
+          0.0,
+          1.0,
+          abs(slotIdx - curSlotIdx) < 0.5 &&
+            abs(curLocalX) < halfSize.x &&
+            abs(curLocalY) < halfSize.y &&
+            u.cursor.z > 0.01
+        );
+
+        let hoverLift = isHovered * smoothstep(0.0, 0.4, u.cursor.z);
+        let scaledLocal = vec2f(localX, localY) / (1.0 + hoverLift * 0.028);
+
+        let dCard = sdRoundedBox(scaledLocal, halfSize, cornerR);
+        let cMask = (1.0 - smoothstep(-aa, aa, dCard)) * rowAlpha;
+        if (cMask > cardMask) {
+          cardMask = cMask;
+          hitDist = dCard;
+          hitHover = hoverLift;
+        }
+
+        let dShadow = sdRoundedBox(scaledLocal - shadowOffset, halfSize, cornerR);
+        let sAlpha = exp(-max(dShadow, 0.0) * 52.0) * shadowStrength * rowAlpha;
+        shadowAlpha = max(shadowAlpha, sAlpha);
+      }
+
+      cardMask *= bezelFade;
+      shadowAlpha *= bezelFade;
+
+      if (cardMask > 0.002 || shadowAlpha > 0.002) {
+        // Subtle drop shadow underneath glass card
+        let shadowCol = mix(vec3f(0.0, 0.0, 0.0), u.fgColor.rgb * 0.22, isLight);
+        let bgWithShadowA = shadowAlpha + bg.a * (1.0 - shadowAlpha);
+        let bgWithShadowRgb = shadowCol * shadowAlpha + bg.rgb * (1.0 - shadowAlpha);
+
+        if (cardMask > 0.002) {
+          // Clean theme-matched matte card surface + subtle 1px main-color hairline border + CRT scanline
+          let scanline = 0.94 + 0.06 * sin(in.uv.y * res.y * 1.5);
+          let darkCard = mix(u.bgColor.rgb, u.fgColor.rgb, 0.09 + hitHover * 0.03);
+          let lightCard = mix(u.bgColor.rgb, u.fgColor.rgb, 0.085 + hitHover * 0.03);
+          let bezelDarken = 1.0 - bezelPinch * mix(0.45, 0.16, isLight);
+          var cardCol = mix(darkCard, lightCard, isLight) * scanline * bezelDarken;
+          let borderPx = 1.15 / max(res.y, 1.0);
+          let borderMask = smoothstep(-borderPx - aa, -borderPx + aa, hitDist);
+          cardCol = mix(
+            cardCol,
+            u.fgColor.rgb * bezelDarken,
+            borderMask * (mix(0.18, 0.16, isLight) + hitHover * 0.14)
+          );
+
+          // Subtle phosphor purity shimmer on magnet/degauss
+          if (purityAmt > 0.04) {
+            let purityPhase = atan2(toMag.y, toMag.x) * 0.15915494 + magDist * 2.4 - time * 0.25;
+            let purityRgb = prismRgb(purityPhase, isLight);
+            cardCol = mix(cardCol, purityRgb, purityAmt * mix(0.24, 0.18, isLight));
+          }
+
+          let outA = cardMask + bgWithShadowA * (1.0 - cardMask);
+          let outPremul = cardCol * cardMask + bgWithShadowRgb * (1.0 - cardMask);
+          bg = vec4f(outPremul, outA);
+        } else {
+          bg = vec4f(bgWithShadowRgb, bgWithShadowA);
+        }
+      }
+    }
+  }
+
   if (textA > 0.004) {
     let outAlpha = textA + bg.a * (1.0 - textA);
     let outPremul = textRgb * textA + bg.rgb * (1.0 - textA);
@@ -1045,21 +1235,25 @@ function rgbDiffers(a: [number, number, number], b: [number, number, number]) {
 
 export function GpuBackdrop({
   showArtifact = true,
+  showLabGrid = false,
   routeKey = '',
 }: {
   showArtifact?: boolean
+  showLabGrid?: boolean
   routeKey?: string
 } = {}) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const showArtifactRef = useRef(showArtifact)
+  const showLabGridRef = useRef(showLabGrid)
 
   useEffect(() => {
     showArtifactRef.current = showArtifact
+    showLabGridRef.current = showLabGrid
     const raf = window.requestAnimationFrame(() => {
       window.dispatchEvent(new CustomEvent('vhs:route-change'))
     })
     return () => window.cancelAnimationFrame(raf)
-  }, [showArtifact, routeKey])
+  }, [showArtifact, showLabGrid, routeKey])
 
   useEffect(() => {
     if (typeof navigator === 'undefined' || !('gpu' in navigator)) return
@@ -1196,6 +1390,7 @@ export function GpuBackdrop({
         }
 
         let fg = readCssRgb('--foreground')
+        let bgCol = readCssRgb('--background')
         let accent = readCssRgb('--accent')
         let hasAccent = rgbDiffers(fg, accent) ? 1 : 0
         let paused = document.documentElement.dataset.vhs === 'paused'
@@ -1267,6 +1462,20 @@ export function GpuBackdrop({
         let degaussPhase = 0
         let degaussPower = 0
 
+        // Lab optical glass 3-row scroll, drag inertia & staggered entrance state
+        let labActive = showLabGridRef.current ? 1 : 0
+        let labEnter = showLabGridRef.current ? (reducedMotion.matches ? 1 : 0) : 0
+        let labScrollPos = 0
+        let labScrollTarget = 0
+        let labScrollVel = 0
+        let labDragging = false
+        let labDragStartX = 0
+        let labDragStartTarget = 0
+        let labDragLastX = 0
+        let labDragLastTime = 0
+        let labDragThrowVel = 0
+        let labLastClickStep = 0
+
         const readZoom = () => {
           if (width < 640) return 0.4
           const z = Number(document.documentElement.dataset.vhsZoom)
@@ -1335,6 +1544,8 @@ export function GpuBackdrop({
             ),
             accentColor: d.vec4f(accent[0], accent[1], accent[2], hasAccent),
             velFold: d.vec4f(foldDirX, foldDirY, foldEnergy, tiltEnergy),
+            bgColor: d.vec4f(bgCol[0], bgCol[1], bgCol[2], 0),
+            labState: d.vec4f(labActive, labScrollPos, labScrollVel, labEnter),
           })
 
           const encoder = device.createCommandEncoder()
@@ -1389,7 +1600,16 @@ export function GpuBackdrop({
           }
           rafId = window.requestAnimationFrame(frame)
 
-          if (now - lastDraw < FRAME_MS) return
+          // Smooth 60fps while lab rows are actively dragged/thrown/entering or magnet coil is humming at cap; 30fps baseline otherwise
+          const labHighFps =
+            magnetStrength > 0.84 ||
+            (labActive > 0.01 &&
+              (labDragging ||
+                Math.abs(labScrollTarget - labScrollPos) > 0.03 ||
+                Math.abs(labScrollVel) > 0.25 ||
+                labEnter < 0.995))
+          const minFrameMs = labHighFps ? 15 : FRAME_MS
+          if (now - lastDraw < minFrameMs) return
           lastDraw = now
 
           const dt = Math.min(0.06, Math.max(0.001, (now - lastNow) / 1000))
@@ -1503,6 +1723,42 @@ export function GpuBackdrop({
               time: simTime,
             })
           }
+
+          // Lab 3-row staggered entrance, inertia scroll & detent tick
+          const targetLabActive = showLabGridRef.current ? 1 : 0
+          labActive += (targetLabActive - labActive) * Math.min(1, dt * 10)
+          if (labActive < 0.004 && targetLabActive === 0) labActive = 0
+          if (targetLabActive > 0.5) {
+            if (reducedMotion.matches) {
+              labEnter = 1
+            } else if (labEnter < 1) {
+              labEnter = Math.min(1, labEnter + dt * 0.62)
+            }
+          }
+          if (labActive > 0.004) {
+            if (reducedMotion.matches) {
+              labScrollPos = labScrollTarget
+              labScrollVel = 0
+            } else {
+              // Gentle continuous opposing marquee drift (synced to VHS speed, pauses while dragging)
+              if (!labDragging) {
+                labScrollTarget += dt * 0.12 * speed
+              }
+              const prevLab = labScrollPos
+              const labK = labDragging ? 20 : 6.2
+              labScrollPos +=
+                (labScrollTarget - labScrollPos) * Math.min(1, dt * labK)
+              const rawLabVel = (labScrollPos - prevLab) / dt
+              labScrollVel += (rawLabVel - labScrollVel) * Math.min(1, dt * 11)
+            }
+            const labStep = Math.round(labScrollPos)
+            if (labStep !== labLastClickStep) {
+              labLastClickStep = labStep
+              if (labDragging || Math.abs(labScrollVel) > 0.28) {
+                vhsAudio.playClick(920 + (((labStep % 4) + 4) % 4) * 50)
+              }
+            }
+          }
           if (hasActiveGpuGraffiti() || isGpuTransitionRunning()) {
             textDirty = true
           } else if (hasAnimatedGpuText() && now - lastGlyphAnimDraw >= 83) {
@@ -1556,6 +1812,7 @@ export function GpuBackdrop({
 
         const refreshState = () => {
           fg = readCssRgb('--foreground')
+          bgCol = readCssRgb('--background')
           accent = readCssRgb('--accent')
           hasAccent = rgbDiffers(fg, accent) ? 1 : 0
           paused = document.documentElement.dataset.vhs === 'paused'
@@ -1614,6 +1871,7 @@ export function GpuBackdrop({
         }
 
         const releaseMagnet = () => {
+          labDragging = false
           if (!magnetActive) return
           const heldMs = performance.now() - magnetDownTime
           const shouldDegauss =
@@ -1661,6 +1919,15 @@ export function GpuBackdrop({
             magnetY = ny
           }
           degaussPhase = 0
+          if (showLabGridRef.current) {
+            labDragging = true
+            labDragStartX = e.clientX
+            labDragLastX = e.clientX
+            labDragLastTime = performance.now()
+            labDragThrowVel = 0
+            labScrollTarget = labScrollPos
+            labDragStartTarget = labScrollPos
+          }
         }
 
         const onPointerMove = (e: PointerEvent) => {
@@ -1681,6 +1948,17 @@ export function GpuBackdrop({
               magnetMoved = true
             }
           }
+          if (labDragging && e.pointerId === magnetPointerId) {
+            const now = performance.now()
+            const stridePx = Math.max(140, (width < 640 ? 0.282 : 0.324) * height)
+            labScrollTarget =
+              labDragStartTarget + (e.clientX - labDragStartX) / stridePx
+            const stepDt = Math.max(0.004, (now - labDragLastTime) / 1000)
+            const instantVel = (e.clientX - labDragLastX) / stridePx / stepDt
+            labDragThrowVel = labDragThrowVel * 0.55 + instantVel * 0.45
+            labDragLastX = e.clientX
+            labDragLastTime = now
+          }
           setEyeCursor(
             !magnetActive &&
               !isInteractiveTarget(e.target) &&
@@ -1689,8 +1967,52 @@ export function GpuBackdrop({
         }
 
         const onPointerUp = (e: PointerEvent) => {
+          if (labDragging && e.pointerId === magnetPointerId) {
+            labDragging = false
+            const sinceMove = performance.now() - labDragLastTime
+            if (
+              !reducedMotion.matches &&
+              sinceMove < 90 &&
+              Math.abs(labDragThrowVel) > 0.08
+            ) {
+              const clampedThrow = Math.max(-14, Math.min(14, labDragThrowVel))
+              labScrollTarget += clampedThrow * 0.26
+            }
+            labDragThrowVel = 0
+          }
           if (magnetActive && e.pointerId === magnetPointerId) {
             releaseMagnet()
+          }
+        }
+
+        const onLabWheel = (e: WheelEvent) => {
+          if (!showLabGridRef.current) return
+          if (
+            e.target instanceof Element &&
+            e.target.closest('[role="dialog"]')
+          ) {
+            return
+          }
+          e.preventDefault()
+          const delta =
+            Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX
+          labScrollTarget += delta * 0.0022
+        }
+
+        const onLabKeyDown = (e: KeyboardEvent) => {
+          if (!showLabGridRef.current) return
+          if (
+            e.target instanceof HTMLInputElement ||
+            e.target instanceof HTMLTextAreaElement
+          ) {
+            return
+          }
+          if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+            e.preventDefault()
+            labScrollTarget += 1
+          } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+            e.preventDefault()
+            labScrollTarget -= 1
           }
         }
 
@@ -1711,6 +2033,8 @@ export function GpuBackdrop({
         window.addEventListener('pointercancel', onPointerUp, { passive: true })
         window.addEventListener('blur', releaseMagnet)
         window.addEventListener('click', onClick)
+        window.addEventListener('wheel', onLabWheel, { passive: false })
+        window.addEventListener('keydown', onLabKeyDown)
 
         // Mobile gyroscope tilt -> drives 3D smoke depth-parallax & eyeball gaze
         type DeviceOrientationWithPermission = typeof DeviceOrientationEvent & {
@@ -1893,6 +2217,11 @@ export function GpuBackdrop({
           if (!showArtifactRef.current) {
             setEyeCursor(false)
           }
+          if (showLabGridRef.current) {
+            labEnter = reducedMotion.matches ? 1 : 0
+          } else {
+            labDragging = false
+          }
           drawOnce()
         }
         window.addEventListener('vhs:burst', onBurst)
@@ -1925,6 +2254,8 @@ export function GpuBackdrop({
           window.removeEventListener('pointercancel', onPointerUp)
           window.removeEventListener('blur', releaseMagnet)
           window.removeEventListener('click', onClick)
+          window.removeEventListener('wheel', onLabWheel)
+          window.removeEventListener('keydown', onLabKeyDown)
           removeGyroUnlock?.()
           if (gyroAttached) {
             window.removeEventListener('deviceorientation', onDeviceOrientation)

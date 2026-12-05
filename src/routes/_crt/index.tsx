@@ -3,6 +3,7 @@ import { useStore } from '@tanstack/react-store'
 import { AmbientQuotes } from '../../components/AmbientQuotes'
 import { BioScramble } from '../../components/BioScramble'
 import { StatusScramble } from '../../components/StatusScramble'
+import { WelcomeScramble } from '../../components/WelcomeScramble'
 import { gpuTextStore } from '../../lib/gpu-text-layer'
 import { getServerDateInfo } from '../../lib/profile'
 import { routeTransitionStore } from '../../lib/route-transition'
@@ -36,6 +37,16 @@ function Home() {
       ].join(' ')}
     >
       <AmbientQuotes />
+
+      {/* Multilingual scrambled welcome word centered above the 3D object */}
+      <div
+        className={[
+          'order-0 mb-5 flex justify-center sm:pointer-events-none sm:absolute sm:top-1/2 sm:left-1/2 sm:mb-0 sm:-translate-x-1/2 sm:-translate-y-[calc(min(10vmin,4.75rem)+5.5rem)]',
+          gpuTextActive ? 'opacity-0' : '',
+        ].join(' ')}
+      >
+        <WelcomeScramble />
+      </div>
 
       {/* Static bio intro: left of the 3D object on desktop, cleanly below on mobile */}
       <div

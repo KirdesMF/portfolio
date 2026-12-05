@@ -311,7 +311,11 @@ function CrtLayout() {
         isAbout || isLab ? 'h-dvh overflow-hidden' : 'min-h-dvh',
       ].join(' ')}
     >
-      <GpuBackdrop showArtifact={isHome} routeKey={pathname} />
+      <GpuBackdrop
+        showArtifact={isHome}
+        showLabGrid={isLab}
+        routeKey={pathname}
+      />
       {isHome && <GlitchGraffiti />}
       <MousePosition glitching={glitchSlot === 5} />
       <WidgetDock />

@@ -1,7 +1,4 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useStore } from '@tanstack/react-store'
-import { useEffect } from 'react'
-import { gpuTextStore, notifyGpuTextDirty } from '../../lib/gpu-text-layer'
 import { getLocale } from '../../paraglide/runtime.js'
 
 const SITE_URL = 'https://kirdes.me'
@@ -40,47 +37,12 @@ export const Route = createFileRoute('/_crt/lab')({
 })
 
 function LabPage() {
-  const gpuTextActive = useStore(gpuTextStore, (s) => s.active)
-
-  useEffect(() => {
-    const raf = window.requestAnimationFrame(() => notifyGpuTextDirty())
-    return () => window.cancelAnimationFrame(raf)
-  }, [gpuTextActive])
-
   return (
     <section
-      aria-labelledby="lab-heading"
-      className="pointer-events-none relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4 text-center"
+      aria-label="Lab — Interactive experiments"
+      className="pointer-events-none relative z-10 flex min-h-0 flex-1"
     >
-      <h2 id="lab-heading" className="sr-only">
-        Lab — Interactive experiments, shaders, and motion demos
-      </h2>
-
-      <div
-        aria-hidden="true"
-        data-gpu-text="poster"
-        className={[
-          'flex flex-col items-center gap-3',
-          gpuTextActive ? 'opacity-0' : '',
-        ].join(' ')}
-      >
-        <div data-gpu-row="0">
-          <span
-            data-gpu-line=""
-            className="font-display whitespace-nowrap text-[clamp(3rem,min(16vw,14vh),8.5rem)] font-normal uppercase leading-[0.88] tracking-[0.02em] text-foreground"
-          >
-            LAB
-          </span>
-        </div>
-        <div data-gpu-row="1">
-          <span
-            data-gpu-line=""
-            className="text-3xs uppercase tracking-[0.22em] text-foreground/45 sm:text-2xs"
-          >
-            CH 00 · EXPERIMENTS · SHADERS · MOTION
-          </span>
-        </div>
-      </div>
+      <h2 className="sr-only">Lab — Interactive experiments</h2>
     </section>
   )
 }
