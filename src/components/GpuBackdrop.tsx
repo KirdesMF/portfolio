@@ -45,8 +45,10 @@ struct BackdropUniforms {
 };
 
 @group(0) @binding(0) var<uniform> u: BackdropUniforms;
-@group(0) @binding(1) var textTex: texture_2d<f32>;
-@group(0) @binding(2) var textSamp: sampler;
+@group(0) @binding(1) var bgTex: texture_2d<f32>;
+@group(0) @binding(2) var bgSamp: sampler;
+@group(0) @binding(3) var textTex: texture_2d<f32>;
+@group(0) @binding(4) var textSamp: sampler;
 
 struct VertexOut {
   @builtin(position) pos: vec4f,
@@ -435,7 +437,7 @@ fn sampleSmoke(basePos: vec2f, cursorCentered: vec2f, time: f32, zoom: f32, celZ
 }
 
 @fragment
-fn fsMain(in: VertexOut) -> @location(0) vec4f {
+fn fsBg(in: VertexOut) -> @location(0) vec4f {
   let res = u.res.xy;
   let time = u.res.z;
   let isLight = u.res.w;
@@ -745,6 +747,106 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
   }
   }
 
+  return vec4f(rgb * alpha, alpha);
+}
+
+// Pass 2 (full DPR): lightweight composite of half-res dithered backdrop + crisp warped text layer
+@fragment
+fn fsComposite(in: VertexOut) -> @location(0) vec4f {
+  let bg = textureSampleLevel(bgTex, bgSamp, in.uv, 0.0);
+
+  let res = u.res.xy;
+  let time = u.res.z;
+  let isLight = u.res.w;
+  let aspect = res.x / max(res.y, 1.0);
+  let ditherPix = in.uv * res * 0.5;
+  let rawCentered = vec2f((in.uv.x - 0.5) * aspect, in.uv.y - 0.5);
+
+  // VHS horizontal tear bands
+  let sigNoise = max(0.0, u.signal.z - 0.15) * 1.18;
+  let gStrength = max(u.glitch.x, sigNoise * 0.48);
+  let band1 = smoothstep(0.065 + sigNoise * 0.06, 0.0, abs(in.uv.y - u.glitch.y));
+  let band2 = smoothstep(0.04 + sigNoise * 0.05, 0.0, abs(in.uv.y - u.glitch.z));
+  let bandMask = max(band1, band2) * gStrength;
+
+  var tearX = 0.0;
+  if (bandMask > 0.01) {
+    let scanRow = floor(ditherPix.y / 2.0);
+    let rowRand = hash21(vec2f(scanRow, floor(time * 24.0) + u.glitch.w));
+    tearX += (rowRand - 0.5) * 0.18 * bandMask;
+  }
+  if (sigNoise > 0.08) {
+    let jitterRow = floor(ditherPix.y / 2.0);
+    let jRand = hash21(vec2f(jitterRow, floor(time * 20.0) + 11.7));
+    if (jRand > 0.86 - sigNoise * 0.22) {
+      tearX += (jRand - 0.5) * 0.045 * sigNoise;
+    }
+  }
+
+  let centered = vec2f(rawCentered.x + tearX, rawCentered.y);
+  let cursorCentered = vec2f((u.cursor.x - 0.5) * aspect, u.cursor.y - 0.5);
+  let toCursor = centered - cursorCentered;
+  let cursorDist = length(toCursor);
+  let wakeFalloff = exp(-cursorDist * cursorDist * 16.0) * u.cursor.z;
+
+  // CRT Magnet + Degauss beam deflection (skipped at idle)
+  let magPos = vec2f((u.magnet.x - 0.5) * aspect, u.magnet.y - 0.5);
+  let magStrength = u.magnet.z;
+  let degPhase = u.magnet.w;
+  let toMag = centered - magPos;
+  let magDist = length(toMag);
+  let magDir = toMag / max(magDist, 0.001);
+
+  var magField = 0.0;
+  var magWarp = vec2f(0.0, 0.0);
+  var magRing = 0.0;
+  if (magStrength > 0.001) {
+    let ms = clamp(magStrength, 0.0, 1.0);
+    let magScale = max(0.001, 1.32 * pow(ms, 0.72));
+    let scaledDist = magDist / magScale;
+    magField = exp(-scaledDist * scaledDist * 11.5) * ms;
+    let poleSmooth = smoothstep(0.0, 0.055 * magScale, magDist);
+    let magTang = vec2f(-magDir.y, magDir.x);
+    magWarp = (-magDir * mix(0.05, 0.14, ms) + magTang * mix(0.025, 0.075, ms)) * magField * poleSmooth;
+    let ringRadius = 0.135 * ms + 0.01 * magScale * sin(time * 7.0);
+    let ringDelta = magDist - ringRadius;
+    magRing = exp(-ringDelta * ringDelta * (520.0 / (magScale * magScale))) * ms;
+  }
+
+  var degRing = 0.0;
+  var degWarp = vec2f(0.0, 0.0);
+  if (degPhase > 0.001) {
+    let degPower = clamp(u.degauss.x, 0.15, 1.0);
+    let degDecay = (1.0 - degPhase) * (1.0 - degPhase) * mix(0.32, 1.35, degPower);
+    let degRadius = degPhase * mix(0.45, 1.45, degPower);
+    let degSharpness = mix(85.0, 32.0, degPower);
+    let dRing = magDist - degRadius;
+    degRing = exp(-dRing * dRing * degSharpness) * degDecay;
+    let wobble = sin(degPhase * mix(22.0, 34.0, degPower) - magDist * 14.0) * degDecay;
+    degWarp =
+      magDir * (degRing * mix(0.035, 0.095, degPower) + wobble * mix(0.008, 0.028, degPower)) +
+      vec2f(wobble * mix(0.01, 0.032, degPower), 0.0);
+  }
+
+  let foldAmt = u.velFold.z;
+  var foldWarp = vec2f(0.0, 0.0);
+  var foldChroma = 0.0;
+  if (foldAmt > 0.005) {
+    let foldAxis = normalize(u.velFold.xy);
+    let lensRadius = mix(0.11, 0.36, foldAmt);
+    let uDist = cursorDist / lensRadius;
+    let lensProfile = exp(-uDist * uDist * 1.45) * (0.35 + 0.65 * foldAmt);
+    foldWarp =
+      -toCursor * (0.56 * lensProfile) -
+      foldAxis * (0.036 * lensProfile * foldAmt);
+    foldChroma = clamp(lensProfile * 0.85, 0.0, 1.0);
+  }
+
+  let crtWarp = magWarp + degWarp + foldWarp;
+  let purityAmt = clamp(magField * 0.85 + magRing * 0.95 + degRing * 0.9, 0.0, 1.0);
+  let celGlitch = u.fgColor.w;
+  let audioBass = u.signal.w;
+
   // Warped center-stage text layer (bio, status, ambient quotes, poster dossier) with VHS boil, glitch slices & CRT magnet warp
   let boilTick = floor(time * 8.33);
   let boilAngle = hash21(vec2f(floor(in.uv.y * 38.0), boilTick)) * 6.2831853;
@@ -782,7 +884,6 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
     }
   }
 
-  let tearX = centered.x - rawCentered.x;
   let isPoster = u.degauss.z < 0.5;
   var posterWarp = vec2f(0.0, 0.0);
   var posterChroma = 0.0;
@@ -908,12 +1009,12 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
   }
 
   if (textA > 0.004) {
-    let outAlpha = textA + alpha * (1.0 - textA);
-    let outPremul = textRgb * textA + rgb * alpha * (1.0 - textA);
+    let outAlpha = textA + bg.a * (1.0 - textA);
+    let outPremul = textRgb * textA + bg.rgb * (1.0 - textA);
     return vec4f(outPremul, outAlpha);
   }
 
-  return vec4f(rgb * alpha, alpha);
+  return bg;
 }
 `
 
@@ -996,56 +1097,102 @@ export function GpuBackdrop({
           .$usage('uniform')
 
         const shaderModule = device.createShaderModule({ code: SHADER_WGSL })
-        const pipeline = device.createRenderPipeline({
+        const bgPipeline = device.createRenderPipeline({
           layout: 'auto',
           vertex: { module: shaderModule, entryPoint: 'vsMain' },
           fragment: {
             module: shaderModule,
-            entryPoint: 'fsMain',
+            entryPoint: 'fsBg',
+            targets: [{ format: 'rgba8unorm' }],
+          },
+          primitive: { topology: 'triangle-list' },
+        })
+        const compPipeline = device.createRenderPipeline({
+          layout: 'auto',
+          vertex: { module: shaderModule, entryPoint: 'vsMain' },
+          fragment: {
+            module: shaderModule,
+            entryPoint: 'fsComposite',
             targets: [{ format }],
           },
           primitive: { topology: 'triangle-list' },
         })
 
+        const bgBindGroup = device.createBindGroup({
+          layout: bgPipeline.getBindGroupLayout(0),
+          entries: [
+            { binding: 0, resource: { buffer: root.unwrap(uniformBuffer) } },
+          ],
+        })
+
         const textCanvas = document.createElement('canvas')
+        const bgSampler = device.createSampler({
+          magFilter: 'nearest',
+          minFilter: 'nearest',
+          addressModeU: 'clamp-to-edge',
+          addressModeV: 'clamp-to-edge',
+        })
         const textSampler = device.createSampler({
           magFilter: 'linear',
           minFilter: 'linear',
           addressModeU: 'clamp-to-edge',
           addressModeV: 'clamp-to-edge',
         })
+        let bgTexture: GPUTexture | null = null
+        let bgView: GPUTextureView | null = null
         let textTexture: GPUTexture | null = null
-        let bindGroup: GPUBindGroup | null = null
+        let compBindGroup: GPUBindGroup | null = null
         let textDirty = true
         let dpr = Math.min(window.devicePixelRatio || 1, 1.5)
 
-        const ensureTextResources = (texW: number, texH: number) => {
-          if (
+        const ensureRenderTargets = (
+          texW: number,
+          texH: number,
+          bgW: number,
+          bgH: number,
+        ) => {
+          const textMatches =
             textTexture &&
             textTexture.width === texW &&
-            textTexture.height === texH &&
-            bindGroup
-          ) {
+            textTexture.height === texH
+          const bgMatches =
+            bgTexture && bgTexture.width === bgW && bgTexture.height === bgH
+          if (textMatches && bgMatches && compBindGroup) {
             return
           }
-          textTexture?.destroy()
-          textTexture = device.createTexture({
-            size: [texW, texH, 1],
-            format: 'rgba8unorm',
-            usage:
-              GPUTextureUsage.TEXTURE_BINDING |
-              GPUTextureUsage.COPY_DST |
-              GPUTextureUsage.RENDER_ATTACHMENT,
-          })
-          bindGroup = device.createBindGroup({
-            layout: pipeline.getBindGroupLayout(0),
+          if (!bgMatches) {
+            bgTexture?.destroy()
+            bgTexture = device.createTexture({
+              size: [bgW, bgH, 1],
+              format: 'rgba8unorm',
+              usage:
+                GPUTextureUsage.TEXTURE_BINDING |
+                GPUTextureUsage.RENDER_ATTACHMENT,
+            })
+            bgView = bgTexture.createView()
+          }
+          if (!textMatches) {
+            textTexture?.destroy()
+            textTexture = device.createTexture({
+              size: [texW, texH, 1],
+              format: 'rgba8unorm',
+              usage:
+                GPUTextureUsage.TEXTURE_BINDING |
+                GPUTextureUsage.COPY_DST |
+                GPUTextureUsage.RENDER_ATTACHMENT,
+            })
+            textDirty = true
+          }
+          compBindGroup = device.createBindGroup({
+            layout: compPipeline.getBindGroupLayout(0),
             entries: [
               { binding: 0, resource: { buffer: root.unwrap(uniformBuffer) } },
-              { binding: 1, resource: textTexture.createView() },
-              { binding: 2, resource: textSampler },
+              { binding: 1, resource: bgView! },
+              { binding: 2, resource: bgSampler },
+              { binding: 3, resource: textTexture!.createView() },
+              { binding: 4, resource: textSampler },
             ],
           })
-          textDirty = true
         }
 
         let fg = readCssRgb('--foreground')
@@ -1136,7 +1283,7 @@ export function GpuBackdrop({
         let glyphAnimDirty = false
 
         const drawOnce = () => {
-          if (disposed || !bindGroup || !textTexture) return
+          if (disposed || !compBindGroup || !textTexture || !bgView) return
           if (textDirty) {
             textDirty = false
             glyphAnimDirty = false
@@ -1191,7 +1338,24 @@ export function GpuBackdrop({
           })
 
           const encoder = device.createCommandEncoder()
-          const pass = encoder.beginRenderPass({
+          // Pass 1: half-res (0.5x CSS px) procedural smoke + 3D artifact (1/9th fragment cost)
+          const bgPass = encoder.beginRenderPass({
+            colorAttachments: [
+              {
+                view: bgView,
+                clearValue: { r: 0, g: 0, b: 0, a: 0 },
+                loadOp: 'clear',
+                storeOp: 'store',
+              },
+            ],
+          })
+          bgPass.setPipeline(bgPipeline)
+          bgPass.setBindGroup(0, bgBindGroup)
+          bgPass.draw(3)
+          bgPass.end()
+
+          // Pass 2: full DPR lightweight composite of half-res backdrop + crisp warped text
+          const compPass = encoder.beginRenderPass({
             colorAttachments: [
               {
                 view: context.getCurrentTexture().createView(),
@@ -1201,10 +1365,10 @@ export function GpuBackdrop({
               },
             ],
           })
-          pass.setPipeline(pipeline)
-          pass.setBindGroup(0, bindGroup)
-          pass.draw(3)
-          pass.end()
+          compPass.setPipeline(compPipeline)
+          compPass.setBindGroup(0, compBindGroup)
+          compPass.draw(3)
+          compPass.end()
           device.queue.submit([encoder.finish()])
         }
 
@@ -1362,7 +1526,7 @@ export function GpuBackdrop({
           }
         }
 
-        // Full DPR (capped at 1.5x) for crisp warped text; Bayer dither stays quantized to 2x2 CSS px in WGSL
+        // Split render targets: 0.5x CSS px for dithered smoke/3D artifact (1/9th GPU cost), 1.5x DPR for crisp warped text
         const resize = () => {
           width = window.innerWidth
           height = window.innerHeight
@@ -1371,7 +1535,9 @@ export function GpuBackdrop({
           dpr = Math.min(window.devicePixelRatio || 1, 1.5)
           canvas.width = Math.max(1, Math.round(width * dpr))
           canvas.height = Math.max(1, Math.round(height * dpr))
-          ensureTextResources(canvas.width, canvas.height)
+          const bgW = Math.max(1, Math.floor(width * 0.5))
+          const bgH = Math.max(1, Math.floor(height * 0.5))
+          ensureRenderTargets(canvas.width, canvas.height, bgW, bgH)
           drawOnce()
         }
         setGpuTextActive(true)
@@ -1773,6 +1939,7 @@ export function GpuBackdrop({
           })
           unsubscribeTextDirty()
           setGpuTextActive(false)
+          bgTexture?.destroy()
           textTexture?.destroy()
           root.destroy()
         }
