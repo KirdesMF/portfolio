@@ -53,6 +53,12 @@ class VhsAudioEngine {
   private synthOsc: OscillatorNode | null = null
   private synthGain: GainNode | null = null
 
+  // Continuous analog hum for Signal Galaga phosphor beam weapon
+  private beamOsc: OscillatorNode | null = null
+  private beamGain: GainNode | null = null
+  private beamActive = false
+  private gameSlow = false
+
   // Vintage VHS/CRT music deck chain
   private musicEl: HTMLAudioElement | null = null
   private musicSource: MediaElementAudioSourceNode | null = null
@@ -162,6 +168,22 @@ class VhsAudioEngine {
       synthFilter.connect(this.synthGain)
       this.synthGain.connect(this.masterGain)
       this.synthOsc.start()
+
+      // Continuous analog laser beam synth hum
+      const beamFilter = this.ctx.createBiquadFilter()
+      beamFilter.type = 'bandpass'
+      beamFilter.frequency.value = 640
+      beamFilter.Q.value = 1.8
+
+      this.beamOsc = this.ctx.createOscillator()
+      this.beamOsc.type = 'sawtooth'
+      this.beamOsc.frequency.value = 210
+      this.beamGain = this.ctx.createGain()
+      this.beamGain.gain.value = 0.0001
+      this.beamOsc.connect(beamFilter)
+      beamFilter.connect(this.beamGain)
+      this.beamGain.connect(this.masterGain)
+      this.beamOsc.start()
     }
 
     if (this.ctx.state === 'suspended') {
@@ -735,6 +757,214 @@ class VhsAudioEngine {
     gain.connect(this.masterGain)
     osc.start(now)
     osc.stop(now + 0.13)
+  }
+
+  // Analog CRT arcade laser zap
+  playGameLaser() {
+    if (!this.sfxEnabled || document.hidden) return
+    const ctx = this.ensureContext()
+    if (!ctx || !this.masterGain) return
+    const now = ctx.currentTime
+    this.emitPulse(0.65)
+
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+    osc.type = 'sawtooth'
+    osc.frequency.setValueAtTime(1040, now)
+    osc.frequency.exponentialRampToValueAtTime(240, now + 0.085)
+
+    const lp = ctx.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.setValueAtTime(2800, now)
+    lp.frequency.exponentialRampToValueAtTime(600, now + 0.09)
+
+    gain.gain.setValueAtTime(0.0001, now)
+    gain.gain.linearRampToValueAtTime(0.075, now + 0.004)
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.095)
+
+    osc.connect(lp)
+    lp.connect(gain)
+    gain.connect(this.masterGain)
+    osc.start(now)
+    osc.stop(now + 0.1)
+  }
+
+  setGameSlow(active: boolean) {
+    this.gameSlow = active
+    if (this.beamOsc && this.ctx) {
+      this.beamOsc.frequency.setTargetAtTime(
+        active ? 135 : 210,
+        this.ctx.currentTime,
+        0.06,
+      )
+    }
+  }
+
+  setGameBeam(active: boolean) {
+    if (this.beamActive === active) return
+    this.beamActive = active
+    if (!this.ctx || !this.beamGain) {
+      if (!active || !this.sfxEnabled || document.hidden) return
+      this.ensureContext()
+    }
+    if (!this.ctx || !this.beamGain) return
+    const target =
+      active && this.sfxEnabled && !this.paused && !document.hidden
+        ? 0.075
+        : 0.0001
+    this.beamGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.035)
+  }
+
+  // Filtered pink-noise thump + resonant pop when an invader dissolves
+  playGameHit(isUfo = false) {
+    if (!this.sfxEnabled || document.hidden) return
+    const ctx = this.ensureContext()
+    if (!ctx || !this.masterGain || !this.noiseBuffer) return
+    const now = ctx.currentTime
+    const pitch = this.gameSlow ? 0.58 : 1
+    this.emitPulse(isUfo ? 1 : 0.8)
+
+    const burst = ctx.createBufferSource()
+    burst.buffer = this.noiseBuffer
+    const bp = ctx.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.frequency.setValueAtTime((isUfo ? 1600 : 920) * pitch, now)
+    bp.frequency.exponentialRampToValueAtTime(
+      220 * pitch,
+      now + (isUfo ? 0.24 : 0.14),
+    )
+    bp.Q.value = 1.2
+
+    const burstGain = ctx.createGain()
+    burstGain.gain.setValueAtTime(0.0001, now)
+    burstGain.gain.linearRampToValueAtTime(isUfo ? 0.16 : 0.12, now + 0.004)
+    burstGain.gain.exponentialRampToValueAtTime(
+      0.0001,
+      now + (isUfo ? 0.26 : 0.15),
+    )
+
+    burst.connect(bp)
+    bp.connect(burstGain)
+    burstGain.connect(this.masterGain)
+    burst.start(now, Math.random() * 1.2, isUfo ? 0.28 : 0.16)
+
+    const osc = ctx.createOscillator()
+    const oscGain = ctx.createGain()
+    osc.type = isUfo ? 'triangle' : 'sine'
+    osc.frequency.setValueAtTime((isUfo ? 660 : 210) * pitch, now)
+    osc.frequency.exponentialRampToValueAtTime(
+      (isUfo ? 180 : 62) * pitch,
+      now + 0.14,
+    )
+
+    oscGain.gain.setValueAtTime(0.0001, now)
+    oscGain.gain.linearRampToValueAtTime(0.11, now + 0.005)
+    oscGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15)
+
+    osc.connect(oscGain)
+    oscGain.connect(this.masterGain)
+    osc.start(now)
+    osc.stop(now + 0.16)
+  }
+
+  // Classic 4-note analog bass heartbeat march (drops an octave in VHS slow-mo!)
+  playGameMarch(step: number) {
+    if (!this.sfxEnabled || document.hidden) return
+    const ctx = this.ensureContext()
+    if (!ctx || !this.masterGain) return
+    const now = ctx.currentTime
+    const notes = [98, 87.31, 82.41, 73.42]
+    const pitch = this.gameSlow ? 0.56 : 1
+    const freq = notes[((step % 4) + 4) % 4] * pitch
+
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+    osc.type = 'triangle'
+    osc.frequency.setValueAtTime(freq, now)
+    osc.frequency.exponentialRampToValueAtTime(freq * 0.86, now + 0.065)
+
+    gain.gain.setValueAtTime(0.0001, now)
+    gain.gain.linearRampToValueAtTime(0.085, now + 0.005)
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075)
+
+    osc.connect(gain)
+    gain.connect(this.masterGain)
+    osc.start(now)
+    osc.stop(now + 0.08)
+  }
+
+  // Heavy CRT static crunch when player takes a hit
+  playGamePlayerHit() {
+    if (!this.sfxEnabled || document.hidden) return
+    const ctx = this.ensureContext()
+    if (!ctx || !this.masterGain || !this.noiseBuffer) return
+    const now = ctx.currentTime
+    this.emitPulse(1)
+
+    const burst = ctx.createBufferSource()
+    burst.buffer = this.noiseBuffer
+    const lp = ctx.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.setValueAtTime(1400, now)
+    lp.frequency.exponentialRampToValueAtTime(160, now + 0.34)
+
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.0001, now)
+    g.gain.linearRampToValueAtTime(0.22, now + 0.006)
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.36)
+
+    burst.connect(lp)
+    lp.connect(g)
+    g.connect(this.masterGain)
+    burst.start(now, Math.random() * 1.1, 0.38)
+
+    const sub = ctx.createOscillator()
+    const subG = ctx.createGain()
+    sub.type = 'sawtooth'
+    sub.frequency.setValueAtTime(140, now)
+    sub.frequency.exponentialRampToValueAtTime(38, now + 0.32)
+    subG.gain.setValueAtTime(0.0001, now)
+    subG.gain.linearRampToValueAtTime(0.14, now + 0.005)
+    subG.gain.exponentialRampToValueAtTime(0.0001, now + 0.34)
+    sub.connect(subG)
+    subG.connect(this.masterGain)
+    sub.start(now)
+    sub.stop(now + 0.35)
+  }
+
+  // Quick ascending retro start chime or descending game-over tape stop
+  playGameStinger(kind: 'start' | 'wave' | 'gameover') {
+    if (!this.sfxEnabled || document.hidden) return
+    const ctx = this.ensureContext()
+    if (!ctx || !this.masterGain) return
+    const now = ctx.currentTime
+    const seq =
+      kind === 'start'
+        ? [261.6, 329.6, 392.0, 523.25]
+        : kind === 'wave'
+          ? [329.6, 440, 587.3]
+          : [311.1, 246.9, 196.0, 110.0]
+    const stepDur = kind === 'gameover' ? 0.1 : 0.055
+
+    seq.forEach((freq, i) => {
+      const t = now + i * stepDur
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = kind === 'gameover' ? 'sawtooth' : 'triangle'
+      osc.frequency.setValueAtTime(freq, t)
+      if (kind === 'gameover' && i === seq.length - 1) {
+        osc.frequency.exponentialRampToValueAtTime(52, t + 0.24)
+      }
+      const dur =
+        kind === 'gameover' && i === seq.length - 1 ? 0.26 : stepDur * 1.35
+      gain.gain.setValueAtTime(0.0001, t)
+      gain.gain.linearRampToValueAtTime(0.085, t + 0.006)
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+      osc.connect(gain)
+      gain.connect(this.masterGain!)
+      osc.start(t)
+      osc.stop(t + dur + 0.02)
+    })
   }
 }
 

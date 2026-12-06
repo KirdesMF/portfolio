@@ -1,6 +1,9 @@
 declare module 'cloudflare:workers' {
   export interface D1PreparedStatementLike {
+    bind: (...values: Array<unknown>) => D1PreparedStatementLike
     first: <T = Record<string, unknown>>(colName?: string) => Promise<T | null>
+    all: <T = Record<string, unknown>>() => Promise<{ results: Array<T> }>
+    run: () => Promise<unknown>
   }
 
   export interface D1DatabaseLike {

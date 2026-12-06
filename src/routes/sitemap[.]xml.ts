@@ -54,6 +54,22 @@ const SITEMAP_XML = `<?xml version="1.0" encoding="UTF-8"?>
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://kirdes.me/play</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kirdes.me/play" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://kirdes.me/fr/play" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kirdes.me/play" />
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://kirdes.me/fr/play</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kirdes.me/play" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://kirdes.me/fr/play" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kirdes.me/play" />
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://kirdes.me/llms.txt</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>

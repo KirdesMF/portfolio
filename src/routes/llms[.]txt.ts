@@ -18,6 +18,7 @@ const LLMS_TXT = `# KIRDES.ME — Cédric Gourville
 ## Links
 
 - Website: https://kirdes.me
+- Signal Galaga (Arcade): https://kirdes.me/play
 - GitHub: ${REDIRECTS['/github']}
 - X (Twitter): ${REDIRECTS['/x']}
 - LinkedIn: ${REDIRECTS['/linkedin']}
@@ -32,6 +33,7 @@ KIRDES.ME is a minimalist retro CRT / VHS interactive portfolio built with:
 - Tailwind CSS v4 with OKLCH light-dark() themes (including 2-ink Zine & Prism palettes) & SSR cookie persistence
 - Paraglide JS internationalization (English & French)
 - Procedural Web Audio API CRT/VHS sound engine & live oscilloscope signal modulator
+- Fullscreen WebGPU-rasterized Galaga arcade game (/play) with 4 live raster modes, dynamic cloud lighting, procedural VHS arcade audio, and Cloudflare D1 high-score leaderboard
 `
 
 export const Route = createFileRoute('/llms.txt')({

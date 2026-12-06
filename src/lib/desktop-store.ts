@@ -20,6 +20,14 @@ export type RasterMode = (typeof RASTER_MODES)[number]
 export const PLAYBACK_SPEEDS = [0.5, 1, 2, 4] as const
 export type PlaybackSpeed = (typeof PLAYBACK_SPEEDS)[number]
 
+export type GameMode =
+  | 'off'
+  | 'entering'
+  | 'title'
+  | 'playing'
+  | 'gameover'
+  | 'exiting'
+
 export const MIN_ZOOM = 0.4
 export const MAX_ZOOM = 2.4
 export const ZOOM_STEP = 0.2
@@ -39,6 +47,7 @@ export interface DesktopState {
   rasterIndex: number
   musicPlaying: boolean
   trackIndex: number
+  gameMode: GameMode
 }
 
 const INITIAL_STATE: DesktopState = {
@@ -60,6 +69,7 @@ const INITIAL_STATE: DesktopState = {
   rasterIndex: 0,
   musicPlaying: false,
   trackIndex: 0,
+  gameMode: 'off',
 }
 
 export const desktopStore = new Store<DesktopState>(INITIAL_STATE)
@@ -260,6 +270,102 @@ export function cycleArtifact(manual = false) {
       new CustomEvent('vhs:artifact', { detail: { manual } }),
     )
   }
+}
+
+let gameTransitionTimer = 0
+
+export function setGameRouteMode(mode: GameMode) {
+  if (typeof window === 'undefined') return
+  window.clearTimeout(gameTransitionTimer)
+  if (mode !== 'off') {
+    closeFocusedWidget()
+  }
+  desktopStore.setState((s) => (s.gameMode === mode ? s : { ...s, gameMode: mode }))
+  window.dispatchEvent(new CustomEvent('vhs:game-mode'))
+}
+
+export function enterGameMode() {
+  if (typeof window === 'undefined') return
+  const current = desktopStore.state.gameMode
+  if (current !== 'off') return
+
+  if (document.activeElement instanceof HTMLElement) {
+    document.activeElement.blur()
+  }
+
+  // Close open widgets so the stage clears completely
+  closeFocusedWidget()
+  window.clearTimeout(gameTransitionTimer)
+
+  vhsAudio.playWidget(true)
+  window.dispatchEvent(
+    new CustomEvent('vhs:burst', { detail: { strength: 0.6 } }),
+  )
+  window.dispatchEvent(new CustomEvent('vhs:theme-wave'))
+
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (reduced) {
+    desktopStore.setState((s) => ({ ...s, gameMode: 'title' }))
+    window.dispatchEvent(new CustomEvent('vhs:game-mode'))
+    return
+  }
+
+  desktopStore.setState((s) => ({ ...s, gameMode: 'entering' }))
+  window.dispatchEvent(new CustomEvent('vhs:game-mode'))
+
+  gameTransitionTimer = window.setTimeout(() => {
+    desktopStore.setState((s) =>
+      s.gameMode === 'entering' ? { ...s, gameMode: 'title' } : s,
+    )
+    window.dispatchEvent(new CustomEvent('vhs:game-mode'))
+  }, 260)
+}
+
+export function startGameMode() {
+  if (typeof window === 'undefined') return
+  window.clearTimeout(gameTransitionTimer)
+  // Unpause VHS tape automatically if user starts playing
+  if (desktopStore.state.paused) {
+    togglePaused()
+  }
+  desktopStore.setState((s) => ({ ...s, gameMode: 'playing' }))
+  window.dispatchEvent(new CustomEvent('vhs:game-mode'))
+}
+
+export function setGameOverMode() {
+  if (typeof window === 'undefined') return
+  if (desktopStore.state.gameMode !== 'playing') return
+  desktopStore.setState((s) => ({ ...s, gameMode: 'gameover' }))
+  window.dispatchEvent(new CustomEvent('vhs:game-mode'))
+}
+
+export function exitGameMode() {
+  if (typeof window === 'undefined') return
+  const current = desktopStore.state.gameMode
+  if (current === 'off' || current === 'exiting') return
+
+  window.clearTimeout(gameTransitionTimer)
+  vhsAudio.playWidget(false)
+  window.dispatchEvent(
+    new CustomEvent('vhs:burst', { detail: { strength: 0.5 } }),
+  )
+
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (reduced) {
+    desktopStore.setState((s) => ({ ...s, gameMode: 'off' }))
+    window.dispatchEvent(new CustomEvent('vhs:game-mode'))
+    return
+  }
+
+  desktopStore.setState((s) => ({ ...s, gameMode: 'exiting' }))
+  window.dispatchEvent(new CustomEvent('vhs:game-mode'))
+
+  gameTransitionTimer = window.setTimeout(() => {
+    desktopStore.setState((s) =>
+      s.gameMode === 'exiting' ? { ...s, gameMode: 'off' } : s,
+    )
+    window.dispatchEvent(new CustomEvent('vhs:game-mode'))
+  }, 220)
 }
 
 let mobileMediaCleanup: (() => void) | null = null

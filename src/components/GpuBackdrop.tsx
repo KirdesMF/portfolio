@@ -16,6 +16,7 @@ import {
   EXIT_DURATION_MS,
   routeTransitionStore,
 } from '../lib/route-transition'
+import { spaceInvaders } from '../lib/space-invaders'
 import { vhsAudio } from '../lib/vhs-audio'
 import { publishMagnetCharge, readVhsSignal } from '../lib/vhs-signal'
 import { getLocale } from '../paraglide/runtime.js'
@@ -31,10 +32,10 @@ const BackdropUniforms = d.struct({
   opts: d.vec4f, // isPrism (0 or 1), artifactType (0..4), themeWave (0..1), zoom
   signal: d.vec4f, // freq, amp, noise, audioBass (0..1)
   magnet: d.vec4f, // normX, normY, strength (0..1), degaussPhase (0..1)
-  degauss: d.vec4f, // power (0..1), rasterMode (0..3), showArtifact (0..1), 0
+  degauss: d.vec4f, // power (0..1), rasterMode (0..3), showArtifact (0..1), gameActive (0..1)
   accentColor: d.vec4f, // r, g, b, hasAccent (0 or 1)
   velFold: d.vec4f, // foldDirX, foldDirY, foldEnergy (0..1), tiltEnergy (0..1)
-  bgColor: d.vec4f, // r, g, b, 0
+  bgColor: d.vec4f, // r, g, b, cloudScroll
   labState: d.vec4f, // active (0..1), scrollPos, scrollVel, enterProgress (0..1)
   labZoom: d.vec4f, // zoomProgress (0..1), originX (0..1), originY (0..1), mediaCount
 })
@@ -62,6 +63,8 @@ struct BackdropUniforms {
 @group(0) @binding(3) var textTex: texture_2d<f32>;
 @group(0) @binding(4) var textSamp: sampler;
 @group(0) @binding(5) var labAtlasTex: texture_2d<f32>;
+@group(0) @binding(6) var gameTex: texture_2d<f32>;
+@group(0) @binding(7) var gameSamp: sampler;
 
 struct VertexOut {
   @builtin(position) pos: vec4f,
@@ -404,7 +407,7 @@ fn sampleArtifact(
 }
 
 // Returns vec2f(totalSmoke, nearForegroundSmoke)
-fn sampleSmoke(basePos: vec2f, cursorCentered: vec2f, time: f32, zoom: f32, celZoom: f32) -> vec2f {
+fn sampleSmoke(basePos: vec2f, cursorCentered: vec2f, time: f32, zoom: f32, celZoom: f32, gameActive: f32) -> vec2f {
   var tunnelSmoke = 0.0;
   var nearSmoke = 0.0;
   let cursorMag = min(1.0, length(cursorCentered));
@@ -414,20 +417,27 @@ fn sampleSmoke(basePos: vec2f, cursorCentered: vec2f, time: f32, zoom: f32, celZ
   let rCel = length(basePos / celZoom + cursorCentered * 0.055);
   let tiltDot = dot(basePos, cursorCentered);
 
+  let cloudScroll = u.bgColor.w;
   for (var i = 0; i < 4; i++) {
     let fi = f32(i);
-    // Dolly camera through depth slices as zoom & cursor shift
-    let z = fract(time * 0.065 + fi * 0.25 + zoomLog * 0.45);
+    // Dolly camera through depth slices; driven by integrated cloudScroll in Galaga mode for seamless speed & slow-down
+    let z = fract(mix(time * 0.065, cloudScroll * 0.14, gameActive) + fi * 0.25 + zoomLog * 0.45);
     let sliceFade = sin(z * 3.14159265);
     let depthCurve = z * z;
 
-    // 3D perspective camera tilt + strong nonlinear depth parallax
+    // 3D perspective camera tilt + multi-layer ship parallax
     let tiltScale = clamp(1.0 + tiltDot * (0.08 + depthCurve * 0.42), 0.72, 1.38);
     let sliceZoom = pow(zoom, mix(0.45, 2.35, z)) * tiltScale;
-    let slicePos = basePos / sliceZoom - cursorCentered * (0.015 + depthCurve * 0.28);
+    let parallaxAmt = mix(0.015 + depthCurve * 0.28, 0.14 + depthCurve * 0.58, gameActive);
+    let slicePos = basePos / sliceZoom - cursorCentered * parallaxAmt;
 
     let perspScale = mix(4.0, 0.75, z) * mix(0.65, 1.55, clamp((u.signal.x - 0.25) / 2.75, 0.0, 1.0));
-    let drift = vec2f(fi * 3.7 + time * 0.025, fi * 2.3 - time * 0.02);
+    // Seamless per-slice downward cloud drift (no z-dependent multiplier so wrap fades at zero seamlessly)
+    let gameScrollY = cloudScroll * (0.72 + fi * 0.14);
+    let drift = vec2f(
+      fi * 3.7 + time * 0.025 + cursorCentered.x * (0.35 + depthCurve * 0.85) * gameActive,
+      fi * 2.3 - mix(time * 0.02, gameScrollY, gameActive)
+    );
     let sp = slicePos * perspScale + drift;
 
     let warp = vec2f(
@@ -437,9 +447,10 @@ fn sampleSmoke(basePos: vec2f, cursorCentered: vec2f, time: f32, zoom: f32, celZ
     let cloud = fbm(sp + warp * (1.1 + u.signal.x * 0.35));
     let cloudMask = clamp((cloud - 0.26) * 1.65, 0.0, 1.0);
 
-    // Keep inner opening framed around the moon while outer fade stays full-screen at every zoom
-    let innerOpen = smoothstep(0.08 + z * 0.04, 0.3 + z * 0.14, rCel);
-    let outerFade = 1.0 - smoothstep(0.55 + z * 0.18, 1.15, rScreen);
+    // Keep inner opening framed around the moon on home; fill the sky cleanly in Galaga flight
+    let rawInnerOpen = smoothstep(0.08 + z * 0.04, 0.3 + z * 0.14, rCel);
+    let innerOpen = mix(rawInnerOpen, 0.72 + 0.28 * rawInnerOpen, gameActive);
+    let outerFade = 1.0 - smoothstep(mix(0.55, 0.85, gameActive) + z * 0.18, mix(1.15, 1.48, gameActive), rScreen);
     let wallMask = innerOpen * outerFade;
 
     let layerDensity = cloudMask * wallMask * sliceFade;
@@ -464,7 +475,10 @@ fn fsBg(in: VertexOut) -> @location(0) vec4f {
   let ditherPix = in.uv * res * 0.5;
 
   let rawCentered = vec2f((in.uv.x - 0.5) * aspect, in.uv.y - 0.5);
-  var centered = rawCentered;
+  let gameActivePre = u.degauss.w;
+  // Micro screen-shake offset packed into u.labZoom.yz when gameActive > 0.5 (lab is inactive in /play)
+  let gameShake = select(vec2f(0.0, 0.0), u.labZoom.yz, gameActivePre > 0.5);
+  var centered = rawCentered + gameShake;
 
   // VHS horizontal tear bands & dither breakup
   let sigNoise = max(0.0, u.signal.z - 0.15) * 1.18;
@@ -593,13 +607,25 @@ fn fsBg(in: VertexOut) -> @location(0) vec4f {
   let zoom = max(0.25, u.opts.w);
   let celZoom = pow(zoom, 0.7);
 
+  let gameActive = u.degauss.w;
+  let gameUv = vec2f(warpedCentered.x / aspect + 0.5, warpedCentered.y + 0.5);
+  var gameSample = vec4f(0.0, 0.0, 0.0, 0.0);
+  if (gameActive > 0.5) {
+    if (gameUv.x >= 0.0 && gameUv.x <= 1.0 && gameUv.y >= 0.0 && gameUv.y <= 1.0) {
+      gameSample = textureSampleLevel(gameTex, gameSamp, gameUv, 0.0);
+    }
+  }
+
   let wakeAtten = 1.0 - wakeFalloff * 0.55;
-  let smokePair = sampleSmoke(basePos, cursorCentered, time, zoom, celZoom);
+  let smokePair = sampleSmoke(basePos, cursorCentered, time, zoom, celZoom, gameActive);
   let rBase = length(basePos / celZoom + cursorCentered * 0.055);
-  // Atmospheric moonlight/sunlight scatter brightening the inner smoke walls
+  // Atmospheric moonlight/sunlight scatter + dynamic game light scattering through the Bayer clouds
   let scatter = exp(-rBase * rBase * 12.0) * mix(0.5, 0.24, isLight);
   let magGlow = magRing * 0.42 + magField * 0.18 + degRing * 0.36;
-  let smokeWithScatter = (smokePair.x * (1.0 + scatter) + smokePair.y * 0.35) * u.signal.y + waveMask * 0.34 + magGlow;
+  let gameFlash = select(0.0, u.labZoom.x, gameActive > 0.5);
+  let gameCloudMist = gameSample.g * 0.65;
+  let lightBoost = 1.0 + scatter + gameSample.g * 1.45 + gameFlash * 0.95;
+  let smokeWithScatter = (smokePair.x * lightBoost + smokePair.y * (0.35 + gameSample.g * 0.65)) * u.signal.y + waveMask * 0.34 + magGlow + gameCloudMist + gameFlash * 0.22;
   let luminance = clamp(smokeWithScatter * wakeAtten, 0.0, 1.0);
   var bit = rasterize(ditherPix / ditherScale, luminance, rasterMode);
 
@@ -781,6 +807,50 @@ fn fsBg(in: VertexOut) -> @location(0) vec4f {
   }
   }
 
+  if (gameActive > 0.5) {
+    let gameCoreLum = clamp(gameSample.r * 1.15, 0.0, 1.0);
+    if (gameCoreLum > 0.04) {
+      let gameBit = rasterize(ditherPix, gameCoreLum, rasterMode);
+      if (gameBit > 0.5) {
+        let gameAlpha = mix(0.76, 0.82, isLight) * clamp(0.45 + gameCoreLum * 0.65, 0.0, 1.0);
+        var gameRgb = u.fgColor.rgb;
+        if (isPrism > 0.5) {
+          let pCol = prismRgb(in.uv.x * 1.6 + in.uv.y * 0.9 - time * 0.14, isLight);
+          gameRgb = mix(u.fgColor.rgb, pCol, clamp(0.35 + gameSample.b * 0.65, 0.0, 0.95));
+        } else if (gameSample.b > 0.12) {
+          let dangerCol = select(
+            mix(vec3f(0.98, 0.3, 0.56), vec3f(0.84, 0.16, 0.42), isLight),
+            u.accentColor.rgb,
+            u.accentColor.w > 0.5
+          );
+          gameRgb = mix(u.fgColor.rgb, dangerCol, clamp(gameSample.b * 0.95, 0.0, 1.0));
+        }
+        if (gameAlpha > alpha) {
+          alpha = gameAlpha;
+          rgb = gameRgb;
+        }
+      }
+    }
+
+    // Subtle cyan/magenta chromatic fringe ONLY on degauss waves or peak-energy hits/orbs (keeps mobs crisp!)
+    if (gameSample.b > 0.88 || degRing > 0.12) {
+      let split = (0.0032 + degRing * 0.011) / aspect;
+      let gC = textureSampleLevel(gameTex, gameSamp, clamp(gameUv + vec2f(split, 0.0), vec2f(0.0), vec2f(1.0)), 0.0).r;
+      let gM = textureSampleLevel(gameTex, gameSamp, clamp(gameUv - vec2f(split, 0.0), vec2f(0.0), vec2f(1.0)), 0.0).r;
+      let cBit = max(0.0, rasterize(ditherPix, gC, rasterMode) - rasterize(ditherPix, gameCoreLum, rasterMode));
+      let mBit = max(0.0, rasterize(ditherPix, gM, rasterMode) - rasterize(ditherPix, gameCoreLum, rasterMode));
+      if (cBit > 0.5) {
+        let cyanCol = mix(vec3f(0.22, 0.9, 0.98), vec3f(0.08, 0.52, 0.78), isLight);
+        rgb = mix(rgb, cyanCol, 0.52);
+        alpha = max(alpha, 0.36);
+      } else if (mBit > 0.5) {
+        let magCol = mix(vec3f(0.98, 0.3, 0.56), vec3f(0.84, 0.16, 0.42), isLight);
+        rgb = mix(rgb, magCol, 0.52);
+        alpha = max(alpha, 0.36);
+      }
+    }
+  }
+
   return vec4f(rgb * alpha, alpha);
 }
 
@@ -795,6 +865,22 @@ fn fsComposite(in: VertexOut) -> @location(0) vec4f {
   let aspect = res.x / max(res.y, 1.0);
   let ditherPix = in.uv * res * 0.5;
   let rawCentered = vec2f((in.uv.x - 0.5) * aspect, in.uv.y - 0.5);
+
+  // Soft CRT phosphor halation / light bloom in game mode (makes beams, blasts & drops glow!)
+  if (u.degauss.w > 0.5) {
+    let pxStep = vec2f(2.6 / max(res.x, 1.0), 2.6 / max(res.y, 1.0));
+    let b1 = textureSampleLevel(bgTex, textSamp, clamp(in.uv + pxStep, vec2f(0.0), vec2f(1.0)), 0.0);
+    let b2 = textureSampleLevel(bgTex, textSamp, clamp(in.uv - pxStep, vec2f(0.0), vec2f(1.0)), 0.0);
+    let b3 = textureSampleLevel(bgTex, textSamp, clamp(in.uv + vec2f(pxStep.x, -pxStep.y), vec2f(0.0), vec2f(1.0)), 0.0);
+    let b4 = textureSampleLevel(bgTex, textSamp, clamp(in.uv + vec2f(-pxStep.x, pxStep.y), vec2f(0.0), vec2f(1.0)), 0.0);
+    let halo = (b1 + b2 + b3 + b4) * 0.25;
+    let bloomPower = mix(0.46, 0.22, isLight) + u.labZoom.x * 0.28;
+    let bloomMask = smoothstep(0.32, 0.78, halo.a);
+    bg = vec4f(
+      clamp(bg.rgb + halo.rgb * bloomMask * bloomPower, vec3f(0.0), vec3f(1.0)),
+      clamp(bg.a + halo.a * bloomMask * bloomPower * 0.72, 0.0, 1.0)
+    );
+  }
 
   // VHS horizontal tear bands
   let sigNoise = max(0.0, u.signal.z - 0.15) * 1.18;
@@ -1364,14 +1450,10 @@ export function GpuBackdrop({
           primitive: { topology: 'triangle-list' },
         })
 
-        const bgBindGroup = device.createBindGroup({
-          layout: bgPipeline.getBindGroupLayout(0),
-          entries: [
-            { binding: 0, resource: { buffer: root.unwrap(uniformBuffer) } },
-          ],
-        })
+        let bgBindGroup: GPUBindGroup | null = null
 
         const textCanvas = document.createElement('canvas')
+        const gameCanvas = document.createElement('canvas')
         const bgSampler = device.createSampler({
           magFilter: 'nearest',
           minFilter: 'nearest',
@@ -1386,6 +1468,7 @@ export function GpuBackdrop({
         })
         let bgTexture: GPUTexture | null = null
         let bgView: GPUTextureView | null = null
+        let gameTexture: GPUTexture | null = null
         let textTexture: GPUTexture | null = null
         let compBindGroup: GPUBindGroup | null = null
         let textDirty = true
@@ -1512,7 +1595,7 @@ export function GpuBackdrop({
             textTexture.height === texH
           const bgMatches =
             bgTexture && bgTexture.width === bgW && bgTexture.height === bgH
-          if (textMatches && bgMatches && compBindGroup) {
+          if (textMatches && bgMatches && compBindGroup && bgBindGroup) {
             return
           }
           if (!bgMatches) {
@@ -1525,6 +1608,24 @@ export function GpuBackdrop({
                 GPUTextureUsage.RENDER_ATTACHMENT,
             })
             bgView = bgTexture.createView()
+
+            gameTexture?.destroy()
+            gameTexture = device.createTexture({
+              size: [bgW, bgH, 1],
+              format: 'rgba8unorm',
+              usage:
+                GPUTextureUsage.TEXTURE_BINDING |
+                GPUTextureUsage.COPY_DST |
+                GPUTextureUsage.RENDER_ATTACHMENT,
+            })
+            bgBindGroup = device.createBindGroup({
+              layout: bgPipeline.getBindGroupLayout(0),
+              entries: [
+                { binding: 0, resource: { buffer: root.unwrap(uniformBuffer) } },
+                { binding: 6, resource: gameTexture.createView() },
+                { binding: 7, resource: textSampler },
+              ],
+            })
           }
           if (!textMatches) {
             textTexture?.destroy()
@@ -1606,6 +1707,12 @@ export function GpuBackdrop({
         let themeWave = 0
         let artifactType = desktopStore.state.artifactIndex
         let rasterMode = desktopStore.state.rasterIndex
+        let cloudScroll = 0
+        let cloudVel = 0.35
+        let gameShakeEnergy = 0
+        let gameShakeX = 0
+        let gameShakeY = 0
+        let gameFlash = 0
 
         // CRT Magnet + Degauss state
         let magnetActive = false
@@ -1656,10 +1763,24 @@ export function GpuBackdrop({
 
         const drawOnce = () => {
           if (disposed || !compBindGroup || !textTexture || !bgView) return
+          const gameActive = desktopStore.state.gameMode !== 'off'
           if (textDirty) {
             textDirty = false
             glyphAnimDirty = false
-            renderGpuTextCanvas(textCanvas, width, height, dpr, simTime)
+            if (gameActive) {
+              if (
+                textCanvas.width !== textTexture.width ||
+                textCanvas.height !== textTexture.height
+              ) {
+                textCanvas.width = textTexture.width
+                textCanvas.height = textTexture.height
+              }
+              textCanvas
+                .getContext('2d')
+                ?.clearRect(0, 0, textCanvas.width, textCanvas.height)
+            } else {
+              renderGpuTextCanvas(textCanvas, width, height, dpr, simTime)
+            }
             if (
               textCanvas.width === textTexture.width &&
               textCanvas.height === textTexture.height
@@ -1671,6 +1792,7 @@ export function GpuBackdrop({
               )
             }
           } else if (
+            !gameActive &&
             glyphAnimDirty &&
             textCanvas.width === textTexture.width &&
             textCanvas.height === textTexture.height
@@ -1684,6 +1806,20 @@ export function GpuBackdrop({
                 [r.w, r.h],
               )
             }
+          }
+
+          if (gameActive && gameTexture) {
+            spaceInvaders.render(
+              gameCanvas,
+              gameTexture.width,
+              gameTexture.height,
+              performance.now(),
+            )
+            device.queue.copyExternalImageToTexture(
+              { source: gameCanvas },
+              { texture: gameTexture },
+              [gameTexture.width, gameTexture.height],
+            )
           }
 
           uniformBuffer.write({
@@ -1703,13 +1839,15 @@ export function GpuBackdrop({
               degaussPower,
               rasterMode,
               showArtifactRef.current ? 1 : 0,
-              0,
+              gameActive ? 1 : 0,
             ),
             accentColor: d.vec4f(accent[0], accent[1], accent[2], hasAccent),
             velFold: d.vec4f(foldDirX, foldDirY, foldEnergy, tiltEnergy),
-            bgColor: d.vec4f(bgCol[0], bgCol[1], bgCol[2], 0),
+            bgColor: d.vec4f(bgCol[0], bgCol[1], bgCol[2], cloudScroll),
             labState: d.vec4f(labActive, labScrollPos, labScrollVel, labEnter),
-            labZoom: d.vec4f(labExitProgress, 0.5, 0.5, LAB_EXPERIMENTS.length),
+            labZoom: gameActive
+              ? d.vec4f(gameFlash, gameShakeX, gameShakeY, 0)
+              : d.vec4f(labExitProgress, 0.5, 0.5, LAB_EXPERIMENTS.length),
           })
 
           // Upload active /lab video previews into atlas tiles (~20fps, GPU-to-GPU)
@@ -1738,6 +1876,7 @@ export function GpuBackdrop({
             }
           }
 
+          if (!bgBindGroup || !compBindGroup || !bgView) return
           const encoder = device.createCommandEncoder()
           // Pass 1: half-res (0.5x CSS px) procedural smoke + 3D artifact (1/9th fragment cost)
           const bgPass = encoder.beginRenderPass({
@@ -1794,7 +1933,9 @@ export function GpuBackdrop({
           const isLabExiting =
             showLabGridRef.current &&
             routeTransitionStore.state.phase === 'exiting'
+          const gameHighFps = desktopStore.state.gameMode !== 'off'
           const labHighFps =
+            gameHighFps ||
             magnetStrength > 0.84 ||
             isLabExiting ||
             (labActive > 0.01 &&
@@ -1830,6 +1971,50 @@ export function GpuBackdrop({
             }
             nextGlanceAt =
               idleTime + (1.4 + Math.random() * 2.2) / Math.max(0.5, speed)
+          }
+          const mode = desktopStore.state.gameMode
+          if (mode !== 'off') {
+            const ship = spaceInvaders.getShipState()
+            let targetCloudVel = 0.35
+            if (mode === 'playing' && ship.alive) {
+              const thrustMod = Math.max(-0.25, Math.min(0.45, -ship.vy * 0.5))
+              const slowMod = ship.slowActive ? 0.34 : 1.0
+              targetCloudVel = ship.warping
+                ? 2.5
+                : (1.0 + thrustMod) * slowMod
+              const playW = Math.min(width, height * 1.45)
+              const offsetX = (width - playW) * 0.5
+              targetCursorX = (offsetX + ship.x * playW) / Math.max(1, width)
+              targetCursorY = Math.max(0.05, Math.min(0.95, ship.y))
+              idleTime = 0
+              if (ship.speed > 0.05) {
+                wakeStrength = Math.min(
+                  1,
+                  Math.max(wakeStrength, ship.speed * 1.15),
+                )
+              }
+            } else if (mode === 'gameover') {
+              targetCloudVel = 0.14
+            }
+            cloudVel += (targetCloudVel - cloudVel) * Math.min(1, dt * 3.5)
+            cloudScroll += dt * cloudVel * speed
+            if (gameShakeEnergy > 0.001) {
+              gameShakeEnergy = Math.max(0, gameShakeEnergy - dt * 4.8)
+              const mag = gameShakeEnergy * 0.018
+              gameShakeX = (Math.random() * 2 - 1) * mag
+              gameShakeY = (Math.random() * 2 - 1) * mag
+            } else {
+              gameShakeX = 0
+              gameShakeY = 0
+            }
+            if (gameFlash > 0.001) {
+              gameFlash = Math.max(0, gameFlash - dt * 5.2)
+            }
+          } else {
+            gameShakeEnergy = 0
+            gameShakeX = 0
+            gameShakeY = 0
+            gameFlash = 0
           }
           const prevCursorX = cursorX
           const prevCursorY = cursorY
@@ -2215,6 +2400,7 @@ export function GpuBackdrop({
         }
 
         const onPointerDown = (e: PointerEvent) => {
+          if (desktopStore.state.gameMode !== 'off') return
           if (e.button !== 0 || isInteractiveTarget(e.target)) return
           if (!shouldRunLoop()) return
           magnetActive = true
@@ -2584,6 +2770,43 @@ export function GpuBackdrop({
           syncLabVideoPlayback()
           drawOnce()
         }
+        const onGameMode = () => {
+          textDirty = true
+          if (desktopStore.state.gameMode !== 'off') {
+            magnetActive = false
+            magnetPointerId = null
+            setEyeCursor(false)
+          }
+          syncLoop(true)
+        }
+        const onGameDegauss = (e: Event) => {
+          const detail = (e as CustomEvent<{ x?: number; y?: number }>).detail
+          magnetX = typeof detail?.x === 'number' ? detail.x : 0.5
+          magnetY = typeof detail?.y === 'number' ? detail.y : 0.85
+          degaussPower = 1
+          degaussPhase = 0.001
+          gameShakeEnergy = Math.max(gameShakeEnergy, 0.85)
+          gameFlash = Math.max(gameFlash, 0.9)
+          glitchStrength = Math.max(glitchStrength, 0.65)
+          glitchBand1 = Math.max(0.08, Math.min(0.92, magnetY))
+          glitchBand2 = (glitchBand1 + 0.3) % 1
+          glitchSeed = Math.random() * 100
+          if (!shouldRunLoop()) drawOnce()
+        }
+        const onGameShake = (e: Event) => {
+          const detail = (
+            e as CustomEvent<{ intensity?: number; flash?: number }>
+          ).detail
+          if (typeof detail?.intensity === 'number') {
+            gameShakeEnergy = Math.min(
+              1,
+              Math.max(gameShakeEnergy, detail.intensity),
+            )
+          }
+          if (typeof detail?.flash === 'number') {
+            gameFlash = Math.min(1, Math.max(gameFlash, detail.flash))
+          }
+        }
         window.addEventListener('vhs:burst', onBurst)
         window.addEventListener('vhs:theme-wave', onThemeWave)
         window.addEventListener('vhs:signal', onSignal)
@@ -2592,6 +2815,9 @@ export function GpuBackdrop({
         window.addEventListener('vhs:raster', onRaster)
         window.addEventListener('vhs:route-change', onRouteChange)
         window.addEventListener('vhs:lab-media-updated', onLabMediaUpdated)
+        window.addEventListener('vhs:game-mode', onGameMode)
+        window.addEventListener('vhs:game-degauss', onGameDegauss)
+        window.addEventListener('vhs:game-shake', onGameShake)
 
         cleanup = () => {
           stopLoop()
@@ -2610,6 +2836,9 @@ export function GpuBackdrop({
           window.removeEventListener('vhs:raster', onRaster)
           window.removeEventListener('vhs:route-change', onRouteChange)
           window.removeEventListener('vhs:lab-media-updated', onLabMediaUpdated)
+          window.removeEventListener('vhs:game-mode', onGameMode)
+          window.removeEventListener('vhs:game-degauss', onGameDegauss)
+          window.removeEventListener('vhs:game-shake', onGameShake)
           document.removeEventListener('visibilitychange', onVisibility)
           observer.disconnect()
           darkMedia.removeEventListener('change', refreshState)
@@ -2640,6 +2869,7 @@ export function GpuBackdrop({
           unsubscribeTextDirty()
           setGpuTextActive(false)
           bgTexture?.destroy()
+          gameTexture?.destroy()
           textTexture?.destroy()
           labAtlasTexture.destroy()
           root.destroy()

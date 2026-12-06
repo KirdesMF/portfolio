@@ -228,10 +228,12 @@ function CrtLayout() {
   const aboutMatch = useMatch({ from: '/_crt/about', shouldThrow: false })
   const labMatch = useMatch({ from: '/_crt/lab', shouldThrow: false })
   const labIndexMatch = useMatch({ from: '/_crt/lab/', shouldThrow: false })
+  const playMatch = useMatch({ from: '/_crt/play', shouldThrow: false })
   const isHome = Boolean(homeMatch)
   const isAbout = Boolean(aboutMatch)
   const isLab = Boolean(labMatch)
   const isLabIndex = Boolean(labIndexMatch)
+  const isPlay = Boolean(playMatch)
   const homeData = homeMatch?.loaderData
   const aboutData = aboutMatch?.loaderData
 
@@ -239,15 +241,21 @@ function CrtLayout() {
   const navigate = useNavigate()
   const paused = useStore(desktopStore, (s) => s.paused)
   const transitionPhase = useStore(routeTransitionStore, (s) => s.phase)
+  const transitionIntent = useStore(routeTransitionStore, (s) => s.intent)
   const isExiting = transitionPhase === 'exiting'
+  const exitingToGame = isExiting && transitionIntent === 'to-game'
+  const enteringFromGame =
+    transitionPhase === 'entering' && transitionIntent === 'from-game'
   const pageAnimClass = isExiting ? 'animate-hud-out' : 'animate-hud-in'
   const hasOpenWidget = useStore(desktopStore, (s) =>
     Object.values(s.widgets).some(Boolean),
   )
   const [glitchSlot, setGlitchSlot] = useState<number | null>(null)
 
-  useHotkey('S', () => toggleWidget('osc'))
-  useHotkey('Escape', closeFocusedWidget, { enabled: hasOpenWidget })
+  useHotkey('S', () => toggleWidget('osc'), { enabled: !isPlay })
+  useHotkey('Escape', closeFocusedWidget, {
+    enabled: hasOpenWidget && !isPlay,
+  })
 
   useEffect(() => {
     initDesktopDom()
@@ -257,7 +265,7 @@ function CrtLayout() {
 
   const handleNavClick = (
     e: MouseEvent<HTMLAnchorElement>,
-    to: '/' | '/about' | '/lab',
+    to: '/' | '/about' | '/lab' | '/play',
     active: boolean,
   ) => {
     if (
@@ -272,6 +280,16 @@ function CrtLayout() {
     }
     e.preventDefault()
     if (active) return
+    if (to === '/play') {
+      closeFocusedWidget()
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur()
+      }
+      triggerRouteTransition(() => {
+        void navigate({ to })
+      }, 'to-game')
+      return
+    }
     triggerRouteTransition(() => {
       void navigate({ to })
     })
@@ -311,12 +329,12 @@ function CrtLayout() {
     <main
       className={[
         'relative flex flex-col justify-between p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-8',
-        isAbout || isLab ? 'h-dvh overflow-hidden' : 'min-h-dvh',
+        isAbout || isLab || isPlay ? 'h-dvh overflow-hidden' : 'min-h-dvh',
       ].join(' ')}
     >
       <GpuBackdrop
-        showArtifact={isHome}
-        showLabGrid={isLabIndex}
+        showArtifact={isHome && !exitingToGame}
+        showLabGrid={isLabIndex && !exitingToGame}
         routeKey={pathname}
         onLabOpen={(slug) => {
           triggerRouteTransition(() => {
@@ -324,12 +342,26 @@ function CrtLayout() {
           })
         }}
       />
-      {isHome && <GlitchGraffiti />}
-      <MousePosition glitching={glitchSlot === 5} />
-      <WidgetDock />
+      {isHome && !exitingToGame && <GlitchGraffiti />}
+      {!isPlay && !exitingToGame && <MousePosition glitching={glitchSlot === 5} />}
+      {!isPlay && !exitingToGame && <WidgetDock />}
 
-      {/* Persistent top row (stays mounted across navigations — zero flicker) */}
-      <header className="animate-vhs-cut-in relative z-20 grid shrink-0 grid-cols-2 items-start gap-x-3 gap-y-2 sm:grid-cols-[1fr_auto_1fr]">
+      {/* Persistent top row (slides out smoothly before /play enters) */}
+      {!isPlay && (
+        <div
+          className={[
+            'relative z-20 shrink-0',
+            exitingToGame
+              ? 'animate-hud-edge-out-up pointer-events-none'
+              : enteringFromGame
+                ? 'animate-hud-edge-in-up'
+                : '',
+          ].join(' ')}
+        >
+          <header
+            inert={exitingToGame}
+            className="animate-vhs-cut-in grid grid-cols-2 items-start gap-x-3 gap-y-2 sm:grid-cols-[1fr_auto_1fr]"
+          >
         <div
           className={[
             'relative min-w-0 justify-self-start',
@@ -526,7 +558,9 @@ function CrtLayout() {
             </HudLine>
           )}
         </div>
-      </header>
+          </header>
+        </div>
+      )}
 
       {/* Active route center stage */}
       <Outlet />
@@ -542,8 +576,22 @@ function CrtLayout() {
         </aside>
       )}
 
-      {/* Persistent bottom row (stays mounted across navigations — zero flicker) */}
-      <footer className="relative z-20 flex shrink-0 items-end justify-between gap-3 sm:gap-6">
+      {/* Persistent bottom row (slides out smoothly before /play enters) */}
+      {!isPlay && (
+        <div
+          className={[
+            'relative z-20 shrink-0',
+            exitingToGame
+              ? 'animate-hud-edge-out-down pointer-events-none'
+              : enteringFromGame
+                ? 'animate-hud-edge-in-down'
+                : '',
+          ].join(' ')}
+        >
+          <footer
+            inert={exitingToGame}
+            className="flex items-end justify-between gap-3 sm:gap-6"
+          >
         <div
           className={[
             'min-w-0',
@@ -649,6 +697,17 @@ function CrtLayout() {
                     LLMS.TXT
                   </a>
                 </HudLine>
+                <HudLine index={6} exiting={isExiting} pageOnly>
+                  <Link
+                    to="/play"
+                    onClick={(e) => handleNavClick(e, '/play', isPlay)}
+                    className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch inline-block whitespace-nowrap uppercase transition-opacity hover:opacity-100"
+                  >
+                    <span className="animate-play-shine font-medium">
+                      PLAY GAME
+                    </span>
+                  </Link>
+                </HudLine>
               </div>
             </div>
           )}
@@ -663,7 +722,9 @@ function CrtLayout() {
             </HudLine>
           )}
         </div>
-      </footer>
+          </footer>
+        </div>
+      )}
     </main>
   )
 }
