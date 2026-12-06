@@ -857,8 +857,6 @@ fn fsBg(in: VertexOut) -> @location(0) vec4f {
 // Pass 2 (full DPR): lightweight composite of half-res dithered backdrop + optical lab glass + crisp warped text layer
 @fragment
 fn fsComposite(in: VertexOut) -> @location(0) vec4f {
-  var bg = textureSampleLevel(bgTex, bgSamp, in.uv, 0.0);
-
   let res = u.res.xy;
   let time = u.res.z;
   let isLight = u.res.w;
@@ -866,13 +864,21 @@ fn fsComposite(in: VertexOut) -> @location(0) vec4f {
   let ditherPix = in.uv * res * 0.5;
   let rawCentered = vec2f((in.uv.x - 0.5) * aspect, in.uv.y - 0.5);
 
-  // Soft CRT phosphor halation / light bloom in game mode (makes beams, blasts & drops glow!)
+  var bg = vec4f(0.0, 0.0, 0.0, 0.0);
+  // Subtle edge-to-edge convex CRT barrel bend + phosphor halation bloom in game mode (no bezel/border)
   if (u.degauss.w > 0.5) {
+    let n = (in.uv - vec2f(0.5, 0.5)) * 2.0;
+    let r2 = dot(n, n);
+    // 0.84 + 0.08 * 2.0 == 1.0 at corners -> full edge-to-edge coverage with zero border or clamping
+    let curvedN = n * (0.84 + 0.08 * r2);
+    let crtUv = clamp(curvedN * 0.5 + vec2f(0.5, 0.5), vec2f(0.0), vec2f(1.0));
+    bg = textureSampleLevel(bgTex, bgSamp, crtUv, 0.0);
+
     let pxStep = vec2f(2.6 / max(res.x, 1.0), 2.6 / max(res.y, 1.0));
-    let b1 = textureSampleLevel(bgTex, textSamp, clamp(in.uv + pxStep, vec2f(0.0), vec2f(1.0)), 0.0);
-    let b2 = textureSampleLevel(bgTex, textSamp, clamp(in.uv - pxStep, vec2f(0.0), vec2f(1.0)), 0.0);
-    let b3 = textureSampleLevel(bgTex, textSamp, clamp(in.uv + vec2f(pxStep.x, -pxStep.y), vec2f(0.0), vec2f(1.0)), 0.0);
-    let b4 = textureSampleLevel(bgTex, textSamp, clamp(in.uv + vec2f(-pxStep.x, pxStep.y), vec2f(0.0), vec2f(1.0)), 0.0);
+    let b1 = textureSampleLevel(bgTex, textSamp, clamp(crtUv + pxStep, vec2f(0.0), vec2f(1.0)), 0.0);
+    let b2 = textureSampleLevel(bgTex, textSamp, clamp(crtUv - pxStep, vec2f(0.0), vec2f(1.0)), 0.0);
+    let b3 = textureSampleLevel(bgTex, textSamp, clamp(crtUv + vec2f(pxStep.x, -pxStep.y), vec2f(0.0), vec2f(1.0)), 0.0);
+    let b4 = textureSampleLevel(bgTex, textSamp, clamp(crtUv + vec2f(-pxStep.x, pxStep.y), vec2f(0.0), vec2f(1.0)), 0.0);
     let halo = (b1 + b2 + b3 + b4) * 0.25;
     let bloomPower = mix(0.46, 0.22, isLight) + u.labZoom.x * 0.28;
     let bloomMask = smoothstep(0.32, 0.78, halo.a);
@@ -880,6 +886,25 @@ fn fsComposite(in: VertexOut) -> @location(0) vec4f {
       clamp(bg.rgb + halo.rgb * bloomMask * bloomPower, vec3f(0.0), vec3f(1.0)),
       clamp(bg.a + halo.a * bloomMask * bloomPower * 0.72, 0.0, 1.0)
     );
+
+    // Curved scanlines & subtle convex edge shading
+    let crtScan = 0.945 + 0.055 * sin(crtUv.y * res.y * 1.5707963);
+    let edgeVignette = 1.0 - smoothstep(0.55, 1.85, r2) * mix(0.24, 0.10, isLight);
+    bg = vec4f(bg.rgb * crtScan * edgeVignette, bg.a);
+
+    // Signal Blackout malus: narrows visibility to a soft spotlight following the player ship
+    let blackout = u.labZoom.w;
+    if (blackout > 0.005) {
+      let shipUv = vec2f(u.cursor.x, u.cursor.y);
+      let toShip = vec2f((crtUv.x - shipUv.x) * aspect, crtUv.y - shipUv.y);
+      let shipDist = length(toShip);
+      let spot = 1.0 - smoothstep(0.16, 0.42, shipDist);
+      let dimRgb = mix(1.0, 0.12 + 0.88 * spot, blackout);
+      let dimA = mix(1.0, 0.24 + 0.76 * spot, blackout);
+      bg = vec4f(bg.rgb * dimRgb, bg.a * dimA);
+    }
+  } else {
+    bg = textureSampleLevel(bgTex, bgSamp, in.uv, 0.0);
   }
 
   // VHS horizontal tear bands
@@ -1713,6 +1738,7 @@ export function GpuBackdrop({
         let gameShakeX = 0
         let gameShakeY = 0
         let gameFlash = 0
+        let gameBlackout = 0
 
         // CRT Magnet + Degauss state
         let magnetActive = false
@@ -1846,7 +1872,7 @@ export function GpuBackdrop({
             bgColor: d.vec4f(bgCol[0], bgCol[1], bgCol[2], cloudScroll),
             labState: d.vec4f(labActive, labScrollPos, labScrollVel, labEnter),
             labZoom: gameActive
-              ? d.vec4f(gameFlash, gameShakeX, gameShakeY, 0)
+              ? d.vec4f(gameFlash, gameShakeX, gameShakeY, gameBlackout)
               : d.vec4f(labExitProgress, 0.5, 0.5, LAB_EXPERIMENTS.length),
           })
 
@@ -1978,10 +2004,14 @@ export function GpuBackdrop({
             let targetCloudVel = 0.35
             if (mode === 'playing' && ship.alive) {
               const thrustMod = Math.max(-0.25, Math.min(0.45, -ship.vy * 0.5))
-              const slowMod = ship.slowActive ? 0.34 : 1.0
+              const speedMod = ship.slowActive
+                ? 0.34
+                : ship.fastActive
+                  ? 1.55
+                  : 1.0
               targetCloudVel = ship.warping
                 ? 2.5
-                : (1.0 + thrustMod) * slowMod
+                : (1.0 + thrustMod) * speedMod
               const playW = Math.min(width, height * 1.45)
               const offsetX = (width - playW) * 0.5
               targetCursorX = (offsetX + ship.x * playW) / Math.max(1, width)
@@ -1999,14 +2029,21 @@ export function GpuBackdrop({
             cloudVel += (targetCloudVel - cloudVel) * Math.min(1, dt * 3.5)
             cloudScroll += dt * cloudVel * speed
             if (gameShakeEnergy > 0.001) {
-              gameShakeEnergy = Math.max(0, gameShakeEnergy - dt * 4.8)
-              const mag = gameShakeEnergy * 0.018
+              gameShakeEnergy = Math.max(0, gameShakeEnergy - dt * 3.1)
+              const mag = reducedMotion.matches
+                ? 0
+                : Math.pow(gameShakeEnergy, 1.15) * 0.028
               gameShakeX = (Math.random() * 2 - 1) * mag
               gameShakeY = (Math.random() * 2 - 1) * mag
             } else {
               gameShakeX = 0
               gameShakeY = 0
             }
+            const targetBlackout =
+              mode === 'playing' && ship.blackoutActive ? 1 : 0
+            gameBlackout +=
+              (targetBlackout - gameBlackout) * Math.min(1, dt * 6.5)
+            if (gameBlackout < 0.004 && targetBlackout === 0) gameBlackout = 0
             if (gameFlash > 0.001) {
               gameFlash = Math.max(0, gameFlash - dt * 5.2)
             }
@@ -2015,6 +2052,7 @@ export function GpuBackdrop({
             gameShakeX = 0
             gameShakeY = 0
             gameFlash = 0
+            gameBlackout = 0
           }
           const prevCursorX = cursorX
           const prevCursorY = cursorY
@@ -2799,7 +2837,7 @@ export function GpuBackdrop({
           ).detail
           if (typeof detail?.intensity === 'number') {
             gameShakeEnergy = Math.min(
-              1,
+              1.5,
               Math.max(gameShakeEnergy, detail.intensity),
             )
           }

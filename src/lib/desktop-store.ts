@@ -215,12 +215,22 @@ export function cycleAudioMode() {
 
 export function cycleRaster() {
   const next = (desktopStore.state.rasterIndex + 1) % RASTER_MODES.length
-  desktopStore.setState((state) => ({ ...state, rasterIndex: next }))
-  vhsAudio.playClick()
-  window.dispatchEvent(
-    new CustomEvent('vhs:raster', { detail: { index: next } }),
-  )
+  setRasterIndex(next, false)
   window.dispatchEvent(new CustomEvent('vhs:theme-wave'))
+}
+
+export function setRasterIndex(index: number, silent = false) {
+  const next =
+    ((index % RASTER_MODES.length) + RASTER_MODES.length) % RASTER_MODES.length
+  desktopStore.setState((state) => ({ ...state, rasterIndex: next }))
+  if (!silent) {
+    vhsAudio.playClick()
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('vhs:raster', { detail: { index: next } }),
+    )
+  }
 }
 
 export function toggleMusic() {

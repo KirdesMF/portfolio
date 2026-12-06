@@ -117,6 +117,13 @@ export function SpaceInvadersOverlay() {
       aria-label="Signal Galaga"
       className="pointer-events-none fixed inset-0 z-30 flex flex-col justify-between p-4 pb-[max(1rem,env(safe-area-inset-bottom))] select-none sm:p-8"
     >
+      {/* Fullscreen touch-action: none surface while playing so mobile browsers never hijack drags or fire pointercancel */}
+      {gameMode === 'playing' && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-auto fixed inset-0 z-0 touch-none"
+        />
+      )}
       {/* Subtle pulsing red edge vignette when down to the last life */}
       {lowLifeAlert && (
         <div
@@ -158,7 +165,7 @@ export function SpaceInvadersOverlay() {
       {/* Top minimal diegetic HUD (clean, jitter-free Geist Mono) */}
       <div
         className={[
-          'flex items-start justify-between gap-4 font-mono text-3xs uppercase tracking-widest sm:text-2xs',
+          'relative z-20 flex items-start justify-between gap-4 font-mono text-3xs uppercase tracking-widest sm:text-2xs',
           animClass,
         ].join(' ')}
       >
@@ -218,6 +225,41 @@ export function SpaceInvadersOverlay() {
                   {hud.slowTimer > 0 && (
                     <span className="animate-pulse text-accent">
                       · SLOW {String(hud.slowTimer).padStart(2, '0')}S
+                    </span>
+                  )}
+                  {hud.invincibleTimer > 0 && (
+                    <span className="animate-pulse text-accent">
+                      · INVINCIBLE {String(hud.invincibleTimer).padStart(2, '0')}S
+                    </span>
+                  )}
+                  {hud.magnetTimer > 0 && (
+                    <span className="animate-pulse text-accent">
+                      · MAGNET {String(hud.magnetTimer).padStart(2, '0')}S
+                    </span>
+                  )}
+                  {hud.overclockTimer > 0 && (
+                    <span className="animate-pulse text-accent">
+                      · OVERCLOCK {String(hud.overclockTimer).padStart(2, '0')}S
+                    </span>
+                  )}
+                  {hud.invertTimer > 0 && (
+                    <span className="animate-pulse text-[var(--vhs-chroma-red)]">
+                      · INVERT {String(hud.invertTimer).padStart(2, '0')}S
+                    </span>
+                  )}
+                  {hud.rasterChaosTimer > 0 && (
+                    <span className="animate-pulse text-[var(--vhs-chroma-red)]">
+                      · RASTER {String(hud.rasterChaosTimer).padStart(2, '0')}S
+                    </span>
+                  )}
+                  {hud.fastTimer > 0 && (
+                    <span className="animate-pulse text-[var(--vhs-chroma-red)]">
+                      · FFWD {String(hud.fastTimer).padStart(2, '0')}S
+                    </span>
+                  )}
+                  {hud.blackoutTimer > 0 && (
+                    <span className="animate-pulse text-[var(--vhs-chroma-red)]">
+                      · BLACKOUT {String(hud.blackoutTimer).padStart(2, '0')}S
                     </span>
                   )}
                 </div>
@@ -340,7 +382,7 @@ export function SpaceInvadersOverlay() {
       </div>
 
       {/* Center stage: Title / Wave Banner / Paused / Game Over */}
-      <div className="flex flex-1 flex-col items-center justify-center text-center">
+      <div className="relative z-20 flex flex-1 flex-col items-center justify-center text-center">
         {gameMode === 'title' && (
           <div
             className={[
@@ -508,7 +550,7 @@ export function SpaceInvadersOverlay() {
 
       {/* Mobile thumb-reachable DODGE & DEGAUSS controls (touch devices only) */}
       {gameMode === 'playing' ? (
-        <div className="pointer-events-auto hidden items-end justify-between pb-1 font-mono text-2xs uppercase tracking-widest pointer-coarse:flex">
+        <div className="pointer-events-auto relative z-20 hidden touch-none items-end justify-between pb-1 font-mono text-2xs uppercase tracking-widest pointer-coarse:flex">
           <button
             type="button"
             disabled={!dodgeReady}

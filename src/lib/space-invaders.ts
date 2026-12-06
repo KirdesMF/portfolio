@@ -1,15 +1,17 @@
 import { Store } from '@tanstack/react-store'
 import {
+  RASTER_MODES,
   cycleRaster,
   desktopStore,
   exitGameMode,
   setGameOverMode,
+  setRasterIndex,
   startGameMode,
   togglePaused,
 } from './desktop-store'
 import { vhsAudio } from './vhs-audio'
 
-export type WeaponKind = 'twin' | 'spread' | 'beam' | 'homing'
+export type WeaponKind = 'twin' | 'spread' | 'beam' | 'rocket'
 
 export interface HudPopup {
   id: number
@@ -28,6 +30,13 @@ export interface SpaceInvadersHudState {
   dualFighter: boolean
   hasShield: boolean
   slowTimer: number
+  invincibleTimer: number
+  invertTimer: number
+  rasterChaosTimer: number
+  fastTimer: number
+  blackoutTimer: number
+  magnetTimer: number
+  overclockTimer: number
   combo: number
   maxCombo: number
   accuracy: number
@@ -54,6 +63,13 @@ export const spaceInvadersStore = new Store<SpaceInvadersHudState>({
   dualFighter: false,
   hasShield: false,
   slowTimer: 0,
+  invincibleTimer: 0,
+  invertTimer: 0,
+  rasterChaosTimer: 0,
+  fastTimer: 0,
+  blackoutTimer: 0,
+  magnetTimer: 0,
+  overclockTimer: 0,
   combo: 1,
   maxCombo: 1,
   accuracy: 0,
@@ -138,6 +154,43 @@ const SPRITE_BEE: [ReadonlyArray<string>, ReadonlyArray<string>] = [
     '..#.....#..',
     '...........',
   ],
+]
+
+// Bullet-hell Splitter mob (pulsing diamond core that fires splitting shells)
+const SPRITE_SPLITTER: [ReadonlyArray<string>, ReadonlyArray<string>] = [
+  [
+    '....###....',
+    '...#####...',
+    '..##...##..',
+    '.###.#.###.',
+    '####...####',
+    '.###.#.###.',
+    '..##...##..',
+    '...#...#...',
+  ],
+  [
+    '....###....',
+    '..#######..',
+    '.##..#..##.',
+    '###.###.###',
+    '####.#.####',
+    '.###...###.',
+    '..##.#.##..',
+    '....#.#....',
+  ],
+]
+
+// Heavy arcade rocket warhead + swept tail fins
+const SPRITE_ROCKET: ReadonlyArray<string> = [
+  '...#...',
+  '..###..',
+  '..###..',
+  '.#####.',
+  '.##.##.',
+  '.#####.',
+  '#######',
+  '##.#.##',
+  '#..#..#',
 ]
 
 const SPRITE_UFO: ReadonlyArray<string> = [
@@ -284,12 +337,12 @@ const SPRITE_PICKUP_BEAM: ReadonlyArray<string> = [
   '#####..',
 ]
 
-const SPRITE_PICKUP_HOMING: ReadonlyArray<string> = [
-  '##...##',
-  '##...##',
-  '#######',
-  '##...##',
-  '##...##',
+const SPRITE_PICKUP_ROCKET: ReadonlyArray<string> = [
+  '#####..',
+  '##..##.',
+  '#####..',
+  '##.##..',
+  '##..##.',
 ]
 
 const SPRITE_PICKUP_WINGMAN: ReadonlyArray<string> = [
@@ -321,11 +374,28 @@ const SPRITE_PICKUP_SLOW: ReadonlyArray<string> = [
   '#######',
 ]
 
-type EnemyKind = 'commander' | 'butterfly' | 'bee'
+// Distinct "?" emblem for Mystery Bonus/Malus drops (inside a rotating diamond)
+const SPRITE_PICKUP_MYSTERY: ReadonlyArray<string> = [
+  '.#####.',
+  '##...##',
+  '....##.',
+  '...##..',
+  '...##..',
+  '.......',
+  '...##..',
+]
+
+type EnemyKind = 'commander' | 'butterfly' | 'bee' | 'splitter'
 type EnemyState = 'entering' | 'formation' | 'diving' | 'returning' | 'bonus'
 type EntryPattern = 'topLoop' | 'sideBarrel' | 'crossRibbon'
 type DivePattern = 'escort' | 'corkscrew' | 'hairpin'
-type DropKind = Exclude<WeaponKind, 'twin'> | 'life' | 'wingman' | 'shield' | 'slow'
+type DropKind =
+  | Exclude<WeaponKind, 'twin'>
+  | 'life'
+  | 'wingman'
+  | 'shield'
+  | 'slow'
+  | 'mystery'
 
 interface Enemy {
   id: number
@@ -381,10 +451,13 @@ interface Bullet {
   vx: number
   vy: number
   fromPlayer: boolean
-  kind: 'normal' | 'homing' | 'orb'
+  kind: 'normal' | 'rocket' | 'orb' | 'splitter' | 'splitOrb'
   pierce: number
   wobblePhase: number
   age: number
+  splitTimer?: number
+  targetEnemyId?: number
+  targetBoss?: boolean
 }
 
 interface WeaponDrop {
@@ -408,9 +481,12 @@ interface FloatingPopup {
 interface StarStreak {
   x: number
   y: number
+  depth: number // 0 = far dim background, 0.5 = mid-space, 1 = near bright foreground
   speed: number
   len: number
   bright: number
+  size: number
+  phase: number
 }
 
 interface CloudPuff {
@@ -442,7 +518,7 @@ interface Ufo {
 
 const WEAPON_AMMO: Record<Exclude<WeaponKind, 'twin'>, number> = {
   spread: 22,
-  homing: 18,
+  rocket: 24,
   beam: 100,
 }
 
@@ -483,13 +559,41 @@ class GalagaEngine {
   private bullets: Array<Bullet> = []
   private drops: Array<WeaponDrop> = []
   private popups: Array<FloatingPopup> = []
-  private stars: Array<StarStreak> = Array.from({ length: 28 }, () => ({
-    x: Math.random(),
-    y: Math.random(),
-    speed: 0.22 + Math.random() * 0.55,
-    len: 0.012 + Math.random() * 0.024,
-    bright: 0.35 + Math.random() * 0.65,
-  }))
+  // 3-layer parallax starfield: far dim dust -> mid stars -> bright near foreground stars
+  private stars: Array<StarStreak> = Array.from({ length: 54 }, (_, i) => {
+    const layer = i < 26 ? 0 : i < 44 ? 1 : 2
+    const depth =
+      layer === 0
+        ? 0.08 + Math.random() * 0.2
+        : layer === 1
+          ? 0.42 + Math.random() * 0.24
+          : 0.8 + Math.random() * 0.2
+    return {
+      x: Math.random(),
+      y: Math.random(),
+      depth,
+      speed:
+        layer === 0
+          ? 0.05 + depth * 0.35
+          : layer === 1
+            ? 0.2 + depth * 0.38
+            : 0.54 + depth * 0.42,
+      len: 0.005 + depth * depth * 0.032,
+      bright:
+        layer === 0
+          ? 0.14 + Math.random() * 0.16
+          : layer === 1
+            ? 0.42 + Math.random() * 0.24
+            : 0.78 + Math.random() * 0.22,
+      size:
+        layer === 0
+          ? 0.55 + Math.random() * 0.2
+          : layer === 1
+            ? 0.88 + Math.random() * 0.24
+            : 1.25 + Math.random() * 0.35,
+      phase: Math.random() * Math.PI * 2,
+    }
+  })
   private puffs: Array<CloudPuff> = []
   private rings: Array<ShockRing> = []
   private ufo: Ufo = { active: false, x: 0, y: 0.095, dir: 1, speed: 0.24 }
@@ -503,6 +607,22 @@ class GalagaEngine {
   private hasShield = false
   private slowTimer = 0
   private lastSlowHudSec = 0
+  private invincibleTimer = 0
+  private lastInvincibleHudSec = 0
+  private invertTimer = 0
+  private lastInvertHudSec = 0
+  private rasterChaosTimer = 0
+  private lastRasterChaosHudSec = 0
+  private rasterSwapCooldown = 0
+  private savedRasterIndex: number | null = null
+  private fastTimer = 0
+  private lastFastHudSec = 0
+  private blackoutTimer = 0
+  private lastBlackoutHudSec = 0
+  private magnetTimer = 0
+  private lastMagnetHudSec = 0
+  private overclockTimer = 0
+  private lastOverclockHudSec = 0
   private shootCooldown = 0
   private exhaustTimer = 0
 
@@ -510,6 +630,7 @@ class GalagaEngine {
   private weaponAmmo = 0
   private weaponMaxAmmo = 0
   private lastWeaponHudVal = 0
+  private rocketShotCounter = 0
   private dropCooldown = 0
   private stageWarp: 'none' | 'flyOut' | 'flyIn' = 'none'
   private warpTrail = 0
@@ -569,6 +690,7 @@ class GalagaEngine {
   private lastFrameMs = 0
   private keys = new Set<string>()
   private pointerActive = false
+  private activePointerId: number | null = null
   private pointerNormX = 0.5
   private pointerNormY = 0.84
   private lastPointerClientX = 0
@@ -579,9 +701,22 @@ class GalagaEngine {
     this.onExitRequest = cb
   }
 
+  private restoreRasterIfScrambled() {
+    if (this.savedRasterIndex !== null) {
+      setRasterIndex(this.savedRasterIndex, true)
+      this.savedRasterIndex = null
+    }
+    this.rasterChaosTimer = 0
+    this.lastRasterChaosHudSec = 0
+    this.rasterSwapCooldown = 0
+  }
+
   requestExit() {
     vhsAudio.setGameBeam(false)
     vhsAudio.setGameSlow(false)
+    this.pointerActive = false
+    this.activePointerId = null
+    this.restoreRasterIfScrambled()
     if (this.onExitRequest) {
       this.onExitRequest()
     } else {
@@ -635,6 +770,8 @@ class GalagaEngine {
       alive: this.lives > 0,
       warping: this.stageWarp !== 'none' || this.introTimer > 0.25,
       slowActive: this.slowTimer > 0,
+      fastActive: this.fastTimer > 0,
+      blackoutActive: this.blackoutTimer > 0,
     }
   }
 
@@ -685,6 +822,13 @@ class GalagaEngine {
       dualFighter: this.dualFighter,
       hasShield: this.hasShield,
       slowTimer: Math.ceil(this.slowTimer),
+      invincibleTimer: Math.ceil(this.invincibleTimer),
+      invertTimer: Math.ceil(this.invertTimer),
+      rasterChaosTimer: Math.ceil(this.rasterChaosTimer),
+      fastTimer: Math.ceil(this.fastTimer),
+      blackoutTimer: Math.ceil(this.blackoutTimer),
+      magnetTimer: Math.ceil(this.magnetTimer),
+      overclockTimer: Math.ceil(this.overclockTimer),
       combo: this.comboMult,
       maxCombo: this.maxCombo,
       accuracy:
@@ -781,6 +925,20 @@ class GalagaEngine {
 
     const cmdHp = 2 + Math.floor((stageNum - 1) / 2)
     const bflyHp = stageNum >= 3 ? 2 : 1
+    const splitterHp = stageNum >= 2 ? 2 : 1
+    // Progressive bullet-hell: introduce Splitter mobs in Wave 2+ of Stage 1, and ramp up every stage
+    const splitterRow1 = stageNum >= 2 || wavePart >= 2
+    const splitterRow2 = stageNum >= 3 || (stageNum >= 2 && wavePart >= 2)
+    const splitterColsRow1 =
+      stageNum >= 3
+        ? 8
+        : stageNum === 2
+          ? wavePart === 1
+            ? 4
+            : 6
+          : wavePart === 2
+            ? 4
+            : 6
 
     const rowConfigs: ReadonlyArray<{
       kind: EnemyKind
@@ -801,18 +959,18 @@ class GalagaEngine {
               squadOrder: 0,
             },
             {
-              kind: 'butterfly',
-              cols: 8,
-              hp: bflyHp,
-              points: 80,
+              kind: splitterRow1 ? 'splitter' : 'butterfly',
+              cols: splitterRow1 ? splitterColsRow1 : 8,
+              hp: splitterRow1 ? splitterHp : bflyHp,
+              points: splitterRow1 ? 130 : 80,
               entry: 'sideBarrel',
               squadOrder: 1,
             },
             {
-              kind: 'butterfly',
-              cols: 10,
-              hp: 1,
-              points: 80,
+              kind: splitterRow2 ? 'splitter' : 'butterfly',
+              cols: splitterRow2 ? 6 : 10,
+              hp: splitterRow2 ? splitterHp : 1,
+              points: splitterRow2 ? 130 : 80,
               entry: 'sideBarrel',
               squadOrder: 2,
             },
@@ -844,18 +1002,18 @@ class GalagaEngine {
                 squadOrder: 0,
               },
               {
-                kind: 'butterfly',
-                cols: 10,
-                hp: bflyHp,
-                points: 90,
+                kind: 'splitter',
+                cols: splitterColsRow1,
+                hp: splitterHp,
+                points: 140,
                 entry: 'topLoop',
                 squadOrder: 1,
               },
               {
-                kind: 'butterfly',
-                cols: 10,
-                hp: 1,
-                points: 90,
+                kind: splitterRow2 ? 'splitter' : 'butterfly',
+                cols: splitterRow2 ? 6 : 10,
+                hp: splitterRow2 ? splitterHp : 1,
+                points: splitterRow2 ? 140 : 90,
                 entry: 'sideBarrel',
                 squadOrder: 2,
               },
@@ -886,18 +1044,18 @@ class GalagaEngine {
                 squadOrder: 0,
               },
               {
-                kind: 'butterfly',
-                cols: 10,
-                hp: bflyHp,
-                points: 100,
+                kind: 'splitter',
+                cols: Math.min(10, splitterColsRow1 + 2),
+                hp: splitterHp,
+                points: 150,
                 entry: 'crossRibbon',
                 squadOrder: 1,
               },
               {
-                kind: 'butterfly',
-                cols: 10,
-                hp: bflyHp,
-                points: 100,
+                kind: splitterRow2 ? 'splitter' : 'butterfly',
+                cols: splitterRow2 ? 8 : 10,
+                hp: splitterRow2 ? splitterHp : bflyHp,
+                points: splitterRow2 ? 150 : 100,
                 entry: 'sideBarrel',
                 squadOrder: 2,
               },
@@ -1017,6 +1175,19 @@ class GalagaEngine {
     this.hasShield = false
     this.slowTimer = 0
     this.lastSlowHudSec = 0
+    this.invincibleTimer = 0
+    this.lastInvincibleHudSec = 0
+    this.invertTimer = 0
+    this.lastInvertHudSec = 0
+    this.fastTimer = 0
+    this.lastFastHudSec = 0
+    this.blackoutTimer = 0
+    this.lastBlackoutHudSec = 0
+    this.magnetTimer = 0
+    this.lastMagnetHudSec = 0
+    this.overclockTimer = 0
+    this.lastOverclockHudSec = 0
+    this.restoreRasterIfScrambled()
     this.comboCount = 0
     this.comboTimer = 0
     this.comboMult = 1
@@ -1032,6 +1203,7 @@ class GalagaEngine {
     this.weaponAmmo = 0
     this.weaponMaxAmmo = 0
     this.lastWeaponHudVal = 0
+    this.rocketShotCounter = 0
     this.dropCooldown = 4
     this.stageWarp = 'none'
     this.warpTrail = 1
@@ -1048,6 +1220,8 @@ class GalagaEngine {
     this.playerVy = -0.75
     this.playerInvuln = 0
     this.shootCooldown = 0
+    this.pointerActive = false
+    this.activePointerId = null
     this.phaseDelay = 0
     this.boss.active = false
     this.enemies = []
@@ -1212,6 +1386,7 @@ class GalagaEngine {
     const onBlur = () => {
       this.keys.clear()
       this.pointerActive = false
+      this.activePointerId = null
     }
 
     const mapClientPos = (clientX: number, clientY: number) => {
@@ -1233,40 +1408,66 @@ class GalagaEngine {
         this.triggerDegaussBomb()
         return
       }
+      // Keep the primary steering finger locked even if a second finger touches the screen
+      if (this.pointerActive && this.activePointerId !== null) return
       this.pointerActive = true
+      this.activePointerId = e.pointerId
       this.lastPointerClientX = e.clientX
       this.lastPointerClientY = e.clientY
-      const pos = mapClientPos(e.clientX, e.clientY)
-      this.pointerNormX = pos.nx
-      this.pointerNormY = pos.ny
+      if (e.pointerType === 'touch') {
+        // Pure relative-delta steering on touch so your thumb never hides the ship
+        this.pointerNormX = this.playerX
+        this.pointerNormY = this.playerY
+      } else {
+        const pos = mapClientPos(e.clientX, e.clientY)
+        this.pointerNormX = pos.nx
+        this.pointerNormY = pos.ny
+      }
       this.tryShoot()
     }
 
     const onPointerMove = (e: PointerEvent) => {
       if (desktopStore.state.gameMode !== 'playing') return
-      if (!this.pointerActive && e.pointerType === 'touch') return
-      if (this.pointerActive) {
-        const dClientX = e.clientX - this.lastPointerClientX
-        const dClientY = e.clientY - this.lastPointerClientY
-        this.lastPointerClientX = e.clientX
-        this.lastPointerClientY = e.clientY
-        if (this.dodgeTimer > 0) return
-        const w = window.innerWidth || 1
-        const h = window.innerHeight || 1
-        const playW = Math.min(w, h * 1.45)
-        this.pointerNormX = Math.max(
-          0.06,
-          Math.min(0.94, this.pointerNormX + dClientX / playW),
-        )
-        this.pointerNormY = Math.max(
-          0.38,
-          Math.min(0.92, this.pointerNormY + dClientY / h),
-        )
-      }
+      if (!this.pointerActive || e.pointerId !== this.activePointerId) return
+      const dClientX = e.clientX - this.lastPointerClientX
+      const dClientY = e.clientY - this.lastPointerClientY
+      this.lastPointerClientX = e.clientX
+      this.lastPointerClientY = e.clientY
+      if (this.dodgeTimer > 0) return
+      const w = window.innerWidth || 1
+      const h = window.innerHeight || 1
+      const playW = Math.min(w, h * 1.45)
+      const dirSign = this.invertTimer > 0 ? -1 : 1
+      const gain = e.pointerType === 'touch' ? 1.18 : 1
+      this.pointerNormX = Math.max(
+        0.06,
+        Math.min(
+          0.94,
+          this.pointerNormX + (dClientX * dirSign * gain) / playW,
+        ),
+      )
+      this.pointerNormY = Math.max(
+        0.38,
+        Math.min(0.92, this.pointerNormY + (dClientY * dirSign * gain) / h),
+      )
     }
 
-    const onPointerUp = () => {
+    const onPointerUp = (e: PointerEvent) => {
+      if (
+        this.activePointerId !== null &&
+        e.pointerId !== this.activePointerId
+      ) {
+        return
+      }
       this.pointerActive = false
+      this.activePointerId = null
+    }
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (desktopStore.state.gameMode !== 'playing') return
+      const target = e.target as HTMLElement | null
+      if (target?.closest('button, a, input')) return
+      e.preventDefault()
     }
 
     const onContextMenu = (e: MouseEvent) => {
@@ -1282,6 +1483,7 @@ class GalagaEngine {
     window.addEventListener('pointermove', onPointerMove)
     window.addEventListener('pointerup', onPointerUp)
     window.addEventListener('pointercancel', onPointerUp)
+    window.addEventListener('touchmove', onTouchMove, { passive: false })
     window.addEventListener('contextmenu', onContextMenu)
   }
 
@@ -1299,24 +1501,30 @@ class GalagaEngine {
       kind = forcedKind
     } else {
       const missingLife = this.lives < 5
-      const lifeChance = missingLife ? (this.lives === 1 ? 0.28 : 0.16) : 0
-      const shieldChance = !this.hasShield ? 0.18 : 0
-      const slowChance = this.slowTimer <= 0 ? 0.16 : 0
-      const wingmanChance = !this.dualFighter ? 0.14 : 0
+      const mysteryChance = 0.22
+      const lifeChance = missingLife ? (this.lives === 1 ? 0.24 : 0.13) : 0
+      const shieldChance = !this.hasShield ? 0.14 : 0
+      const slowChance = this.slowTimer <= 0 ? 0.12 : 0
+      const wingmanChance = !this.dualFighter ? 0.12 : 0
       const roll = Math.random()
-      if (roll < lifeChance) {
+      if (roll < mysteryChance) {
+        kind = 'mystery'
+      } else if (roll < mysteryChance + lifeChance) {
         kind = 'life'
-      } else if (roll < lifeChance + shieldChance) {
+      } else if (roll < mysteryChance + lifeChance + shieldChance) {
         kind = 'shield'
-      } else if (roll < lifeChance + shieldChance + slowChance) {
+      } else if (roll < mysteryChance + lifeChance + shieldChance + slowChance) {
         kind = 'slow'
-      } else if (roll < lifeChance + shieldChance + slowChance + wingmanChance) {
+      } else if (
+        roll <
+        mysteryChance + lifeChance + shieldChance + slowChance + wingmanChance
+      ) {
         kind = 'wingman'
       } else {
         const pool: ReadonlyArray<Exclude<WeaponKind, 'twin'>> = [
           'spread',
           'beam',
-          'homing',
+          'rocket',
         ]
         kind = pool[Math.floor(Math.random() * pool.length)]
       }
@@ -1343,7 +1551,8 @@ class GalagaEngine {
     if (this.shootCooldown > 0) return
     const activePlayerShots = this.bullets.filter((b) => b.fromPlayer).length
     const origins = this.getShipOrigins()
-    const mult = origins.length
+    const mult = origins.length * (this.overclockTimer > 0 ? 2 : 1)
+    const cdScale = this.overclockTimer > 0 ? 0.5 : 1
 
     if (this.weapon === 'spread') {
       if (activePlayerShots >= 10 * mult) return
@@ -1363,44 +1572,80 @@ class GalagaEngine {
           })
         }
       }
-      this.shootCooldown = 0.24
+      this.shootCooldown = 0.24 * cdScale
       this.shotsFired += origins.length * 5
       vhsAudio.playGameLaser()
       this.consumeWeaponAmmo(1)
     } else if (this.weapon === 'beam') {
       return
-    } else if (this.weapon === 'homing') {
+    } else if (this.weapon === 'rocket') {
       if (activePlayerShots >= 6 * mult) return
-      const spread = 0.015
+      const spread = 0.011
+      const launchRocket = this.rocketShotCounter % 3 === 0
+      this.rocketShotCounter += 1
+
       for (const ox of origins) {
+        // Classic twin phosphor needles every shot
         this.bullets.push(
           {
             x: ox - spread,
-            y: this.playerY - 0.024,
-            vx: -0.22,
-            vy: -0.95,
+            y: this.playerY - 0.028,
+            vx: 0,
+            vy: -1.38,
             fromPlayer: true,
-            kind: 'homing',
+            kind: 'normal',
             pierce: 0,
             wobblePhase: 0,
             age: 0,
           },
           {
             x: ox + spread,
-            y: this.playerY - 0.024,
-            vx: 0.22,
-            vy: -0.95,
+            y: this.playerY - 0.028,
+            vx: 0,
+            vy: -1.38,
             fromPlayer: true,
-            kind: 'homing',
+            kind: 'normal',
             pierce: 0,
             wobblePhase: 0,
             age: 0,
           },
         )
+
+        // Periodically launch a heavy accelerating rocket locked onto one random mob!
+        if (launchRocket) {
+          const target = this.pickRandomRocketTarget()
+          this.bullets.push({
+            x: ox,
+            y: this.playerY - 0.014,
+            vx: this.playerVx * 0.22,
+            vy: -0.18,
+            fromPlayer: true,
+            kind: 'rocket',
+            pierce: 0,
+            wobblePhase: Math.random() * Math.PI * 2,
+            age: 0,
+            targetEnemyId: target.enemyId,
+            targetBoss: target.boss,
+          })
+          this.puffs.push({
+            x: ox,
+            y: this.playerY + 0.012,
+            vx: (Math.random() - 0.5) * 0.08,
+            vy: 0.22,
+            radius: 0.026,
+            age: 0,
+            life: 0.34,
+            accent: 0.9,
+          })
+        }
       }
-      this.shootCooldown = 0.25
-      this.shotsFired += origins.length * 2
+      this.shootCooldown = 0.2 * cdScale
+      this.shotsFired += origins.length * (launchRocket ? 3 : 2)
       vhsAudio.playGameLaser()
+      if (launchRocket) {
+        vhsAudio.playClick(340)
+        emitShake(0.14, 0.08)
+      }
       this.consumeWeaponAmmo(1)
     } else {
       if (activePlayerShots >= 4 * mult) return
@@ -1431,7 +1676,7 @@ class GalagaEngine {
           },
         )
       }
-      this.shootCooldown = 0.2
+      this.shootCooldown = 0.2 * cdScale
       this.shotsFired += origins.length * 2
       vhsAudio.playGameLaser()
     }
@@ -1448,6 +1693,20 @@ class GalagaEngine {
         accent: 0.15,
       })
     }
+  }
+
+  private pickRandomRocketTarget(): { enemyId?: number; boss?: boolean } {
+    const candidates = this.enemies.filter(
+      (e) => e.alive && e.y > -0.02 && e.y < 0.96,
+    )
+    if (candidates.length > 0) {
+      const picked = candidates[Math.floor(Math.random() * candidates.length)]
+      return { enemyId: picked.id }
+    }
+    if (this.boss.active && this.boss.deathTimer <= 0) {
+      return { boss: true }
+    }
+    return {}
   }
 
   private spawnExplosion(x: number, y: number, count: number, accent = 0.75) {
@@ -1545,7 +1804,13 @@ class GalagaEngine {
   }
 
   private damagePlayer() {
-    if (this.playerInvuln > 0 || this.dodgeTimer > 0) return
+    if (
+      this.playerInvuln > 0 ||
+      this.dodgeTimer > 0 ||
+      this.invincibleTimer > 0
+    ) {
+      return
+    }
 
     // Infinite energy shield absorbs the hit first (protects lives & Dual Fighter!)
     if (this.hasShield) {
@@ -1561,7 +1826,7 @@ class GalagaEngine {
       this.spawnExplosion(this.playerX, this.playerY, 12, 0.95)
       this.spawnPopup(this.playerX, this.playerY - 0.04, 'SHIELD BROKEN', true)
       vhsAudio.playDegauss()
-      emitShake(0.5, 0.45)
+      emitShake(0.85, 0.5)
       this.syncHud()
       return
     }
@@ -1573,7 +1838,7 @@ class GalagaEngine {
       this.spawnExplosion(this.playerX + 0.025, this.playerY, 14, 1)
       this.spawnPopup(this.playerX, this.playerY - 0.04, 'WINGMAN LOST', true)
       vhsAudio.playGameHit(true)
-      emitShake(0.65, 0.55)
+      emitShake(1.1, 0.65)
       this.syncHud()
       return
     }
@@ -1584,12 +1849,13 @@ class GalagaEngine {
     this.weaponAmmo = 0
     this.weaponMaxAmmo = 0
     this.lastWeaponHudVal = 0
+    this.rocketShotCounter = 0
     this.comboCount = 0
     this.comboMult = 1
     this.comboTimer = 0
     this.spawnExplosion(this.playerX, this.playerY, 18, 1)
     vhsAudio.playGamePlayerHit()
-    emitShake(0.95, 0.85)
+    emitShake(1.45, 0.9)
     window.dispatchEvent(
       new CustomEvent('vhs:burst', { detail: { strength: 0.75 } }),
     )
@@ -1830,17 +2096,22 @@ class GalagaEngine {
         for (let i = 0; i < count; i++) {
           const frac = i / (count - 1) - 0.5
           const ang = frac * 1.25
-          const spd = 0.48 + Math.min(0.22, (this.stage - 1) * 0.04)
+          const isSplitterShell =
+            this.stage >= 2 && (i === 0 || i === count - 1)
+          const spd = isSplitterShell
+            ? 0.34 + Math.min(0.12, (this.stage - 1) * 0.03)
+            : 0.48 + Math.min(0.22, (this.stage - 1) * 0.04)
           this.bullets.push({
             x: b.x,
             y: b.y + 0.055,
             vx: Math.sin(ang) * spd,
             vy: Math.cos(ang) * spd,
             fromPlayer: false,
-            kind: 'orb',
+            kind: isSplitterShell ? 'splitter' : 'orb',
             pierce: 0,
             wobblePhase: i * 0.9,
             age: 0,
+            splitTimer: isSplitterShell ? 0.5 + Math.random() * 0.6 : undefined,
           })
         }
         vhsAudio.playClick(520)
@@ -1901,9 +2172,178 @@ class GalagaEngine {
     }
   }
 
+  private stepGameOverDrift(dt: number) {
+    const slowDt = dt * 0.16
+    this.formationTime += slowDt
+
+    // Gentle wing-flap animation without march SFX
+    this.animTimer += slowDt
+    if (this.animTimer >= 0.36) {
+      this.animTimer = 0
+      this.animFrame = this.animFrame === 0 ? 1 : 0
+    }
+
+    // Slow-motion drift for any remaining mobs
+    const formationSway = Math.sin(this.formationTime * 1.35) * 0.065
+    const formationBreath = 1 + Math.sin(this.formationTime * 2.1) * 0.045
+    for (const e of this.enemies) {
+      if (!e.alive) continue
+      if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 4)
+
+      if (e.state === 'bonus') {
+        if (e.enterDelay > 0) {
+          e.enterDelay -= slowDt
+          continue
+        }
+        e.enterProgress += slowDt * 0.42
+        if (e.enterProgress >= 1.15) {
+          e.alive = false
+          continue
+        }
+        const t = e.enterProgress
+        const s = e.enterSide
+        e.x = 0.5 + Math.sin(t * Math.PI * 2.4) * 0.36 * s
+        e.y = -0.06 + t * 1.05 + Math.cos(t * Math.PI * 3.0) * 0.08
+        continue
+      }
+
+      const slotX = 0.5 + (e.homeX - 0.5) * formationBreath + formationSway
+      const slotY =
+        e.homeY + Math.sin(this.formationTime * 2.4 + e.col * 0.5) * 0.008
+
+      if (e.state === 'entering') {
+        if (e.enterDelay > 0) {
+          e.enterDelay -= slowDt
+          continue
+        }
+        e.enterProgress = Math.min(1, e.enterProgress + slowDt * 0.78)
+        this.evalEntryCurve(e, slotX, slotY)
+        if (e.enterProgress >= 1) {
+          e.state = 'formation'
+        }
+      } else if (e.state === 'formation') {
+        e.x += (slotX - e.x) * Math.min(1, slowDt * 8)
+        e.y += (slotY - e.y) * Math.min(1, slowDt * 8)
+      } else if (e.state === 'diving') {
+        e.diveTime +=
+          slowDt * (0.95 + Math.min(0.45, (this.stage - 1) * 0.07))
+        const t = e.diveTime
+        if (e.divePattern === 'escort') {
+          const curve =
+            Math.sin(t * 2.8) * 0.14 * e.diveSwoopSign +
+            (e.diveTargetX - e.diveStartX) * Math.min(1, t * 0.65)
+          e.x = Math.max(
+            0.05,
+            Math.min(0.95, e.diveStartX + curve + e.diveOffsetX),
+          )
+          e.y = e.diveStartY + t * 0.48
+        } else if (e.divePattern === 'corkscrew') {
+          const weave = Math.sin(t * 6.4) * 0.13 * e.diveSwoopSign
+          const track = (e.diveTargetX - e.diveStartX) * Math.min(1, t * 0.75)
+          e.x = Math.max(0.05, Math.min(0.95, e.diveStartX + track + weave))
+          e.y = e.diveStartY + t * 0.52
+        } else {
+          if (t < 1.35) {
+            const p = t / 1.35
+            const track = (e.diveTargetX - e.diveStartX) * p
+            e.x = Math.max(
+              0.05,
+              Math.min(
+                0.95,
+                e.diveStartX +
+                  track +
+                  Math.sin(p * Math.PI) * 0.14 * e.diveSwoopSign,
+              ),
+            )
+            e.y =
+              e.diveStartY + Math.sin(p * Math.PI * 0.5) * (0.76 - e.diveStartY)
+          } else {
+            const u = t - 1.35
+            e.x = Math.max(
+              0.05,
+              Math.min(
+                0.95,
+                e.x + Math.cos(u * 3.4) * 0.32 * e.diveSwoopSign * slowDt,
+              ),
+            )
+            e.y -= 0.44 * slowDt
+            if (e.y <= slotY + 0.04) {
+              e.state = 'returning'
+            }
+          }
+        }
+        if (e.y > 1.06) {
+          if (this.boss.active) {
+            e.alive = false
+          } else {
+            e.y = -0.06
+            e.state = 'returning'
+          }
+        }
+      } else if (e.state === 'returning') {
+        e.x += (slotX - e.x) * Math.min(1, slowDt * 4.2)
+        e.y += (slotY - e.y) * Math.min(1, slowDt * 4.2)
+        if (Math.hypot(slotX - e.x, slotY - e.y) < 0.015) {
+          e.state = 'formation'
+        }
+      }
+    }
+
+    // Slow-motion boss hover if Game Over occurred during a boss fight
+    const b = this.boss
+    if (b.active && b.deathTimer <= 0) {
+      if (b.hitFlash > 0) b.hitFlash = Math.max(0, b.hitFlash - dt * 5)
+      if (b.beamTimer > 0) b.beamTimer = Math.max(0, b.beamTimer - dt * 1.5)
+      if (b.chargeTimer > 0) {
+        b.chargeTimer = Math.max(0, b.chargeTimer - dt * 1.5)
+      }
+      if (b.entering) {
+        b.y += (b.targetY - b.y) * Math.min(1, slowDt * 2.4)
+        if (Math.abs(b.targetY - b.y) < 0.005) {
+          b.y = b.targetY
+          b.entering = false
+        }
+      } else {
+        b.movePhase += slowDt
+        const targetX = 0.5 + Math.sin(b.movePhase) * 0.26
+        const targetY = b.targetY + Math.sin(b.movePhase * 2.0) * 0.028
+        b.x += (targetX - b.x) * Math.min(1, slowDt * 7)
+        b.y += (targetY - b.y) * Math.min(1, slowDt * 7)
+      }
+    }
+
+    if (this.ufo.active) {
+      this.ufo.x += this.ufo.dir * this.ufo.speed * slowDt
+      if (this.ufo.x < -0.1 || this.ufo.x > 1.1) {
+        this.ufo.active = false
+      }
+    }
+
+    // Existing bullets and drops drift slowly off-screen
+    this.bullets = this.bullets.filter((bul) => {
+      bul.x += bul.vx * slowDt
+      bul.y += bul.vy * slowDt
+      bul.age += slowDt
+      return bul.x >= -0.05 && bul.x <= 1.05 && bul.y >= -0.08 && bul.y <= 1.08
+    })
+    this.drops = this.drops.filter((drop) => {
+      drop.y += drop.vy * slowDt
+      drop.phase += slowDt * 7.5
+      drop.x += Math.sin(drop.phase * 0.7) * 0.045 * slowDt
+      return drop.y <= 1.04
+    })
+  }
+
   private stepSimulation(dt: number) {
     const mode = desktopStore.state.gameMode
-    const worldScale = mode === 'playing' && this.slowTimer > 0 ? 0.34 : 1.0
+    const worldScale =
+      mode === 'playing'
+        ? this.slowTimer > 0
+          ? 0.34
+          : this.fastTimer > 0
+            ? 1.55
+            : 1.0
+        : 1.0
     const worldDt = dt * worldScale
 
     const isHyper = this.stageWarp !== 'none' || this.introTimer > 0.25
@@ -1921,8 +2361,9 @@ class GalagaEngine {
     this.warpTrail += (targetWarpTrail - this.warpTrail) * Math.min(1, dt * 6)
 
     for (const s of this.stars) {
+      const parallax = s.depth * s.depth
       s.y += s.speed * starSpeedMult * dt
-      s.x -= this.playerVx * 0.08 * s.speed * dt
+      s.x -= this.playerVx * (0.02 + parallax * 0.16) * dt
       if (s.y > 1.05) {
         s.y = -0.05
         s.x = Math.random()
@@ -1955,6 +2396,11 @@ class GalagaEngine {
       r.age += dt
     }
     this.rings = this.rings.filter((r) => r.age < r.life)
+
+    if (mode === 'gameover') {
+      this.stepGameOverDrift(dt)
+      return
+    }
 
     if (mode !== 'playing') return
 
@@ -2022,6 +2468,116 @@ class GalagaEngine {
         this.syncHud()
       } else if (ceilSec !== this.lastSlowHudSec) {
         this.lastSlowHudSec = ceilSec
+        this.syncHud()
+      }
+    }
+
+    // Mystery Bonus: short Overdrive Invincibility timer
+    if (this.invincibleTimer > 0) {
+      this.invincibleTimer = Math.max(0, this.invincibleTimer - dt)
+      const ceilSec = Math.ceil(this.invincibleTimer)
+      if (this.invincibleTimer <= 0) {
+        this.lastInvincibleHudSec = 0
+        vhsAudio.playClick(620)
+        this.syncHud()
+      } else if (ceilSec !== this.lastInvincibleHudSec) {
+        this.lastInvincibleHudSec = ceilSec
+        this.syncHud()
+      }
+    }
+
+    // Mystery Malus: Inverted Controls timer
+    if (this.invertTimer > 0) {
+      this.invertTimer = Math.max(0, this.invertTimer - dt)
+      const ceilSec = Math.ceil(this.invertTimer)
+      if (this.invertTimer <= 0) {
+        this.lastInvertHudSec = 0
+        vhsAudio.playClick(940)
+        this.syncHud()
+      } else if (ceilSec !== this.lastInvertHudSec) {
+        this.lastInvertHudSec = ceilSec
+        this.syncHud()
+      }
+    }
+
+    // Mystery Malus: Rapid CRT Raster Scramble timer (cleanly restores original raster when done)
+    if (this.rasterChaosTimer > 0) {
+      this.rasterChaosTimer = Math.max(0, this.rasterChaosTimer - dt)
+      this.rasterSwapCooldown -= dt
+      if (this.rasterChaosTimer <= 0) {
+        this.restoreRasterIfScrambled()
+        vhsAudio.playClick(940)
+        this.syncHud()
+      } else {
+        if (this.rasterSwapCooldown <= 0) {
+          this.rasterSwapCooldown = 0.44
+          const cur = desktopStore.state.rasterIndex
+          const next = (cur + 1 + Math.floor(Math.random() * (RASTER_MODES.length - 1))) % RASTER_MODES.length
+          setRasterIndex(next, true)
+          window.dispatchEvent(
+            new CustomEvent('vhs:burst', { detail: { strength: 0.32 } }),
+          )
+        }
+        const ceilSec = Math.ceil(this.rasterChaosTimer)
+        if (ceilSec !== this.lastRasterChaosHudSec) {
+          this.lastRasterChaosHudSec = ceilSec
+          this.syncHud()
+        }
+      }
+    }
+
+    // Mystery Malus: Tape Fast-Forward timer
+    if (this.fastTimer > 0) {
+      this.fastTimer = Math.max(0, this.fastTimer - dt)
+      const ceilSec = Math.ceil(this.fastTimer)
+      if (this.fastTimer <= 0) {
+        this.lastFastHudSec = 0
+        vhsAudio.playClick(940)
+        this.syncHud()
+      } else if (ceilSec !== this.lastFastHudSec) {
+        this.lastFastHudSec = ceilSec
+        this.syncHud()
+      }
+    }
+
+    // Mystery Malus: Signal Blackout spotlight timer
+    if (this.blackoutTimer > 0) {
+      this.blackoutTimer = Math.max(0, this.blackoutTimer - dt)
+      const ceilSec = Math.ceil(this.blackoutTimer)
+      if (this.blackoutTimer <= 0) {
+        this.lastBlackoutHudSec = 0
+        vhsAudio.playClick(940)
+        this.syncHud()
+      } else if (ceilSec !== this.lastBlackoutHudSec) {
+        this.lastBlackoutHudSec = ceilSec
+        this.syncHud()
+      }
+    }
+
+    // Mystery Bonus: Magnet Pull + bullet repulsion timer
+    if (this.magnetTimer > 0) {
+      this.magnetTimer = Math.max(0, this.magnetTimer - dt)
+      const ceilSec = Math.ceil(this.magnetTimer)
+      if (this.magnetTimer <= 0) {
+        this.lastMagnetHudSec = 0
+        vhsAudio.playClick(620)
+        this.syncHud()
+      } else if (ceilSec !== this.lastMagnetHudSec) {
+        this.lastMagnetHudSec = ceilSec
+        this.syncHud()
+      }
+    }
+
+    // Mystery Bonus: Overclock Fire (2x fire rate) timer
+    if (this.overclockTimer > 0) {
+      this.overclockTimer = Math.max(0, this.overclockTimer - dt)
+      const ceilSec = Math.ceil(this.overclockTimer)
+      if (this.overclockTimer <= 0) {
+        this.lastOverclockHudSec = 0
+        vhsAudio.playClick(620)
+        this.syncHud()
+      } else if (ceilSec !== this.lastOverclockHudSec) {
+        this.lastOverclockHudSec = ceilSec
         this.syncHud()
       }
     }
@@ -2161,8 +2717,9 @@ class GalagaEngine {
       const up = this.keys.has('arrowup') || this.keys.has('w')
       const down = this.keys.has('arrowdown') || this.keys.has('s')
 
-      let targetVx = (right ? 1 : 0) - (left ? 1 : 0)
-      let targetVy = (down ? 1 : 0) - (up ? 1 : 0)
+      const invertSign = this.invertTimer > 0 ? -1 : 1
+      let targetVx = ((right ? 1 : 0) - (left ? 1 : 0)) * invertSign
+      let targetVy = ((down ? 1 : 0) - (up ? 1 : 0)) * invertSign
       const dirLen = Math.hypot(targetVx, targetVy)
       if (this.dodgeTimer > 0) {
         const flipProg = 1 - this.dodgeTimer / this.dodgeDuration
@@ -2221,13 +2778,13 @@ class GalagaEngine {
       const firing = this.keys.has(' ') || this.pointerActive
       if (firing && this.weapon === 'beam' && this.dodgeTimer <= 0) {
         this.beamActive = true
-        this.consumeWeaponAmmo(dt * 22)
+        this.consumeWeaponAmmo(dt * (this.overclockTimer > 0 ? 11 : 22))
         if (this.weapon !== 'beam') {
           this.beamActive = false
         }
         this.beamTickTimer -= dt
         if (this.beamTickTimer <= 0 && this.beamActive) {
-          this.beamTickTimer = 0.075
+          this.beamTickTimer = this.overclockTimer > 0 ? 0.04 : 0.075
           this.shotsFired += 1
           let beamHitSomething = false
           const beamHalfW = 0.036
@@ -2285,12 +2842,20 @@ class GalagaEngine {
       vhsAudio.setGameBeam(this.beamActive)
     }
 
-    // Update drops (slowed slightly during chrono slow-down so they're easier to catch!)
+    // Update drops (slowed during chrono slow-down; pulled toward ship during Magnet Pull!)
     const survivingDrops: Array<WeaponDrop> = []
     for (const drop of this.drops) {
       drop.y += drop.vy * worldDt
       drop.phase += dt * 7.5
       drop.x += Math.sin(drop.phase * 0.7) * 0.045 * worldDt
+      if (this.magnetTimer > 0) {
+        const dx = this.playerX - drop.x
+        const dy = this.playerY - drop.y
+        const d = Math.max(0.01, Math.hypot(dx, dy))
+        const pull = 0.85 * dt
+        drop.x += (dx / d) * pull
+        drop.y += (dy / d) * pull
+      }
       if (drop.y > 1.04) continue
 
       const pickupHitW = this.dualFighter ? 0.068 : 0.048
@@ -2299,7 +2864,9 @@ class GalagaEngine {
         Math.abs(drop.y - this.playerY) < 0.044
       ) {
         emitShake(0.25, 0.35)
-        if (drop.kind === 'life') {
+        if (drop.kind === 'mystery') {
+          this.applyMysteryDrop(drop.x, drop.y)
+        } else if (drop.kind === 'life') {
           this.lives = Math.min(5, this.lives + 1)
           this.addScore(150, drop.x, drop.y, '+1 LIFE')
           this.spawnExplosion(drop.x, drop.y, 14, 1)
@@ -2344,7 +2911,10 @@ class GalagaEngine {
               ? '+SPREAD SHOT'
               : drop.kind === 'beam'
                 ? '+PHOSPHOR BEAM'
-                : '+SEEKER MISSILES'
+                : '+ROCKET POD'
+          if (drop.kind === 'rocket') {
+            this.rocketShotCounter = 0
+          }
           this.addScore(100, drop.x, drop.y, label)
           this.spawnExplosion(drop.x, drop.y, 12, 1)
           vhsAudio.playGameStinger('wave')
@@ -2525,17 +3095,21 @@ class GalagaEngine {
           const dx = this.playerX - e.x
           const dy = this.playerY - e.y
           const d = Math.max(0.001, Math.hypot(dx, dy))
-          const spd = 0.5 + Math.min(0.22, (this.stage - 1) * 0.04)
+          const isSplitter = e.kind === 'splitter'
+          const spd = isSplitter
+            ? 0.36 + Math.min(0.12, (this.stage - 1) * 0.03)
+            : 0.5 + Math.min(0.22, (this.stage - 1) * 0.04)
           this.bullets.push({
             x: e.x,
             y: e.y + 0.02,
-            vx: (dx / d) * spd * 0.55,
-            vy: Math.max(0.3, (dy / d) * spd),
+            vx: (dx / d) * spd * (isSplitter ? 0.38 : 0.55),
+            vy: Math.max(0.28, (dy / d) * spd),
             fromPlayer: false,
-            kind: 'orb',
+            kind: isSplitter ? 'splitter' : 'orb',
             pierce: 0,
             wobblePhase: Math.random() * Math.PI * 2,
             age: 0,
+            splitTimer: isSplitter ? 0.42 + Math.random() * 0.68 : undefined,
           })
         }
 
@@ -2557,15 +3131,21 @@ class GalagaEngine {
 
       const hullHitW = this.dualFighter ? 0.055 : 0.036
       if (
-        this.playerInvuln <= 0 &&
-        this.dodgeTimer <= 0 &&
         Math.abs(e.x - this.playerX) < hullHitW &&
         Math.abs(e.y - this.playerY) < 0.032
       ) {
-        e.alive = false
-        this.spawnExplosion(e.x, e.y, 10, 0.9)
-        this.damagePlayer()
-        if (this.lives <= 0) return
+        if (this.invincibleTimer > 0) {
+          this.hitEnemy(e, e.hp)
+          this.addScore(150, e.x, e.y, 'RAM +150')
+          emitShake(0.24, 0.2)
+          continue
+        }
+        if (this.playerInvuln <= 0 && this.dodgeTimer <= 0) {
+          e.alive = false
+          this.spawnExplosion(e.x, e.y, 10, 0.9)
+          this.damagePlayer()
+          if (this.lives <= 0) return
+        }
       }
     }
 
@@ -2593,95 +3173,200 @@ class GalagaEngine {
           (e) => e.alive && e.state === 'formation',
         )
         if (shooters.length > 0) {
-          const chosen = shooters[Math.floor(Math.random() * shooters.length)]
-          const dx = this.playerX - chosen.x
-          const dy = Math.max(0.2, this.playerY - chosen.y)
-          const d = Math.hypot(dx, dy)
-          const spd = 0.44 + Math.min(0.22, (this.stage - 1) * 0.04)
-          this.bullets.push({
-            x: chosen.x,
-            y: chosen.y + 0.025,
-            vx: (dx / d) * spd * 0.35,
-            vy: (dy / d) * spd,
-            fromPlayer: false,
-            kind: 'orb',
-            pierce: 0,
-            wobblePhase: Math.random() * Math.PI * 2,
-            age: 0,
-          })
+          // Progressive bullet-hell: volley size grows as stages & waves advance
+          const hellLevel = (this.stage - 1) * 3 + (this.subWave - 1)
+          const volleyCount = Math.min(
+            shooters.length,
+            hellLevel >= 6 ? 3 : hellLevel >= 2 && Math.random() < 0.55 ? 2 : 1,
+          )
+          const used = new Set<number>()
+          for (let v = 0; v < volleyCount; v++) {
+            const chosen = shooters[Math.floor(Math.random() * shooters.length)]
+            if (used.has(chosen.id)) continue
+            used.add(chosen.id)
+            const dx = this.playerX - chosen.x
+            const dy = Math.max(0.2, this.playerY - chosen.y)
+            const d = Math.hypot(dx, dy)
+            const isSplitter = chosen.kind === 'splitter'
+            const spd = isSplitter
+              ? 0.35 + Math.min(0.14, (this.stage - 1) * 0.03)
+              : 0.44 + Math.min(0.22, (this.stage - 1) * 0.04)
+            this.bullets.push({
+              x: chosen.x,
+              y: chosen.y + 0.025,
+              vx: (dx / d) * spd * (isSplitter ? 0.28 : 0.35),
+              vy: (dy / d) * spd,
+              fromPlayer: false,
+              kind: isSplitter ? 'splitter' : 'orb',
+              pierce: 0,
+              wobblePhase: Math.random() * Math.PI * 2,
+              age: 0,
+              splitTimer: isSplitter ? 0.45 + Math.random() * 0.72 : undefined,
+            })
+          }
         }
-        const baseCd = Math.max(0.36, 0.96 - (this.stage - 1) * 0.08)
-        this.enemyShootTimer = baseCd * (0.65 + Math.random() * 0.7)
+        const baseCd = Math.max(
+          0.24,
+          0.94 - (this.stage - 1) * 0.12 - (this.subWave - 1) * 0.06,
+        )
+        this.enemyShootTimer = baseCd * (0.65 + Math.random() * 0.65)
       }
     }
 
     // Update bullets
+    const spawnedBullets: Array<Bullet> = []
     const survivingBullets: Array<Bullet> = []
     for (const b of this.bullets) {
-      b.age += dt
-      if (b.fromPlayer && b.kind === 'homing') {
-        let bestDist = Infinity
+      const bDt = b.fromPlayer ? dt : worldDt
+      b.age += bDt
+
+      if (b.fromPlayer && b.kind === 'rocket') {
+        // Resolve locked random target (re-acquire if it died mid-flight)
         let targetX: number | null = null
         let targetY: number | null = null
-        if (this.boss.active && this.boss.deathTimer <= 0) {
-          targetX = this.boss.x
-          targetY = this.boss.y
-          bestDist = Math.hypot(this.boss.x - b.x, this.boss.y - b.y)
-        }
-        for (const e of this.enemies) {
-          if (!e.alive) continue
-          const d = Math.hypot(e.x - b.x, e.y - b.y)
-          if (d < bestDist) {
-            bestDist = d
-            targetX = e.x
-            targetY = e.y
+        if (b.targetEnemyId !== undefined) {
+          const locked = this.enemies.find(
+            (e) => e.id === b.targetEnemyId && e.alive,
+          )
+          if (locked) {
+            targetX = locked.x
+            targetY = locked.y
+          } else {
+            const next = this.pickRandomRocketTarget()
+            b.targetEnemyId = next.enemyId
+            b.targetBoss = next.boss
           }
         }
-        if (targetX !== null && targetY !== null) {
+        if (targetX === null && b.targetBoss && this.boss.active && this.boss.deathTimer <= 0) {
+          targetX = this.boss.x
+          targetY = this.boss.y
+        }
+
+        // 2-stage rocket ignition: brief hang/drop off rail, then hard guided booster acceleration
+        if (b.age < 0.09) {
+          b.vy -= dt * 1.4
+        } else if (targetX !== null && targetY !== null) {
           const dx = targetX - b.x
           const dy = targetY - b.y
           const d = Math.max(0.001, Math.hypot(dx, dy))
-          const spd = 1.18
-          b.vx += ((dx / d) * spd - b.vx) * Math.min(1, dt * 6.5)
-          b.vy += ((dy / d) * spd - b.vy) * Math.min(1, dt * 6.5)
+          const spd = Math.min(1.8, 0.6 + (b.age - 0.09) * 4.4)
+          const turn = Math.min(1, dt * 8.5)
+          b.vx += ((dx / d) * spd - b.vx) * turn
+          b.vy += ((dy / d) * spd - b.vy) * turn
+        } else {
+          b.vy = Math.max(-2.05, b.vy - dt * 5.4)
+          b.vx *= Math.pow(0.15, dt)
         }
-        if (Math.random() < 0.35) {
+        if (b.age > 0.04) {
+          const spd = Math.max(0.001, Math.hypot(b.vx, b.vy))
+          const tailX = -(b.vx / spd) * 0.022
+          const tailY = -(b.vy / spd) * 0.022
           this.puffs.push({
-            x: b.x,
-            y: b.y,
-            vx: 0,
-            vy: 0.04,
-            radius: 0.011,
+            x: b.x + tailX + (Math.random() - 0.5) * 0.006,
+            y: b.y + tailY + (Math.random() - 0.5) * 0.006,
+            vx: -b.vx * 0.14 + (Math.random() - 0.5) * 0.04,
+            vy: -b.vy * 0.14 + (Math.random() - 0.5) * 0.04,
+            radius: b.age < 0.16 ? 0.018 : 0.014,
             age: 0,
-            life: 0.18,
-            accent: 0.45,
+            life: 0.28 + Math.random() * 0.14,
+            accent: b.age < 0.16 ? 0.9 : 0.55,
           })
         }
       }
 
-      const bDt = b.fromPlayer ? dt : worldDt
+      // Splitter enemy shells randomly split mid-flight into slower bullet-hell orbs!
+      if (
+        !b.fromPlayer &&
+        b.kind === 'splitter' &&
+        b.splitTimer !== undefined
+      ) {
+        b.splitTimer -= bDt
+        if (b.splitTimer <= 0 && b.y < 0.84) {
+          const splitCount = Math.min(
+            7,
+            3 + (this.stage - 1) + (Math.random() < 0.4 ? 1 : 0),
+          )
+          const childSpeed = 0.2 + Math.random() * 0.055
+          const baseAngle = Math.PI * 0.5 + (Math.random() - 0.5) * 0.35
+          const fanArc = Math.min(Math.PI * 1.65, 1.35 + splitCount * 0.24)
+          for (let i = 0; i < splitCount; i++) {
+            const frac =
+              splitCount > 1 ? i / (splitCount - 1) - 0.5 : 0
+            const ang = baseAngle + frac * fanArc
+            spawnedBullets.push({
+              x: b.x,
+              y: b.y,
+              vx: Math.cos(ang) * childSpeed,
+              vy: Math.sin(ang) * childSpeed,
+              fromPlayer: false,
+              kind: 'splitOrb',
+              pierce: 0,
+              wobblePhase: Math.random() * Math.PI * 2,
+              age: 0,
+            })
+          }
+          this.rings.push({
+            x: b.x,
+            y: b.y,
+            age: 0,
+            life: 0.26,
+            maxRadius: 0.055,
+          })
+          this.puffs.push({
+            x: b.x,
+            y: b.y,
+            vx: 0,
+            vy: 0.02,
+            radius: 0.018,
+            age: 0,
+            life: 0.22,
+            accent: 0.95,
+          })
+          vhsAudio.playClick(780)
+          continue
+        }
+      }
+
+      // Magnet Pull bonus: gently bends nearby enemy bullets away from the ship!
+      if (!b.fromPlayer && this.magnetTimer > 0) {
+        const dx = b.x - this.playerX
+        const dy = b.y - this.playerY
+        const dist = Math.hypot(dx, dy)
+        if (dist > 0.005 && dist < 0.24) {
+          const strength = (1 - dist / 0.24) * 1.65 * bDt
+          b.vx += (dx / dist) * strength
+          b.vy += (dy / dist) * strength * 0.45
+        }
+      }
+
       b.x += b.vx * bDt
       b.y += b.vy * bDt
       b.wobblePhase += bDt * 14
       if (b.y < -0.04 || b.y > 1.04 || b.x < -0.05 || b.x > 1.05) continue
 
       if (b.fromPlayer) {
+        const isRocket = b.kind === 'rocket'
         if (
           this.boss.active &&
           this.boss.deathTimer <= 0 &&
-          Math.abs(b.x - this.boss.x) < 0.095 &&
-          Math.abs(b.y - this.boss.y) < 0.058
+          Math.abs(b.x - this.boss.x) < (isRocket ? 0.105 : 0.095) &&
+          Math.abs(b.y - this.boss.y) < (isRocket ? 0.066 : 0.058)
         ) {
           this.shotsHit += 1
-          this.damageBoss(1, b.x)
-          this.spawnExplosion(b.x, b.y, 4, 0.85)
+          if (isRocket) {
+            this.damageBoss(3.5, b.x)
+            this.detonateRocket(b.x, b.y)
+          } else {
+            this.damageBoss(1, b.x)
+            this.spawnExplosion(b.x, b.y, 4, 0.85)
+          }
           continue
         }
 
         if (
           this.ufo.active &&
-          Math.abs(b.x - this.ufo.x) < 0.046 &&
-          Math.abs(b.y - this.ufo.y) < 0.028
+          Math.abs(b.x - this.ufo.x) < (isRocket ? 0.056 : 0.046) &&
+          Math.abs(b.y - this.ufo.y) < (isRocket ? 0.036 : 0.028)
         ) {
           this.shotsHit += 1
           this.ufo.active = false
@@ -2691,6 +3376,7 @@ class GalagaEngine {
           this.addScore(bonus, b.x, b.y)
           this.degaussCharge = Math.min(100, this.degaussCharge + 35)
           this.spawnExplosion(b.x, b.y, 14, 1)
+          if (isRocket) this.detonateRocket(b.x, b.y)
           this.maybeSpawnDrop(b.x, b.y, 0.6)
           emitShake(0.35, 0.3)
           vhsAudio.playGameHit(true)
@@ -2704,9 +3390,15 @@ class GalagaEngine {
         let consumed = false
         for (const e of this.enemies) {
           if (!e.alive) continue
-          if (Math.abs(b.x - e.x) < 0.03 && Math.abs(b.y - e.y) < 0.026) {
+          if (
+            Math.abs(b.x - e.x) < (isRocket ? 0.038 : 0.03) &&
+            Math.abs(b.y - e.y) < (isRocket ? 0.034 : 0.026)
+          ) {
             this.shotsHit += 1
-            this.hitEnemy(e, 1)
+            this.hitEnemy(e, isRocket ? 3 : 1)
+            if (isRocket) {
+              this.detonateRocket(b.x, b.y, e.id)
+            }
             consumed = true
             break
           }
@@ -2718,6 +3410,14 @@ class GalagaEngine {
           Math.abs(b.x - this.playerX) < hitW &&
           Math.abs(b.y - this.playerY) < 0.028
         ) {
+          if (this.invincibleTimer > 0) {
+            this.bumpCombo()
+            this.addScore(25, b.x, b.y, 'DEFLECT +25')
+            this.spawnExplosion(b.x, b.y, 6, 0.95)
+            vhsAudio.playClick(1640)
+            this.syncHud()
+            continue
+          }
           if (this.dodgeTimer > 0) {
             this.bumpCombo()
             this.addScore(25, b.x, b.y, 'GRAZE +25')
@@ -2737,7 +3437,30 @@ class GalagaEngine {
 
       survivingBullets.push(b)
     }
-    this.bullets = survivingBullets
+    this.bullets =
+      spawnedBullets.length > 0
+        ? survivingBullets.concat(spawnedBullets)
+        : survivingBullets
+  }
+
+  private detonateRocket(x: number, y: number, directEnemyId?: number) {
+    this.spawnExplosion(x, y, 14, 1)
+    this.rings.push({
+      x,
+      y,
+      age: 0,
+      life: 0.36,
+      maxRadius: 0.11,
+    })
+    emitShake(0.32, 0.24)
+    vhsAudio.playGameHit(true)
+    const blastR = 0.105
+    for (const other of this.enemies) {
+      if (!other.alive || other.id === directEnemyId) continue
+      if (Math.hypot(other.x - x, other.y - y) <= blastR) {
+        this.hitEnemy(other, 2)
+      }
+    }
   }
 
   private hitEnemy(e: Enemy, dmg: number) {
@@ -2774,9 +3497,173 @@ class GalagaEngine {
     }
   }
 
+  private applyMysteryDrop(x: number, y: number) {
+    // ~62% Bonus (7 outcomes) / ~38% Malus (4 outcomes) mystery roulette
+    const roll = Math.random()
+    if (roll < 0.09) {
+      // Bonus: Shield
+      if (!this.hasShield) {
+        this.hasShield = true
+        this.addScore(150, x, y, '? SHIELD ON')
+        this.bannerTimer = 1.35
+        this.syncHud('MYSTERY // ENERGY SHIELD')
+      } else {
+        this.addScore(300, x, y, '? +300')
+        this.bannerTimer = 1.2
+        this.syncHud('MYSTERY // +300 BONUS')
+      }
+      this.spawnExplosion(x, y, 14, 1)
+      vhsAudio.playGameStinger('wave')
+    } else if (roll < 0.18) {
+      // Bonus: Extra Life
+      if (this.lives < 5) {
+        this.lives += 1
+        this.addScore(150, x, y, '? +1 LIFE')
+        this.bannerTimer = 1.35
+        this.syncHud('MYSTERY // +1 LIFE')
+      } else {
+        this.addScore(400, x, y, '? +400')
+        this.bannerTimer = 1.2
+        this.syncHud('MYSTERY // +400 BONUS')
+      }
+      this.spawnExplosion(x, y, 14, 1)
+      vhsAudio.playGameStinger('start')
+    } else if (roll < 0.28) {
+      // Bonus: Random Weapon
+      const weapons: ReadonlyArray<Exclude<WeaponKind, 'twin'>> = [
+        'spread',
+        'beam',
+        'rocket',
+      ]
+      const chosen = weapons[Math.floor(Math.random() * weapons.length)]
+      this.weapon = chosen
+      const cap = WEAPON_AMMO[chosen]
+      this.weaponAmmo = cap
+      this.weaponMaxAmmo = cap
+      this.lastWeaponHudVal = cap
+      if (chosen === 'rocket') this.rocketShotCounter = 0
+      const label =
+        chosen === 'spread'
+          ? '? +SPREAD'
+          : chosen === 'beam'
+            ? '? +BEAM'
+            : '? +ROCKET'
+      this.addScore(100, x, y, label)
+      this.spawnExplosion(x, y, 14, 1)
+      vhsAudio.playGameStinger('wave')
+      this.bannerTimer = 1.35
+      this.syncHud(`MYSTERY // ${chosen.toUpperCase()} POD`)
+    } else if (roll < 0.37) {
+      // Bonus: Short Overdrive Invincibility (ram enemies & deflect bullets!)
+      this.invincibleTimer = 6.0
+      this.lastInvincibleHudSec = 6
+      this.addScore(150, x, y, '? INVINCIBLE')
+      this.spawnExplosion(x, y, 16, 1)
+      this.rings.push({ x, y, age: 0, life: 0.5, maxRadius: 0.16 })
+      vhsAudio.playGameStinger('start')
+      this.bannerTimer = 1.45
+      this.syncHud('MYSTERY // INVINCIBLE 06S')
+    } else if (roll < 0.44) {
+      // Bonus: Instant Full Degauss Charge
+      this.degaussCharge = 100
+      this.addScore(150, x, y, '? DEGAUSS FULL')
+      this.spawnExplosion(x, y, 14, 1)
+      vhsAudio.playDegauss()
+      this.bannerTimer = 1.35
+      this.syncHud('MYSTERY // DEGAUSS CHARGED')
+    } else if (roll < 0.53) {
+      // Bonus: Magnet Pull (pulls drops in & bends enemy bullets away)
+      this.magnetTimer = 6.5
+      this.lastMagnetHudSec = 7
+      this.addScore(150, x, y, '? MAGNET FIELD')
+      this.spawnExplosion(x, y, 14, 1)
+      this.rings.push({ x, y, age: 0, life: 0.45, maxRadius: 0.15 })
+      vhsAudio.playGameStinger('wave')
+      this.bannerTimer = 1.4
+      this.syncHud('MYSTERY // MAGNET FIELD')
+    } else if (roll < 0.62) {
+      // Bonus: Overclock Fire (2x fire rate!)
+      this.overclockTimer = 6.0
+      this.lastOverclockHudSec = 6
+      this.addScore(150, x, y, '? OVERCLOCK 2×')
+      this.spawnExplosion(x, y, 14, 1)
+      vhsAudio.playGameStinger('start')
+      this.bannerTimer = 1.4
+      this.syncHud('MYSTERY // OVERCLOCK 2× FIRE')
+    } else if (roll < 0.72) {
+      // Malus: Inverted Controls (6s)
+      this.invertTimer = 6.0
+      this.lastInvertHudSec = 6
+      this.spawnPopup(x, y, '? INVERTED', true)
+      this.spawnExplosion(x, y, 12, 1)
+      vhsAudio.playGamePlayerHit()
+      emitShake(0.45, 0.35)
+      window.dispatchEvent(
+        new CustomEvent('vhs:burst', { detail: { strength: 0.55 } }),
+      )
+      this.bannerTimer = 1.5
+      this.syncHud('MALUS // CONTROLS INVERTED')
+    } else if (roll < 0.82) {
+      // Malus: Rapid CRT Raster Scramble (6s, restores original raster after)
+      if (this.savedRasterIndex === null) {
+        this.savedRasterIndex = desktopStore.state.rasterIndex
+      }
+      this.rasterChaosTimer = 6.0
+      this.lastRasterChaosHudSec = 6
+      this.rasterSwapCooldown = 0
+      this.spawnPopup(x, y, '? RASTER GLITCH', true)
+      this.spawnExplosion(x, y, 12, 1)
+      vhsAudio.playDegauss()
+      emitShake(0.45, 0.35)
+      window.dispatchEvent(
+        new CustomEvent('vhs:burst', { detail: { strength: 0.65 } }),
+      )
+      this.bannerTimer = 1.5
+      this.syncHud('MALUS // RASTER SCRAMBLE')
+    } else if (roll < 0.91) {
+      // Malus: Tape Fast-Forward (5.5s, 1.55x world speed!)
+      this.slowTimer = 0
+      this.lastSlowHudSec = 0
+      vhsAudio.setGameSlow(false)
+      this.fastTimer = 5.5
+      this.lastFastHudSec = 6
+      this.spawnPopup(x, y, '? FAST-FORWARD', true)
+      this.spawnExplosion(x, y, 12, 1)
+      vhsAudio.playGamePlayerHit()
+      emitShake(0.4, 0.3)
+      window.dispatchEvent(
+        new CustomEvent('vhs:burst', { detail: { strength: 0.5 } }),
+      )
+      this.bannerTimer = 1.5
+      this.syncHud('MALUS // TAPE FAST-FORWARD')
+    } else {
+      // Malus: Signal Blackout (4.5s spotlight around ship!)
+      this.blackoutTimer = 4.5
+      this.lastBlackoutHudSec = 5
+      this.spawnPopup(x, y, '? BLACKOUT', true)
+      this.spawnExplosion(x, y, 12, 1)
+      vhsAudio.playGamePlayerHit()
+      emitShake(0.45, 0.35)
+      window.dispatchEvent(
+        new CustomEvent('vhs:burst', { detail: { strength: 0.6 } }),
+      )
+      this.bannerTimer = 1.5
+      this.syncHud('MALUS // SIGNAL BLACKOUT')
+    }
+  }
+
   private triggerGameOver() {
     vhsAudio.setGameBeam(false)
     vhsAudio.setGameSlow(false)
+    this.invincibleTimer = 0
+    this.invertTimer = 0
+    this.fastTimer = 0
+    this.blackoutTimer = 0
+    this.magnetTimer = 0
+    this.overclockTimer = 0
+    this.pointerActive = false
+    this.activePointerId = null
+    this.restoreRasterIfScrambled()
     this.syncHud(null)
     vhsAudio.playGameStinger('gameover')
     setGameOverMode()
@@ -2869,23 +3756,37 @@ class GalagaEngine {
     const toY = (ny: number) => ny * height
     const unit = Math.min(playW, height)
 
-    // 0. Starlight points during normal flight, stretching into tapered trails on hyper-speed warp
-    const dotSize = Math.max(1.5, Math.min(width, height) * 0.0032)
+    // 0. 3-layer parallax starfield: far stars are smaller & dimmer, near stars sweep faster with ship motion
+    const baseDotSize = Math.max(1.5, Math.min(width, height) * 0.0031)
+    const camShiftX = mode === 'playing' ? (this.playerX - 0.5) * 0.14 : 0
+    const camShiftY = mode === 'playing' ? (this.playerY - 0.78) * 0.08 : 0
     for (const s of this.stars) {
-      const sx = s.x * width
-      const sy = s.y * height
-      const twinkle = 0.72 + 0.28 * Math.sin(nowMs * 0.005 + s.x * 40)
-      const alpha = s.bright * twinkle * 0.72
-      const rCol = Math.round(s.bright * 185)
-      const gCol = Math.round(s.bright * 215)
+      const depthSq = s.depth * s.depth
+      const pxNorm = (((s.x - camShiftX * depthSq) % 1) + 1) % 1
+      const pyNorm = (((s.y - camShiftY * depthSq) % 1.1) + 1.1) % 1.1 - 0.05
+      const sx = pxNorm * width
+      const sy = pyNorm * height
+      const dotSize = Math.max(1, baseDotSize * s.size)
+      const twinkle =
+        0.74 + 0.26 * Math.sin(nowMs * (0.0025 + s.depth * 0.004) + s.phase)
+      // Farthest stars fade to soft low opacity; near stars stay bright and crisp
+      const depthOpacity = 0.22 + depthSq * 0.78
+      const alpha = s.bright * depthOpacity * twinkle * 0.85
+      const rCol = Math.round(s.bright * (110 + s.depth * 135))
+      const gCol = Math.round(s.bright * (135 + s.depth * 120))
 
       if (this.warpTrail > 0.04) {
-        const trailLen = dotSize + s.len * height * 5.2 * this.warpTrail
+        const trailLen = dotSize + s.len * height * 5.6 * this.warpTrail
         const grad = ctx.createLinearGradient(sx, sy - trailLen, sx, sy)
         grad.addColorStop(0, 'rgba(0, 0, 0, 0)')
         grad.addColorStop(1, `rgba(${rCol}, ${gCol}, 0, ${alpha})`)
         ctx.fillStyle = grad
-        ctx.fillRect(sx - dotSize * 0.45, sy - trailLen, dotSize * 0.9, trailLen)
+        ctx.fillRect(
+          sx - dotSize * 0.45,
+          sy - trailLen,
+          dotSize * 0.9,
+          trailLen,
+        )
       }
 
       ctx.fillStyle = `rgba(${rCol}, ${gCol}, 0, ${alpha})`
@@ -3005,9 +3906,11 @@ class GalagaEngine {
       const pair =
         e.kind === 'commander'
           ? SPRITE_COMMANDER
-          : e.kind === 'butterfly'
-            ? SPRITE_BUTTERFLY
-            : SPRITE_BEE
+          : e.kind === 'splitter'
+            ? SPRITE_SPLITTER
+            : e.kind === 'butterfly'
+              ? SPRITE_BUTTERFLY
+              : SPRITE_BEE
       const isDiving = e.state === 'diving'
       const damaged = e.hp < e.maxHp
       // Keep mob glow & B-channel restrained so silhouettes stay razor-crisp without red/blue RGB bleed
@@ -3016,9 +3919,11 @@ class GalagaEngine {
           ? 0.65
           : isDiving || e.state === 'bonus'
             ? 0.42
-            : damaged || e.kind === 'commander'
-              ? 0.28
-              : 0.06
+            : e.kind === 'splitter'
+              ? 0.36
+              : damaged || e.kind === 'commander'
+                ? 0.28
+                : 0.06
       this.drawBitmap(
         ctx,
         pair[this.animFrame],
@@ -3026,7 +3931,7 @@ class GalagaEngine {
         toY(e.y),
         pxSize,
         0.98,
-        isDiving ? 0.24 : 0.14,
+        isDiving ? 0.24 : e.kind === 'splitter' ? 0.2 : 0.14,
         accent,
         1,
       )
@@ -3120,8 +4025,30 @@ class GalagaEngine {
           0.6,
           1,
         )
+      } else if (drop.kind === 'mystery') {
+        // Mystery Bonus/Malus: pulsing rotating diamond frame with "?" emblem
+        const r = pxSize * 6.5
+        ctx.save()
+        ctx.translate(dx, dy)
+        ctx.rotate(Math.PI * 0.25 + Math.sin(drop.phase * 1.4) * 0.14)
+        ctx.strokeStyle = `rgba(255, 220, 255, ${0.95 * strobe})`
+        ctx.lineWidth = Math.max(1.6, pxSize * 0.55)
+        ctx.strokeRect(-r * 0.72, -r * 0.72, r * 1.44, r * 1.44)
+        ctx.restore()
+
+        this.drawBitmap(
+          ctx,
+          SPRITE_PICKUP_MYSTERY,
+          dx,
+          dy,
+          pxSize * 1.08,
+          1.0,
+          0.65 * strobe,
+          0.92,
+          0.7 + 0.3 * strobe,
+        )
       } else {
-        // Weapon / Wingman: crisp arcade corner-bracket crate [ S ] / [ B ] / [ H ] / [ 2x ]
+        // Weapon / Wingman: crisp arcade corner-bracket crate [ S ] / [ B ] / [ R ] / [ 2x ]
         const half = pxSize * 5.6
         const tick = pxSize * 2.4
         ctx.strokeStyle = `rgba(255, 255, 255, ${0.95 * strobe})`
@@ -3146,7 +4073,7 @@ class GalagaEngine {
               ? SPRITE_PICKUP_SPREAD
               : drop.kind === 'beam'
                 ? SPRITE_PICKUP_BEAM
-                : SPRITE_PICKUP_HOMING
+                : SPRITE_PICKUP_ROCKET
         this.drawBitmap(
           ctx,
           sprite,
@@ -3301,9 +4228,117 @@ class GalagaEngine {
         ctx.ellipse(sx, sy, shieldRx, shieldRy, 0, 0, Math.PI * 2)
         ctx.stroke()
       }
+
+      // Overdrive Invincibility pulsing double aura around player starfighter(s)
+      if (this.invincibleTimer > 0) {
+        const sx = toX(this.playerX)
+        const sy = py
+        const fastPulse = 0.72 + 0.28 * Math.sin(nowMs * 0.028)
+        const invRx = (this.dualFighter ? pxSize * 18.5 : pxSize * 11.2) * (0.94 + 0.08 * fastPulse)
+        const invRy = pxSize * 9.6 * (0.94 + 0.08 * fastPulse)
+
+        ctx.save()
+        ctx.translate(sx, sy)
+        ctx.strokeStyle = `rgba(255, 255, 200, ${0.92 * fastPulse})`
+        ctx.lineWidth = Math.max(2, pxSize * 0.65)
+        ctx.setLineDash([pxSize * 3.2, pxSize * 2.0])
+        ctx.beginPath()
+        ctx.ellipse(0, 0, invRx, invRy, 0, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.setLineDash([])
+        ctx.restore()
+      }
+
+      // Magnet Pull rotating field arc around player starfighter(s)
+      if (this.magnetTimer > 0) {
+        const sx = toX(this.playerX)
+        const sy = py
+        const magR = (this.dualFighter ? pxSize * 20 : pxSize * 14) + Math.sin(nowMs * 0.012) * pxSize * 1.5
+        ctx.save()
+        ctx.translate(sx, sy)
+        ctx.rotate(nowMs * 0.004)
+        ctx.strokeStyle = 'rgba(130, 235, 255, 0.68)'
+        ctx.lineWidth = Math.max(1.4, pxSize * 0.45)
+        ctx.beginPath()
+        ctx.arc(0, 0, magR, 0, Math.PI * 0.65)
+        ctx.stroke()
+        ctx.beginPath()
+        ctx.arc(0, 0, magR, Math.PI, Math.PI * 1.65)
+        ctx.stroke()
+        ctx.restore()
+      }
+
+      // Diegetic inverted-controls flicker chevrons beside the ship while INVERT malus is active
+      if (this.invertTimer > 0 && Math.floor(nowMs / 110) % 2 === 0) {
+        const sx = toX(this.playerX)
+        const sy = py
+        const off = this.dualFighter ? pxSize * 17 : pxSize * 10.5
+        const ch = pxSize * 2.8
+        ctx.strokeStyle = 'rgba(255, 110, 255, 0.85)'
+        ctx.lineWidth = Math.max(1.4, pxSize * 0.45)
+        ctx.beginPath()
+        // Left outward chevron
+        ctx.moveTo(sx - off, sy - ch)
+        ctx.lineTo(sx - off - ch, sy)
+        ctx.lineTo(sx - off, sy + ch)
+        // Right outward chevron
+        ctx.moveTo(sx + off, sy - ch)
+        ctx.lineTo(sx + off + ch, sy)
+        ctx.lineTo(sx + off, sy + ch)
+        ctx.stroke()
+      }
     }
 
-    // 6. Bullets
+    // 6. Bullets (+ 4-corner lock-on aim reticles for launched rockets)
+    for (const b of this.bullets) {
+      if (!b.fromPlayer || b.kind !== 'rocket') continue
+      let tx: number | null = null
+      let ty: number | null = null
+      let baseHalf = pxSize * 7.6
+      if (b.targetEnemyId !== undefined) {
+        const locked = this.enemies.find(
+          (e) => e.id === b.targetEnemyId && e.alive,
+        )
+        if (locked) {
+          tx = toX(locked.x)
+          ty = toY(locked.y)
+        }
+      } else if (b.targetBoss && this.boss.active && this.boss.deathTimer <= 0) {
+        tx = toX(this.boss.x)
+        ty = toY(this.boss.y)
+        baseHalf = pxSize * 16.5
+      }
+      if (tx === null || ty === null) continue
+
+      // Snaps tightly inward around the mob right as the rocket launches
+      const snap = 1 - Math.min(1, b.age / 0.18)
+      const pulse = 1 + 0.06 * Math.sin(nowMs * 0.024 + b.wobblePhase)
+      const half = baseHalf * (1 + snap * 0.65) * pulse
+      const arm = Math.max(4, half * 0.36)
+      const reticleAlpha = 0.78 + 0.22 * Math.sin(nowMs * 0.035)
+
+      ctx.strokeStyle = `rgba(255, 190, 255, ${reticleAlpha})`
+      ctx.lineWidth = Math.max(1.5, pxSize * 0.52)
+      ctx.beginPath()
+      // Top-left corner
+      ctx.moveTo(tx - half, ty - half + arm)
+      ctx.lineTo(tx - half, ty - half)
+      ctx.lineTo(tx - half + arm, ty - half)
+      // Top-right corner
+      ctx.moveTo(tx + half - arm, ty - half)
+      ctx.lineTo(tx + half, ty - half)
+      ctx.lineTo(tx + half, ty - half + arm)
+      // Bottom-right corner
+      ctx.moveTo(tx + half, ty + half - arm)
+      ctx.lineTo(tx + half, ty + half)
+      ctx.lineTo(tx + half - arm, ty + half)
+      // Bottom-left corner
+      ctx.moveTo(tx - half + arm, ty + half)
+      ctx.lineTo(tx - half, ty + half)
+      ctx.lineTo(tx - half, ty + half - arm)
+      ctx.stroke()
+    }
+
     const needleW = Math.max(2.4, unit * 0.0048)
     const needleH = Math.max(14, unit * 0.036)
     const orbR = Math.max(4.5, unit * 0.0115)
@@ -3313,30 +4348,147 @@ class GalagaEngine {
       const y = toY(b.y)
 
       if (b.fromPlayer) {
-        const tailGrad = ctx.createLinearGradient(
-          x,
-          y - needleH * 0.5,
-          x,
-          y + needleH * 1.15,
-        )
-        tailGrad.addColorStop(0, 'rgba(255, 220, 0, 1)')
-        tailGrad.addColorStop(0.45, 'rgba(255, 190, 0, 0.85)')
-        tailGrad.addColorStop(1, 'rgba(0, 180, 0, 0)')
-        ctx.fillStyle = tailGrad
-        ctx.fillRect(
-          x - needleW * 0.5,
-          y - needleH * 0.5,
-          needleW,
-          needleH * 1.65,
-        )
+        if (b.kind === 'rocket') {
+          // Animated heavy rocket rotated along its flight vector toward the locked mob
+          const ignited = b.age >= 0.09
+          const spd = Math.hypot(b.vx, b.vy)
+          const speedRatio = Math.min(1, Math.max(0.25, spd / 1.65))
+          const flicker = 0.78 + 0.28 * Math.sin(nowMs * 0.085 + b.wobblePhase)
+          const flameLen =
+            pxSize * (ignited ? 11.5 * speedRatio : 4.2) * flicker
+          const flameW = pxSize * (ignited ? 3.2 : 2.0)
+          const angle = Math.atan2(b.vx, -b.vy)
 
-        ctx.fillStyle = 'rgb(255, 255, 0)'
-        ctx.fillRect(
-          x - needleW * 0.75,
-          y - needleH * 0.55,
-          needleW * 1.5,
-          needleW * 1.8,
-        )
+          ctx.save()
+          ctx.translate(x, y)
+          ctx.rotate(angle)
+
+          // Booster exhaust halo (illuminates surrounding Bayer clouds)
+          const haloR = pxSize * (ignited ? 11.5 : 6.5)
+          const haloGrad = ctx.createRadialGradient(
+            0,
+            pxSize * 4.5,
+            1,
+            0,
+            pxSize * 4.5,
+            haloR,
+          )
+          haloGrad.addColorStop(
+            0,
+            `rgba(255, ${ignited ? 255 : 180}, 190, ${ignited ? 0.92 : 0.6})`,
+          )
+          haloGrad.addColorStop(1, 'rgba(0, 0, 0, 0)')
+          ctx.fillStyle = haloGrad
+          ctx.beginPath()
+          ctx.arc(0, pxSize * 4.5, haloR, 0, Math.PI * 2)
+          ctx.fill()
+
+          // Tapered flickering thruster flame plume
+          const flameGrad = ctx.createLinearGradient(
+            0,
+            pxSize * 3.8,
+            0,
+            pxSize * 3.8 + flameLen,
+          )
+          flameGrad.addColorStop(0, 'rgba(255, 255, 220, 1)')
+          flameGrad.addColorStop(0.45, 'rgba(255, 195, 120, 0.9)')
+          flameGrad.addColorStop(1, 'rgba(0, 140, 0, 0)')
+          ctx.fillStyle = flameGrad
+          ctx.beginPath()
+          ctx.moveTo(-flameW * 0.6, pxSize * 3.8)
+          ctx.lineTo(flameW * 0.6, pxSize * 3.8)
+          ctx.lineTo(
+            Math.sin(nowMs * 0.12 + b.wobblePhase) * pxSize * 0.9,
+            pxSize * 3.8 + flameLen,
+          )
+          ctx.closePath()
+          ctx.fill()
+
+          // Crisp pixel-art rocket hull
+          this.drawBitmap(
+            ctx,
+            SPRITE_ROCKET,
+            0,
+            0,
+            pxSize * 0.95,
+            1.0,
+            0.55,
+            0.78,
+            1,
+          )
+          ctx.restore()
+        } else {
+          const tailGrad = ctx.createLinearGradient(
+            x,
+            y - needleH * 0.5,
+            x,
+            y + needleH * 1.15,
+          )
+          tailGrad.addColorStop(0, 'rgba(255, 220, 0, 1)')
+          tailGrad.addColorStop(0.45, 'rgba(255, 190, 0, 0.85)')
+          tailGrad.addColorStop(1, 'rgba(0, 180, 0, 0)')
+          ctx.fillStyle = tailGrad
+          ctx.fillRect(
+            x - needleW * 0.5,
+            y - needleH * 0.5,
+            needleW,
+            needleH * 1.65,
+          )
+
+          ctx.fillStyle = 'rgb(255, 255, 0)'
+          ctx.fillRect(
+            x - needleW * 0.75,
+            y - needleH * 0.55,
+            needleW * 1.5,
+            needleW * 1.8,
+          )
+        }
+      } else if (b.kind === 'splitter') {
+        // Chunky pulsing splitter shell with warning ring (telegraphs upcoming split!)
+        const pulse = 0.88 + 0.24 * Math.sin(b.wobblePhase * 1.4)
+        const r = orbR * 1.38 * pulse
+
+        const glowGrad = ctx.createRadialGradient(x, y, 1, x, y, r * 2.4)
+        glowGrad.addColorStop(0, 'rgba(180, 210, 255, 0.95)')
+        glowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)')
+        ctx.fillStyle = glowGrad
+        ctx.beginPath()
+        ctx.arc(x, y, r * 2.4, 0, Math.PI * 2)
+        ctx.fill()
+
+        ctx.strokeStyle = 'rgba(255, 220, 255, 0.82)'
+        ctx.lineWidth = Math.max(1.3, pxSize * 0.42)
+        ctx.beginPath()
+        ctx.arc(x, y, r * 1.35, 0, Math.PI * 2)
+        ctx.stroke()
+
+        ctx.save()
+        ctx.translate(x, y)
+        ctx.rotate(-b.wobblePhase * 0.3)
+        ctx.fillStyle = 'rgb(255, 150, 255)'
+        ctx.beginPath()
+        ctx.moveTo(0, -r)
+        ctx.lineTo(r, 0)
+        ctx.lineTo(0, r)
+        ctx.lineTo(-r, 0)
+        ctx.closePath()
+        ctx.fill()
+        ctx.restore()
+      } else if (b.kind === 'splitOrb') {
+        // Compact, high-contrast slow danmaku pellets (easy to read gaps in bullet-hell patterns)
+        const r = orbR * 0.78
+        const glowGrad = ctx.createRadialGradient(x, y, 0.5, x, y, r * 2.1)
+        glowGrad.addColorStop(0, 'rgba(140, 175, 255, 0.85)')
+        glowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)')
+        ctx.fillStyle = glowGrad
+        ctx.beginPath()
+        ctx.arc(x, y, r * 2.1, 0, Math.PI * 2)
+        ctx.fill()
+
+        ctx.fillStyle = 'rgb(255, 110, 255)'
+        ctx.beginPath()
+        ctx.arc(x, y, r, 0, Math.PI * 2)
+        ctx.fill()
       } else {
         const pulse = 0.85 + 0.2 * Math.sin(b.wobblePhase)
         const r = orbR * pulse
