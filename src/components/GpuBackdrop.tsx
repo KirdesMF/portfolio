@@ -11,8 +11,14 @@ import {
   subscribeGpuTextDirty,
   updateAnimatedPosterGlyphs,
 } from '../lib/gpu-text-layer'
+import { LAB_EXPERIMENTS } from '../lib/lab-registry'
+import {
+  EXIT_DURATION_MS,
+  routeTransitionStore,
+} from '../lib/route-transition'
 import { vhsAudio } from '../lib/vhs-audio'
 import { publishMagnetCharge, readVhsSignal } from '../lib/vhs-signal'
+import { getLocale } from '../paraglide/runtime.js'
 
 const TARGET_FPS = 30
 const FRAME_MS = 1000 / TARGET_FPS
@@ -30,6 +36,7 @@ const BackdropUniforms = d.struct({
   velFold: d.vec4f, // foldDirX, foldDirY, foldEnergy (0..1), tiltEnergy (0..1)
   bgColor: d.vec4f, // r, g, b, 0
   labState: d.vec4f, // active (0..1), scrollPos, scrollVel, enterProgress (0..1)
+  labZoom: d.vec4f, // zoomProgress (0..1), originX (0..1), originY (0..1), mediaCount
 })
 
 const SHADER_WGSL = /* wgsl */ `
@@ -46,6 +53,7 @@ struct BackdropUniforms {
   velFold: vec4f,
   bgColor: vec4f,
   labState: vec4f,
+  labZoom: vec4f,
 };
 
 @group(0) @binding(0) var<uniform> u: BackdropUniforms;
@@ -53,6 +61,7 @@ struct BackdropUniforms {
 @group(0) @binding(2) var bgSamp: sampler;
 @group(0) @binding(3) var textTex: texture_2d<f32>;
 @group(0) @binding(4) var textSamp: sampler;
+@group(0) @binding(5) var labAtlasTex: texture_2d<f32>;
 
 struct VertexOut {
   @builtin(position) pos: vec4f,
@@ -1049,12 +1058,18 @@ fn fsComposite(in: VertexOut) -> @location(0) vec4f {
     }
   }
 
-  // Optical CRT glass 3-row staggered card grid on /lab (refract live bgTex smoke directly!)
+  // Optical CRT 3-row staggered card grid on /lab (with video preview atlas & click-to-zoom)
   let labActive = u.labState.x;
   if (labActive > 0.005) {
     let scrollPos = u.labState.y;
     let scrollVel = clamp(u.labState.z, -3.0, 3.0);
     let enterProg = u.labState.w;
+    let exitProg = clamp(u.labZoom.x, 0.0, 1.0);
+    let exitEase = exitProg * exitProg * exitProg;
+    // Fully clears cards by exitProg = 0.82, leaving a clean empty beat before the new route cuts in
+    let exitClear = 1.0 - smoothstep(0.12, 0.82, exitProg);
+    let exitDither = step(bayer4(ditherPix), exitClear);
+    let exitFade = exitClear * select(1.0, exitDither, exitProg > 0.05);
 
     // CRT tube barrel bend (bends top row up & bottom row down) + thick glass bezel pinch on left/right edges
     let n = (in.uv - vec2f(0.5, 0.5)) * 2.0;
@@ -1064,8 +1079,19 @@ fn fsComposite(in: VertexOut) -> @location(0) vec4f {
     let crtX = n.x * (1.0 + 0.16 * r2 + bezelPinch * 0.42);
     let crtY = n.y * (1.0 + 0.36 * n.x * n.x + 0.16 * n.y * n.y + bezelPinch * 0.24);
 
+    // VHS channel-switch horizontal slice tear during exit
+    var exitTear = 0.0;
+    if (exitProg > 0.01) {
+      let eStrip = floor(ditherPix.y / 3.0);
+      let eTick = floor(time * 32.0);
+      let eRand = hash21(vec2f(eStrip, eTick));
+      if (eRand > 0.38) {
+        exitTear = (hash21(vec2f(eStrip + 19.3, eTick)) - 0.5) * 0.22 * exitProg;
+      }
+    }
+
     var lp =
-      vec2f(crtX * 0.5 * aspect + tearX + crtWarp.x, crtY * 0.5 + crtWarp.y) +
+      vec2f(crtX * 0.5 * aspect + tearX + exitTear + crtWarp.x, crtY * 0.5 + crtWarp.y) +
       vec2f(boilUv.x * aspect, boilUv.y);
     // Subtle proximity liquid refraction (matches About)
     let labProx = exp(-cursorDist * cursorDist * 11.0) * (0.22 + wakeFalloff * 0.78) * u.cursor.z;
@@ -1096,12 +1122,14 @@ fn fsComposite(in: VertexOut) -> @location(0) vec4f {
       let shadowOffset = vec2f(0.006, 0.011);
       let aa = 1.6 / max(res.y, 1.0);
       let shadowStrength = mix(0.24, 0.09, isLight);
-      let bezelFade = (1.0 - smoothstep(0.68, 1.0, abs(n.x))) * labActive;
+      let bezelFade = (1.0 - smoothstep(0.68, 1.0, abs(n.x))) * labActive * exitFade;
 
       var cardMask = 0.0;
       var shadowAlpha = 0.0;
       var hitDist = 1.0;
       var hitHover = 0.0;
+      var hitLocal = vec2f(0.0, 0.0);
+      var hitMediaIdx = -1;
 
       for (var r = -1; r <= 1; r++) {
         let fr = f32(r);
@@ -1120,7 +1148,7 @@ fn fsComposite(in: VertexOut) -> @location(0) vec4f {
         let rowDelay = f32(r + 1) * 0.12;
         let rowT = clamp((enterProg - rowDelay) / 0.76, 0.0, 1.0);
         let ease = 1.0 - pow(1.0 - rowT, 4.0);
-        let enterOffset = (1.0 - ease) * dir * 2.15;
+        let enterOffset = (1.0 - ease) * dir * 2.15 - exitEase * dir * 1.65;
         let rowAlpha = smoothstep(0.0, 0.22, rowT);
 
         let worldX = lp.x - dir * scrollPos * rowSpeed * strideX + stagger * strideX + enterOffset;
@@ -1138,7 +1166,8 @@ fn fsComposite(in: VertexOut) -> @location(0) vec4f {
           abs(slotIdx - curSlotIdx) < 0.5 &&
             abs(curLocalX) < halfSize.x &&
             abs(curLocalY) < halfSize.y &&
-            u.cursor.z > 0.01
+            u.cursor.z > 0.01 &&
+            exitProg < 0.01
         );
 
         let hoverLift = isHovered * smoothstep(0.0, 0.4, u.cursor.z);
@@ -1150,6 +1179,10 @@ fn fsComposite(in: VertexOut) -> @location(0) vec4f {
           cardMask = cMask;
           hitDist = dCard;
           hitHover = hoverLift;
+          hitLocal = scaledLocal;
+          let rawId = i32(slotIdx) + (r + 1) * 2;
+          let modId = ((rawId % 6) + 6) % 6;
+          hitMediaIdx = select(-1, modId, modId < i32(u.labZoom.w));
         }
 
         let dShadow = sdRoundedBox(scaledLocal - shadowOffset, halfSize, cornerR);
@@ -1161,24 +1194,38 @@ fn fsComposite(in: VertexOut) -> @location(0) vec4f {
       shadowAlpha *= bezelFade;
 
       if (cardMask > 0.002 || shadowAlpha > 0.002) {
-        // Subtle drop shadow underneath glass card
         let shadowCol = mix(vec3f(0.0, 0.0, 0.0), u.fgColor.rgb * 0.22, isLight);
         let bgWithShadowA = shadowAlpha + bg.a * (1.0 - shadowAlpha);
         let bgWithShadowRgb = shadowCol * shadowAlpha + bg.rgb * (1.0 - shadowAlpha);
 
         if (cardMask > 0.002) {
-          // Clean theme-matched matte card surface + subtle 1px main-color hairline border + CRT scanline
+          // Clean theme-matched matte card surface + optional video atlas preview + 1px hairline border
           let scanline = 0.94 + 0.06 * sin(in.uv.y * res.y * 1.5);
           let darkCard = mix(u.bgColor.rgb, u.fgColor.rgb, 0.09 + hitHover * 0.03);
           let lightCard = mix(u.bgColor.rgb, u.fgColor.rgb, 0.085 + hitHover * 0.03);
           let bezelDarken = 1.0 - bezelPinch * mix(0.45, 0.16, isLight);
-          var cardCol = mix(darkCard, lightCard, isLight) * scanline * bezelDarken;
+          var cardCol = mix(darkCard, lightCard, isLight);
+
+          if (hitMediaIdx >= 0) {
+            let localUv = clamp(
+              vec2f(hitLocal.x / cardW + 0.5, hitLocal.y / cardH + 0.5),
+              vec2f(0.008, 0.008),
+              vec2f(0.992, 0.992)
+            );
+            let tileCol = f32(hitMediaIdx % 4);
+            let tileRow = f32(hitMediaIdx / 4);
+            let atlasUv = vec2f((tileCol + localUv.x) / 4.0, (tileRow + localUv.y) / 2.0);
+            let media = textureSampleLevel(labAtlasTex, textSamp, atlasUv, 0.0);
+            cardCol = mix(cardCol, media.rgb, media.a);
+          }
+
+          cardCol = cardCol * scanline * bezelDarken;
           let borderPx = 1.15 / max(res.y, 1.0);
           let borderMask = smoothstep(-borderPx - aa, -borderPx + aa, hitDist);
           cardCol = mix(
             cardCol,
             u.fgColor.rgb * bezelDarken,
-            borderMask * (mix(0.18, 0.16, isLight) + hitHover * 0.14)
+            borderMask * (mix(0.18, 0.16, isLight) + hitHover * 0.16)
           );
 
           // Subtle phosphor purity shimmer on magnet/degauss
@@ -1237,14 +1284,19 @@ export function GpuBackdrop({
   showArtifact = true,
   showLabGrid = false,
   routeKey = '',
+  onLabOpen,
 }: {
   showArtifact?: boolean
   showLabGrid?: boolean
   routeKey?: string
+  onLabOpen?: (slug: string) => void
 } = {}) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const labLinkRef = useRef<HTMLAnchorElement>(null)
   const showArtifactRef = useRef(showArtifact)
   const showLabGridRef = useRef(showLabGrid)
+  const onLabOpenRef = useRef(onLabOpen)
+  onLabOpenRef.current = onLabOpen
 
   useEffect(() => {
     showArtifactRef.current = showArtifact
@@ -1339,6 +1391,94 @@ export function GpuBackdrop({
         let textDirty = true
         let dpr = Math.min(window.devicePixelRatio || 1, 1.5)
 
+        // 4x2 WebGPU texture atlas (640x360 per tile) for /lab card video & poster previews
+        const LAB_TILE_W = 640
+        const LAB_TILE_H = 360
+        const labAtlasTexture = device.createTexture({
+          size: [LAB_TILE_W * 4, LAB_TILE_H * 2, 1],
+          format: 'rgba8unorm',
+          usage:
+            GPUTextureUsage.TEXTURE_BINDING |
+            GPUTextureUsage.COPY_DST |
+            GPUTextureUsage.RENDER_ATTACHMENT,
+        })
+        const labAtlasView = labAtlasTexture.createView()
+
+        interface LabMediaSlot {
+          index: number
+          video: HTMLVideoElement
+          ready: boolean
+        }
+        let labMediaInit = false
+        let labMediaSlots: Array<LabMediaSlot> = []
+        let lastLabVideoUpload = 0
+
+        const initLabMedia = () => {
+          if (labMediaInit || disposed) return
+          labMediaInit = true
+          labMediaSlots = LAB_EXPERIMENTS.slice(0, 8).map((exp, idx) => {
+            const tileX = (idx % 4) * LAB_TILE_W
+            const tileY = Math.floor(idx / 4) * LAB_TILE_H
+
+            // Load instant WebP poster into tile first
+            void fetch(exp.posterUrl)
+              .then((res) => (res.ok ? res.blob() : null))
+              .then((blob) => (blob ? createImageBitmap(blob) : null))
+              .then((bmp) => {
+                if (!bmp || disposed) {
+                  bmp?.close()
+                  return
+                }
+                const w = Math.min(LAB_TILE_W, bmp.width)
+                const h = Math.min(LAB_TILE_H, bmp.height)
+                device.queue.copyExternalImageToTexture(
+                  { source: bmp },
+                  { texture: labAtlasTexture, origin: [tileX, tileY, 0] },
+                  [w, h],
+                )
+                bmp.close()
+              })
+              .catch(() => {})
+
+            const video = document.createElement('video')
+            video.crossOrigin = 'anonymous'
+            video.src = exp.videoUrl
+            video.muted = true
+            video.loop = true
+            video.playsInline = true
+            video.preload = 'auto'
+            const slot: LabMediaSlot = { index: idx, video, ready: false }
+            video.addEventListener('canplay', () => {
+              slot.ready = true
+              if (showLabGridRef.current && !paused) {
+                void video.play().catch(() => {})
+              }
+            })
+            return slot
+          })
+        }
+
+        const syncLabVideoPlayback = () => {
+          if (!labMediaInit) {
+            if (showLabGridRef.current) initLabMedia()
+            else return
+          }
+          const shouldPlay =
+            showLabGridRef.current &&
+            !paused &&
+            !reducedMotion.matches &&
+            !document.hidden
+          for (const slot of labMediaSlots) {
+            if (shouldPlay) {
+              if (slot.video.paused) {
+                void slot.video.play().catch(() => {})
+              }
+            } else if (!slot.video.paused) {
+              slot.video.pause()
+            }
+          }
+        }
+
         const ensureRenderTargets = (
           texW: number,
           texH: number,
@@ -1385,6 +1525,7 @@ export function GpuBackdrop({
               { binding: 2, resource: bgSampler },
               { binding: 3, resource: textTexture!.createView() },
               { binding: 4, resource: textSampler },
+              { binding: 5, resource: labAtlasView },
             ],
           })
         }
@@ -1475,6 +1616,7 @@ export function GpuBackdrop({
         let labDragLastTime = 0
         let labDragThrowVel = 0
         let labLastClickStep = 0
+        let labExitProgress = 0
 
         const readZoom = () => {
           if (width < 640) return 0.4
@@ -1546,7 +1688,34 @@ export function GpuBackdrop({
             velFold: d.vec4f(foldDirX, foldDirY, foldEnergy, tiltEnergy),
             bgColor: d.vec4f(bgCol[0], bgCol[1], bgCol[2], 0),
             labState: d.vec4f(labActive, labScrollPos, labScrollVel, labEnter),
+            labZoom: d.vec4f(labExitProgress, 0.5, 0.5, LAB_EXPERIMENTS.length),
           })
+
+          // Upload active /lab video previews into atlas tiles (~20fps, GPU-to-GPU)
+          if (labActive > 0.01 && labMediaSlots.length > 0) {
+            const nowMs = performance.now()
+            if (nowMs - lastLabVideoUpload >= 50) {
+              lastLabVideoUpload = nowMs
+              for (const slot of labMediaSlots) {
+                const v = slot.video
+                if (v.readyState >= 2 && v.videoWidth > 0 && v.videoHeight > 0) {
+                  const tileX = (slot.index % 4) * LAB_TILE_W
+                  const tileY = Math.floor(slot.index / 4) * LAB_TILE_H
+                  const w = Math.min(LAB_TILE_W, v.videoWidth)
+                  const h = Math.min(LAB_TILE_H, v.videoHeight)
+                  try {
+                    device.queue.copyExternalImageToTexture(
+                      { source: v },
+                      { texture: labAtlasTexture, origin: [tileX, tileY, 0] },
+                      [w, h],
+                    )
+                  } catch {
+                    // Ignore transient frame decode states
+                  }
+                }
+              }
+            }
+          }
 
           const encoder = device.createCommandEncoder()
           // Pass 1: half-res (0.5x CSS px) procedural smoke + 3D artifact (1/9th fragment cost)
@@ -1600,9 +1769,13 @@ export function GpuBackdrop({
           }
           rafId = window.requestAnimationFrame(frame)
 
-          // Smooth 60fps while lab rows are actively dragged/thrown/entering or magnet coil is humming at cap; 30fps baseline otherwise
+          // Smooth 60fps while lab rows are actively dragged/thrown/exiting/entering or magnet coil is humming at cap; 30fps baseline otherwise
+          const isLabExiting =
+            showLabGridRef.current &&
+            routeTransitionStore.state.phase === 'exiting'
           const labHighFps =
             magnetStrength > 0.84 ||
+            isLabExiting ||
             (labActive > 0.01 &&
               (labDragging ||
                 Math.abs(labScrollTarget - labScrollPos) > 0.03 ||
@@ -1724,7 +1897,7 @@ export function GpuBackdrop({
             })
           }
 
-          // Lab 3-row staggered entrance, inertia scroll & detent tick
+          // Lab 3-row staggered entrance, unified routeTransitionStore exit, inertia scroll & detent tick
           const targetLabActive = showLabGridRef.current ? 1 : 0
           labActive += (targetLabActive - labActive) * Math.min(1, dt * 10)
           if (labActive < 0.004 && targetLabActive === 0) labActive = 0
@@ -1734,6 +1907,17 @@ export function GpuBackdrop({
             } else if (labEnter < 1) {
               labEnter = Math.min(1, labEnter + dt * 0.62)
             }
+          }
+          if (isLabExiting) {
+            labExitProgress = Math.min(
+              1,
+              Math.max(
+                0,
+                (now - routeTransitionStore.state.startedAt) / EXIT_DURATION_MS,
+              ),
+            )
+          } else {
+            labExitProgress = 0
           }
           if (labActive > 0.004) {
             if (reducedMotion.matches) {
@@ -1824,6 +2008,7 @@ export function GpuBackdrop({
             magnetActive = false
             magnetPointerId = null
           }
+          syncLabVideoPlayback()
           syncLoop(true)
         }
 
@@ -1840,11 +2025,15 @@ export function GpuBackdrop({
         darkMedia.addEventListener('change', refreshState)
         reducedMotion.addEventListener('change', refreshState)
 
-        const onVisibility = () => syncLoop(false)
+        const onVisibility = () => {
+          syncLabVideoPlayback()
+          syncLoop(false)
+        }
         document.addEventListener('visibilitychange', onVisibility)
 
         const isInteractiveTarget = (target: EventTarget | null) =>
           target instanceof Element &&
+          !target.closest('a[data-lab-card-link]') &&
           Boolean(
             target.closest(
               'button, a, input, textarea, select, [role="dialog"], [role="slider"], [role="group"], nav',
@@ -1861,6 +2050,110 @@ export function GpuBackdrop({
             ((nx - 0.5) * aspect) / celZoom + (cursorX - 0.5) * aspect * 0.055
           const celY = (ny - 0.5) / celZoom + (cursorY - 0.5) * 0.055
           return Math.hypot(celX, celY) <= 0.095
+        }
+
+        const hitTestLabCard = (clientX: number, clientY: number) => {
+          if (
+            !showLabGridRef.current ||
+            routeTransitionStore.state.phase === 'exiting'
+          ) {
+            return null
+          }
+          const nx = clientX / Math.max(1, width)
+          const ny = clientY / Math.max(1, height)
+          const aspect = width / Math.max(1, height)
+          const mx = (nx - 0.5) * 2
+          const my = (ny - 0.5) * 2
+          if (Math.abs(mx) > 0.92) return null
+          const r2 = mx * mx + my * my
+          const edgeX = Math.max(0, Math.min(1, (Math.abs(mx) - 0.42) / 0.58))
+          const smoothEdge = edgeX * edgeX * (3 - 2 * edgeX)
+          const pinch = smoothEdge * smoothEdge
+          const px = mx * (1 + 0.16 * r2 + pinch * 0.42) * 0.5 * aspect
+          const py =
+            my * (1 + 0.36 * mx * mx + 0.16 * my * my + pinch * 0.24) * 0.5
+
+          const isMobile = width < 640
+          const cardW = isMobile ? 0.26 : 0.3
+          const cardH = isMobile ? 0.15 : 0.17
+          const strideX = isMobile ? 0.282 : 0.324
+          const rowSpacing = isMobile ? 0.172 : 0.194
+
+          for (let r = -1; r <= 1; r++) {
+            const localY = py - r * rowSpacing
+            if (Math.abs(localY) > cardH * 0.5) continue
+            const isMiddle = r === 0
+            const dir = isMiddle ? -1 : 1
+            const stagger = isMiddle ? 0.5 : 0
+            const rowSpeed = isMiddle ? 1.15 : 1
+            const rowDelay = (r + 1) * 0.12
+            const rowT = Math.max(0, Math.min(1, (labEnter - rowDelay) / 0.76))
+            const ease = 1 - Math.pow(1 - rowT, 4)
+            const enterOffset = (1 - ease) * dir * 2.15
+            const worldX =
+              px -
+              dir * labScrollPos * rowSpeed * strideX +
+              stagger * strideX +
+              enterOffset
+            const slotIdx = Math.floor(worldX / strideX + 0.5)
+            const localX = worldX - slotIdx * strideX
+            if (Math.abs(localX) <= cardW * 0.5) {
+              const rawId = slotIdx + (r + 1) * 2
+              const modId = ((rawId % 6) + 6) % 6
+              const exp = LAB_EXPERIMENTS[modId]
+              if (exp) return { exp, nx, ny }
+            }
+          }
+          return null
+        }
+
+        let hoveredLabSlug: string | null = null
+
+        const hideLabLink = () => {
+          hoveredLabSlug = null
+          const link = labLinkRef.current
+          if (link && link.style.display !== 'none') {
+            link.style.display = 'none'
+          }
+        }
+
+        const syncLabLink = (
+          clientX: number,
+          clientY: number,
+          hit: ReturnType<typeof hitTestLabCard>,
+        ) => {
+          const link = labLinkRef.current
+          if (
+            !link ||
+            !hit ||
+            magnetActive ||
+            routeTransitionStore.state.phase === 'exiting'
+          ) {
+            hideLabLink()
+            return
+          }
+          const prefix = getLocale() === 'fr' ? '/fr' : ''
+          const href = `${prefix}/lab/${hit.exp.slug}`
+          if (hoveredLabSlug !== hit.exp.slug) {
+            hoveredLabSlug = hit.exp.slug
+            link.setAttribute('href', href)
+            link.setAttribute('aria-label', hit.exp.title)
+          }
+          link.style.display = 'block'
+          link.style.transform = `translate3d(${Math.round(clientX - 24)}px, ${Math.round(clientY - 24)}px, 0)`
+        }
+
+        const triggerLabOpen = (slug: string) => {
+          if (
+            !onLabOpenRef.current ||
+            routeTransitionStore.state.phase === 'exiting'
+          ) {
+            return
+          }
+          vhsAudio.playWidget(true)
+          hideLabLink()
+          setEyeCursor(false)
+          onLabOpenRef.current(slug)
         }
 
         let hoveringEye = false
@@ -1920,6 +2213,7 @@ export function GpuBackdrop({
           }
           degaussPhase = 0
           if (showLabGridRef.current) {
+            hideLabLink()
             labDragging = true
             labDragStartX = e.clientX
             labDragLastX = e.clientX
@@ -1959,10 +2253,15 @@ export function GpuBackdrop({
             labDragLastX = e.clientX
             labDragLastTime = now
           }
+          const labHit =
+            !magnetActive && !isInteractiveTarget(e.target)
+              ? hitTestLabCard(e.clientX, e.clientY)
+              : null
+          syncLabLink(e.clientX, e.clientY, labHit)
           setEyeCursor(
             !magnetActive &&
               !isInteractiveTarget(e.target) &&
-              isOverEye(e.clientX, e.clientY),
+              (isOverEye(e.clientX, e.clientY) || Boolean(labHit)),
           )
         }
 
@@ -2016,12 +2315,46 @@ export function GpuBackdrop({
           }
         }
 
+        const onLabLinkClick = (e: MouseEvent) => {
+          if (
+            e.defaultPrevented ||
+            e.button !== 0 ||
+            e.metaKey ||
+            e.ctrlKey ||
+            e.shiftKey ||
+            e.altKey
+          ) {
+            return
+          }
+          e.preventDefault()
+          if (suppressNextClick) {
+            suppressNextClick = false
+            return
+          }
+          if (hoveredLabSlug) {
+            triggerLabOpen(hoveredLabSlug)
+          }
+        }
+
         const onClick = (e: MouseEvent) => {
+          if (
+            e.target instanceof Element &&
+            e.target.closest('a[data-lab-card-link]')
+          ) {
+            return
+          }
           if (suppressNextClick) {
             suppressNextClick = false
             return
           }
           if (e.button !== 0 || isInteractiveTarget(e.target)) return
+          if (showLabGridRef.current) {
+            const hit = hitTestLabCard(e.clientX, e.clientY)
+            if (hit) {
+              triggerLabOpen(hit.exp.slug)
+            }
+            return
+          }
           if (!isOverEye(e.clientX, e.clientY)) return
           vhsAudio.playEyeBlip()
           cycleArtifact(true)
@@ -2033,6 +2366,8 @@ export function GpuBackdrop({
         window.addEventListener('pointercancel', onPointerUp, { passive: true })
         window.addEventListener('blur', releaseMagnet)
         window.addEventListener('click', onClick)
+        const labLinkEl = labLinkRef.current
+        labLinkEl?.addEventListener('click', onLabLinkClick)
         window.addEventListener('wheel', onLabWheel, { passive: false })
         window.addEventListener('keydown', onLabKeyDown)
 
@@ -2217,11 +2552,15 @@ export function GpuBackdrop({
           if (!showArtifactRef.current) {
             setEyeCursor(false)
           }
+          labExitProgress = 0
+          hideLabLink()
           if (showLabGridRef.current) {
             labEnter = reducedMotion.matches ? 1 : 0
           } else {
             labDragging = false
+            labActive = 0
           }
+          syncLabVideoPlayback()
           drawOnce()
         }
         window.addEventListener('vhs:burst', onBurst)
@@ -2236,6 +2575,11 @@ export function GpuBackdrop({
           stopLoop()
           window.clearTimeout(glitchTimer)
           window.clearTimeout(celGlitchTimer)
+          for (const slot of labMediaSlots) {
+            slot.video.pause()
+            slot.video.src = ''
+          }
+          labMediaSlots = []
           window.removeEventListener('vhs:burst', onBurst)
           window.removeEventListener('vhs:theme-wave', onThemeWave)
           window.removeEventListener('vhs:signal', onSignal)
@@ -2254,6 +2598,8 @@ export function GpuBackdrop({
           window.removeEventListener('pointercancel', onPointerUp)
           window.removeEventListener('blur', releaseMagnet)
           window.removeEventListener('click', onClick)
+          labLinkEl?.removeEventListener('click', onLabLinkClick)
+          hideLabLink()
           window.removeEventListener('wheel', onLabWheel)
           window.removeEventListener('keydown', onLabKeyDown)
           removeGyroUnlock?.()
@@ -2272,9 +2618,11 @@ export function GpuBackdrop({
           setGpuTextActive(false)
           bgTexture?.destroy()
           textTexture?.destroy()
+          labAtlasTexture.destroy()
           root.destroy()
         }
 
+        syncLabVideoPlayback()
         syncLoop(true)
       } catch {
         setGpuTextActive(false)
@@ -2292,10 +2640,20 @@ export function GpuBackdrop({
   }, [])
 
   return (
-    <canvas
-      ref={canvasRef}
-      aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 h-full w-full"
-    />
+    <>
+      <canvas
+        ref={canvasRef}
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 h-full w-full"
+      />
+      <a
+        ref={labLinkRef}
+        data-lab-card-link="true"
+        href="/lab"
+        tabIndex={-1}
+        style={{ display: 'none' }}
+        className="fixed top-0 left-0 z-10 h-12 w-12 cursor-pointer opacity-0"
+      />
+    </>
   )
 }

@@ -226,9 +226,11 @@ function CrtLayout() {
   const homeMatch = useMatch({ from: '/_crt/', shouldThrow: false })
   const aboutMatch = useMatch({ from: '/_crt/about', shouldThrow: false })
   const labMatch = useMatch({ from: '/_crt/lab', shouldThrow: false })
+  const labIndexMatch = useMatch({ from: '/_crt/lab/', shouldThrow: false })
   const isHome = Boolean(homeMatch)
   const isAbout = Boolean(aboutMatch)
   const isLab = Boolean(labMatch)
+  const isLabIndex = Boolean(labIndexMatch)
   const homeData = homeMatch?.loaderData
   const aboutData = aboutMatch?.loaderData
 
@@ -313,8 +315,13 @@ function CrtLayout() {
     >
       <GpuBackdrop
         showArtifact={isHome}
-        showLabGrid={isLab}
+        showLabGrid={isLabIndex}
         routeKey={pathname}
+        onLabOpen={(slug) => {
+          triggerRouteTransition(() => {
+            void navigate({ to: '/lab/$slug', params: { slug } })
+          })
+        }}
       />
       {isHome && <GlitchGraffiti />}
       <MousePosition glitching={glitchSlot === 5} />
@@ -420,11 +427,15 @@ function CrtLayout() {
               (to === '/' && isHome) ||
               (to === '/about' && isAbout) ||
               (to === '/lab' && isLab)
+            const exact =
+              (to === '/' && isHome) ||
+              (to === '/about' && isAbout) ||
+              (to === '/lab' && isLabIndex)
             return (
               <HudLine key={to} index={i + 1}>
                 <Link
                   to={to}
-                  onClick={(e) => handleNavClick(e, to, active)}
+                  onClick={(e) => handleNavClick(e, to, exact)}
                   aria-current={active ? 'page' : undefined}
                   className={[
                     'group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch transition-colors',

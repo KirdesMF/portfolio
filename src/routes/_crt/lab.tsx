@@ -1,48 +1,9 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { getLocale } from '../../paraglide/runtime.js'
-
-const SITE_URL = 'https://kirdes.me'
+import { Outlet, createFileRoute } from '@tanstack/react-router'
 
 export const Route = createFileRoute('/_crt/lab')({
-  head: () => {
-    const locale = getLocale() === 'fr' ? 'fr' : 'en'
-    const isFr = locale === 'fr'
-    const title = isFr
-      ? 'LAB — KIRDES.ME | Expériences & Démos'
-      : 'LAB — KIRDES.ME | Experiments & Demos'
-    const description = isFr
-      ? 'Expériences interactives, shaders WebGPU, Rive et études de motion par Cédric Gourville (kirdes).'
-      : 'Interactive experiments, WebGPU shaders, Rive, and motion studies by Cédric Gourville (kirdes).'
-    const canonical = isFr ? `${SITE_URL}/fr/lab` : `${SITE_URL}/lab`
-
-    return {
-      meta: [
-        { title },
-        { name: 'description', content: description },
-        { property: 'og:title', content: title },
-        { property: 'og:description', content: description },
-        { property: 'og:url', content: canonical },
-        { name: 'twitter:title', content: title },
-        { name: 'twitter:description', content: description },
-      ],
-      links: [
-        { rel: 'canonical', href: canonical },
-        { rel: 'alternate', hrefLang: 'en', href: `${SITE_URL}/lab` },
-        { rel: 'alternate', hrefLang: 'fr', href: `${SITE_URL}/fr/lab` },
-        { rel: 'alternate', hrefLang: 'x-default', href: `${SITE_URL}/lab` },
-      ],
-    }
-  },
-  component: LabPage,
+  component: LabLayout,
 })
 
-function LabPage() {
-  return (
-    <section
-      aria-label="Lab — Interactive experiments"
-      className="pointer-events-none relative z-10 flex min-h-0 flex-1"
-    >
-      <h2 className="sr-only">Lab — Interactive experiments</h2>
-    </section>
-  )
+function LabLayout() {
+  return <Outlet />
 }
