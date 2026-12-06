@@ -1,9 +1,7 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useStore } from '@tanstack/react-store'
-import { useState } from 'react'
 import { PhosphorFlowCanvas } from '../../components/lab/PhosphorFlowCanvas'
 import { ReactionDiffusionCanvas } from '../../components/lab/ReactionDiffusionCanvas'
-import { recordLabPreview } from '../../lib/lab-capture'
 import { getLabExperiment } from '../../lib/lab-registry'
 import {
   routeTransitionStore,
@@ -54,22 +52,6 @@ function LabExperimentPage() {
     (s) => s.phase === 'exiting',
   )
   const experiment = getLabExperiment(slug)
-  const [recState, setRecState] = useState<'idle' | 'rec' | 'saved' | 'err'>(
-    'idle',
-  )
-
-  const handleDevCapture = async () => {
-    if (!experiment || recState === 'rec') return
-    setRecState('rec')
-    try {
-      await recordLabPreview(experiment.slug, 4000)
-      setRecState('saved')
-      window.setTimeout(() => setRecState('idle'), 2600)
-    } catch {
-      setRecState('err')
-      window.setTimeout(() => setRecState('idle'), 2600)
-    }
-  }
 
   const goBack = () => {
     vhsAudio.playWidget(false)
@@ -121,27 +103,9 @@ function LabExperimentPage() {
           </span>
           <span>{experiment.title}</span>
         </div>
-        <div className="flex items-center gap-3">
-          {import.meta.env.DEV && (
-            <button
-              type="button"
-              onClick={() => void handleDevCapture()}
-              disabled={recState === 'rec'}
-              className="hover:animate-vhs-glitch cursor-pointer text-foreground/65 transition-colors hover:text-foreground disabled:cursor-wait"
-            >
-              {recState === 'rec'
-                ? '[ ● REC... ]'
-                : recState === 'saved'
-                  ? '[ SAVED ✓ ]'
-                  : recState === 'err'
-                    ? '[ REC ERR ]'
-                    : '[ ● REC 4S ]'}
-            </button>
-          )}
-          <span className="tabular-nums text-foreground/35">
-            {experiment.year}
-          </span>
-        </div>
+        <span className="tabular-nums text-foreground/35">
+          {experiment.year}
+        </span>
       </div>
 
       <div

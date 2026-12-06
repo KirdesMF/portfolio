@@ -11,6 +11,7 @@ import { useStore } from '@tanstack/react-store'
 import { useEffect, useState } from 'react'
 import { AudioMeterButton } from '../components/AudioMeterButton'
 import { CopyEmailButton } from '../components/CopyEmailButton'
+import { DevRecorderTrigger } from '../components/DevRecorderWidget'
 import { ElasticBarcode } from '../components/ElasticBarcode'
 import { GlitchGraffiti } from '../components/GlitchGraffiti'
 import { GpuBackdrop } from '../components/GpuBackdrop'
@@ -337,36 +338,39 @@ function CrtLayout() {
         >
           <div className="flex flex-col items-start gap-1.5 text-left sm:gap-3">
             <HudLine index={0}>
-              <h1 className="text-hud font-medium uppercase tracking-widest sm:text-xs">
-                <Link
-                  to="/"
-                  onClick={(e) => handleNavClick(e, '/', isHome)}
-                  className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch inline-flex items-center gap-2 transition-opacity hover:opacity-80"
-                >
-                  <span className="animate-boil">KIRDES.ME</span>
-                  <span
-                    aria-hidden="true"
-                    className="inline-flex h-2 w-10 shrink-0 overflow-hidden text-accent/85 [mask-image:linear-gradient(90deg,transparent,black_14%,black_86%,transparent)] sm:h-2.5 sm:w-12"
+              <div className="flex items-center gap-2.5">
+                <h1 className="text-hud font-medium uppercase tracking-widest sm:text-xs">
+                  <Link
+                    to="/"
+                    onClick={(e) => handleNavClick(e, '/', isHome)}
+                    className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch inline-flex items-center gap-2 transition-opacity hover:opacity-80"
                   >
-                    <svg
-                      viewBox="0 0 80 10"
-                      className="animate-vhs-chevrons h-full w-[200%] shrink-0 will-change-transform"
-                      preserveAspectRatio="none"
-                      fill="currentColor"
+                    <span className="animate-boil">KIRDES.ME</span>
+                    <span
+                      aria-hidden="true"
+                      className="inline-flex h-2 w-10 shrink-0 overflow-hidden text-accent/85 [mask-image:linear-gradient(90deg,transparent,black_14%,black_86%,transparent)] sm:h-2.5 sm:w-12"
                     >
-                      {CHEVRON_SLOTS.map((i) => {
-                        const x = i * 5
-                        return (
-                          <polygon
-                            key={i}
-                            points={`${x},1 ${x + 3.2},1 ${x + 6.4},5 ${x + 3.2},9 ${x},9 ${x + 3.2},5`}
-                          />
-                        )
-                      })}
-                    </svg>
-                  </span>
-                </Link>
-              </h1>
+                      <svg
+                        viewBox="0 0 80 10"
+                        className="animate-vhs-chevrons h-full w-[200%] shrink-0 will-change-transform"
+                        preserveAspectRatio="none"
+                        fill="currentColor"
+                      >
+                        {CHEVRON_SLOTS.map((i) => {
+                          const x = i * 5
+                          return (
+                            <polygon
+                              key={i}
+                              points={`${x},1 ${x + 3.2},1 ${x + 6.4},5 ${x + 3.2},9 ${x},9 ${x + 3.2},5`}
+                            />
+                          )
+                        })}
+                      </svg>
+                    </span>
+                  </Link>
+                </h1>
+                {import.meta.env.DEV && isLab && <DevRecorderTrigger />}
+              </div>
             </HudLine>
 
             {isHome && (

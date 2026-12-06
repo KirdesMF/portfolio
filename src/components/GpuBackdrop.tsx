@@ -1406,6 +1406,7 @@ export function GpuBackdrop({
 
         interface LabMediaSlot {
           index: number
+          slug: string
           video: HTMLVideoElement
           ready: boolean
         }
@@ -1413,32 +1414,34 @@ export function GpuBackdrop({
         let labMediaSlots: Array<LabMediaSlot> = []
         let lastLabVideoUpload = 0
 
+        const uploadLabPoster = (url: string, idx: number) => {
+          const tileX = (idx % 4) * LAB_TILE_W
+          const tileY = Math.floor(idx / 4) * LAB_TILE_H
+          void fetch(url)
+            .then((res) => (res.ok ? res.blob() : null))
+            .then((blob) => (blob ? createImageBitmap(blob) : null))
+            .then((bmp) => {
+              if (!bmp || disposed) {
+                bmp?.close()
+                return
+              }
+              const w = Math.min(LAB_TILE_W, bmp.width)
+              const h = Math.min(LAB_TILE_H, bmp.height)
+              device.queue.copyExternalImageToTexture(
+                { source: bmp },
+                { texture: labAtlasTexture, origin: [tileX, tileY, 0] },
+                [w, h],
+              )
+              bmp.close()
+            })
+            .catch(() => {})
+        }
+
         const initLabMedia = () => {
           if (labMediaInit || disposed) return
           labMediaInit = true
           labMediaSlots = LAB_EXPERIMENTS.slice(0, 8).map((exp, idx) => {
-            const tileX = (idx % 4) * LAB_TILE_W
-            const tileY = Math.floor(idx / 4) * LAB_TILE_H
-
-            // Load instant WebP poster into tile first
-            void fetch(exp.posterUrl)
-              .then((res) => (res.ok ? res.blob() : null))
-              .then((blob) => (blob ? createImageBitmap(blob) : null))
-              .then((bmp) => {
-                if (!bmp || disposed) {
-                  bmp?.close()
-                  return
-                }
-                const w = Math.min(LAB_TILE_W, bmp.width)
-                const h = Math.min(LAB_TILE_H, bmp.height)
-                device.queue.copyExternalImageToTexture(
-                  { source: bmp },
-                  { texture: labAtlasTexture, origin: [tileX, tileY, 0] },
-                  [w, h],
-                )
-                bmp.close()
-              })
-              .catch(() => {})
+            uploadLabPoster(exp.posterUrl, idx)
 
             const video = document.createElement('video')
             video.crossOrigin = 'anonymous'
@@ -1447,7 +1450,12 @@ export function GpuBackdrop({
             video.loop = true
             video.playsInline = true
             video.preload = 'auto'
-            const slot: LabMediaSlot = { index: idx, video, ready: false }
+            const slot: LabMediaSlot = {
+              index: idx,
+              slug: exp.slug,
+              video,
+              ready: false,
+            }
             video.addEventListener('canplay', () => {
               slot.ready = true
               if (showLabGridRef.current && !paused) {
@@ -1456,6 +1464,19 @@ export function GpuBackdrop({
             })
             return slot
           })
+        }
+
+        const onLabMediaUpdated = (e: Event) => {
+          const slug = (e as CustomEvent<{ slug?: string }>).detail?.slug
+          if (!slug || !labMediaInit) return
+          const slot = labMediaSlots.find((s) => s.slug === slug)
+          const exp = LAB_EXPERIMENTS.find((item) => item.slug === slug)
+          if (!slot || !exp) return
+          const bust = `?t=${Date.now()}`
+          uploadLabPoster(`${exp.posterUrl}${bust}`, slot.index)
+          slot.ready = false
+          slot.video.src = `${exp.videoUrl}${bust}`
+          slot.video.load()
         }
 
         const syncLabVideoPlayback = () => {
@@ -2570,6 +2591,7 @@ export function GpuBackdrop({
         window.addEventListener('vhs:artifact', onArtifact)
         window.addEventListener('vhs:raster', onRaster)
         window.addEventListener('vhs:route-change', onRouteChange)
+        window.addEventListener('vhs:lab-media-updated', onLabMediaUpdated)
 
         cleanup = () => {
           stopLoop()
@@ -2587,6 +2609,7 @@ export function GpuBackdrop({
           window.removeEventListener('vhs:artifact', onArtifact)
           window.removeEventListener('vhs:raster', onRaster)
           window.removeEventListener('vhs:route-change', onRouteChange)
+          window.removeEventListener('vhs:lab-media-updated', onLabMediaUpdated)
           document.removeEventListener('visibilitychange', onVisibility)
           observer.disconnect()
           darkMedia.removeEventListener('change', refreshState)
