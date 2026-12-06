@@ -701,8 +701,30 @@ function CrtLayout() {
                   <Link
                     to="/play"
                     onClick={(e) => handleNavClick(e, '/play', isPlay)}
-                    className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch inline-block whitespace-nowrap uppercase transition-opacity hover:opacity-100"
+                    className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch inline-flex items-center gap-1.5 whitespace-nowrap uppercase transition-opacity hover:opacity-100"
                   >
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 96 36"
+                      className="h-2.5 w-6 shrink-0 text-foreground/65 transition-colors group-hover:text-foreground"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="3.2"
+                    >
+                      <circle
+                        cx="30"
+                        cy="18"
+                        r="13"
+                        className="animate-vhs-ring-left"
+                      />
+                      <circle cx="48" cy="18" r="13" />
+                      <circle
+                        cx="66"
+                        cy="18"
+                        r="13"
+                        className="animate-vhs-ring-right"
+                      />
+                    </svg>
                     <span className="animate-play-shine font-medium">
                       PLAY GAME
                     </span>

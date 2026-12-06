@@ -140,7 +140,20 @@ export const Route = createRootRoute({
         { rel: 'alternate', hrefLang: 'en', href: `${SITE_URL}/` },
         { rel: 'alternate', hrefLang: 'fr', href: `${SITE_URL}/fr` },
         { rel: 'alternate', hrefLang: 'x-default', href: `${SITE_URL}/` },
-        { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg?v=4' },
+        {
+          rel: 'icon',
+          type: 'image/png',
+          sizes: '96x96',
+          href: '/favicon-head-light.png',
+          media: '(prefers-color-scheme: light)',
+        },
+        {
+          rel: 'icon',
+          type: 'image/png',
+          sizes: '96x96',
+          href: '/favicon-head-dark.png',
+          media: '(prefers-color-scheme: dark)',
+        },
         { rel: 'manifest', href: '/site.webmanifest' },
         {
           rel: 'alternate',
