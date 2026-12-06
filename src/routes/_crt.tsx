@@ -380,7 +380,7 @@ function CrtLayout() {
                     <span className="animate-boil">KIRDES.ME</span>
                     <span
                       aria-hidden="true"
-                      className="inline-flex h-2 w-10 shrink-0 overflow-hidden text-accent/85 [mask-image:linear-gradient(90deg,transparent,black_14%,black_86%,transparent)] sm:h-2.5 sm:w-12"
+                      className="inline-flex h-2 w-10 shrink-0 overflow-hidden text-accent/35 [mask-image:linear-gradient(90deg,transparent,black_14%,black_86%,transparent)] sm:h-2.5 sm:w-12"
                     >
                       <svg
                         viewBox="0 0 80 10"
@@ -726,7 +726,7 @@ function CrtLayout() {
                       />
                     </svg>
                     <span className="animate-play-shine font-medium">
-                      PLAY GAME
+                      GALAGAXX
                     </span>
                   </Link>
                 </HudLine>
