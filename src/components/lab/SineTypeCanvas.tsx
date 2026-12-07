@@ -3,6 +3,7 @@ import tgpu from 'typegpu'
 import * as d from 'typegpu/data'
 import { notifyLabCanvasFrame } from '../../lib/lab-capture'
 import { vhsAudio } from '../../lib/vhs-audio'
+import { LabStage } from './LabStage'
 
 type WaveMode = 'single' | 'stack' | 'harmonic'
 
@@ -868,124 +869,124 @@ export function SineTypeCanvas() {
 
   if (unsupported) {
     return (
-      <div className="flex h-full w-full items-center justify-center text-2xs uppercase tracking-widest text-foreground/45">
-        WEBGPU REQUIRED
-      </div>
+      <LabStage ariaLabel="Sine Wave Typography WebGPU experiment">
+        <div className="text-2xs uppercase tracking-widest text-foreground/45">
+          WEBGPU REQUIRED
+        </div>
+      </LabStage>
     )
   }
 
   return (
-    <div
-      role="group"
-      aria-label="Sine Wave Typography WebGPU experiment"
-      className="relative flex h-full w-full flex-col"
+    <LabStage
+      ariaLabel="Sine Wave Typography WebGPU experiment"
+      controls={
+        <div className="flex w-full flex-col items-center gap-1.5 rounded-xl border border-foreground/10 bg-background/55 px-3.5 py-2 text-3xs uppercase tracking-[0.18em] backdrop-blur-[2px]">
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+            {PRESETS.map((p, i) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => selectPreset(i)}
+                className={[
+                  'hover:animate-vhs-glitch cursor-pointer transition-colors',
+                  i === presetIdx
+                    ? 'text-foreground'
+                    : 'text-foreground/40 hover:text-foreground',
+                ].join(' ')}
+              >
+                {i === presetIdx ? `[${p.label}]` : p.label}
+              </button>
+            ))}
+            <span className="hidden text-foreground/20 sm:inline">|</span>
+            <label className="flex items-center gap-1.5">
+              <span className="sr-only">Wave text</span>
+              <input
+                type="text"
+                value={text}
+                maxLength={32}
+                onChange={(e) => handleTextChange(e.target.value)}
+                placeholder={DEFAULT_TEXT}
+                className="w-28 border-b border-foreground/20 bg-transparent px-1 py-0.5 text-3xs uppercase tracking-[0.14em] text-foreground outline-none placeholder:text-foreground/30 focus:border-foreground/60 sm:w-36"
+              />
+            </label>
+            <span className="text-foreground/20">|</span>
+            <button
+              type="button"
+              aria-pressed={showGuide}
+              onClick={toggleGuide}
+              className={[
+                'hover:animate-vhs-glitch cursor-pointer transition-colors',
+                showGuide
+                  ? 'text-foreground/75 hover:text-foreground'
+                  : 'text-foreground/35 hover:text-foreground',
+              ].join(' ')}
+            >
+              GUIDE
+            </button>
+            <button
+              type="button"
+              onClick={resetWave}
+              className="hover:animate-vhs-glitch cursor-pointer text-foreground/40 transition-colors hover:text-foreground"
+            >
+              RESET
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-foreground/10 pt-1.5">
+            <label className="flex items-center gap-1.5 text-foreground/55">
+              <span>FREQ</span>
+              <input
+                type="range"
+                min={0.8}
+                max={7.5}
+                step={0.1}
+                value={freqVal}
+                onChange={(e) => handleFreqChange(Number(e.target.value))}
+                className="h-1 w-16 cursor-pointer accent-foreground sm:w-20"
+              />
+              <span className="w-7 text-right tabular-nums text-foreground/75">
+                {freqVal.toFixed(1)}
+              </span>
+            </label>
+            <label className="flex items-center gap-1.5 text-foreground/55">
+              <span>SPEED</span>
+              <input
+                type="range"
+                min={0}
+                max={4}
+                step={0.05}
+                value={speedVal}
+                onChange={(e) => handleSpeedChange(Number(e.target.value))}
+                className="h-1 w-16 cursor-pointer accent-foreground sm:w-20"
+              />
+              <span className="w-7 text-right tabular-nums text-foreground/75">
+                {speedVal.toFixed(1)}
+              </span>
+            </label>
+            <label className="flex items-center gap-1.5 text-foreground/55">
+              <span>AMP</span>
+              <input
+                type="range"
+                min={0}
+                max={0.48}
+                step={0.01}
+                value={ampVal}
+                onChange={(e) => handleAmpChange(Number(e.target.value))}
+                className="h-1 w-16 cursor-pointer accent-foreground sm:w-20"
+              />
+              <span className="w-7 text-right tabular-nums text-foreground/75">
+                {Math.round(ampVal * 100)}
+              </span>
+            </label>
+          </div>
+        </div>
+      }
     >
       <canvas
         ref={canvasRef}
         className="h-full w-full cursor-grab touch-none active:cursor-grabbing"
       />
-
-      {/* Minimal CRT preset, wave controls & live text bar */}
-      <div className="pointer-events-auto absolute bottom-3 left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-col items-center gap-1.5 border border-foreground/15 bg-background/75 px-3 py-2 text-3xs uppercase tracking-[0.18em] backdrop-blur-[2px]">
-        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-          {PRESETS.map((p, i) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => selectPreset(i)}
-              className={[
-                'hover:animate-vhs-glitch cursor-pointer transition-colors',
-                i === presetIdx
-                  ? 'text-foreground'
-                  : 'text-foreground/40 hover:text-foreground',
-              ].join(' ')}
-            >
-              {i === presetIdx ? `[${p.label}]` : p.label}
-            </button>
-          ))}
-          <span className="hidden text-foreground/20 sm:inline">|</span>
-          <label className="flex items-center gap-1.5">
-            <span className="sr-only">Wave text</span>
-            <input
-              type="text"
-              value={text}
-              maxLength={32}
-              onChange={(e) => handleTextChange(e.target.value)}
-              placeholder={DEFAULT_TEXT}
-              className="w-28 border-b border-foreground/20 bg-transparent px-1 py-0.5 text-3xs uppercase tracking-[0.14em] text-foreground outline-none placeholder:text-foreground/30 focus:border-foreground/60 sm:w-36"
-            />
-          </label>
-          <span className="text-foreground/20">|</span>
-          <button
-            type="button"
-            aria-pressed={showGuide}
-            onClick={toggleGuide}
-            className={[
-              'hover:animate-vhs-glitch cursor-pointer transition-colors',
-              showGuide
-                ? 'text-foreground/75 hover:text-foreground'
-                : 'text-foreground/35 hover:text-foreground',
-            ].join(' ')}
-          >
-            GUIDE
-          </button>
-          <button
-            type="button"
-            onClick={resetWave}
-            className="hover:animate-vhs-glitch cursor-pointer text-foreground/40 transition-colors hover:text-foreground"
-          >
-            RESET
-          </button>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-foreground/10 pt-1.5">
-          <label className="flex items-center gap-1.5 text-foreground/55">
-            <span>FREQ</span>
-            <input
-              type="range"
-              min={0.8}
-              max={7.5}
-              step={0.1}
-              value={freqVal}
-              onChange={(e) => handleFreqChange(Number(e.target.value))}
-              className="h-1 w-16 cursor-pointer accent-foreground sm:w-20"
-            />
-            <span className="w-7 text-right tabular-nums text-foreground/75">
-              {freqVal.toFixed(1)}
-            </span>
-          </label>
-          <label className="flex items-center gap-1.5 text-foreground/55">
-            <span>SPEED</span>
-            <input
-              type="range"
-              min={0}
-              max={4}
-              step={0.05}
-              value={speedVal}
-              onChange={(e) => handleSpeedChange(Number(e.target.value))}
-              className="h-1 w-16 cursor-pointer accent-foreground sm:w-20"
-            />
-            <span className="w-7 text-right tabular-nums text-foreground/75">
-              {speedVal.toFixed(1)}
-            </span>
-          </label>
-          <label className="flex items-center gap-1.5 text-foreground/55">
-            <span>AMP</span>
-            <input
-              type="range"
-              min={0}
-              max={0.48}
-              step={0.01}
-              value={ampVal}
-              onChange={(e) => handleAmpChange(Number(e.target.value))}
-              className="h-1 w-16 cursor-pointer accent-foreground sm:w-20"
-            />
-            <span className="w-7 text-right tabular-nums text-foreground/75">
-              {Math.round(ampVal * 100)}
-            </span>
-          </label>
-        </div>
-      </div>
-    </div>
+    </LabStage>
   )
 }

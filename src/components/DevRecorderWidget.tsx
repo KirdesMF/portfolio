@@ -1,11 +1,13 @@
 import { useMatch } from '@tanstack/react-router'
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { recordLabPreview } from '../lib/lab-capture'
 import { LAB_EXPERIMENTS } from '../lib/lab-registry'
 import { vhsAudio } from '../lib/vhs-audio'
 import type { LabCaptureResult } from '../lib/lab-capture'
 
 const DURATION_PRESETS = [2, 4, 6, 8, 10] as const
+const STUDIO_MODES = ['off', 'dark', 'light'] as const
+type StudioMode = (typeof STUDIO_MODES)[number]
 
 function formatKb(bytes: number) {
   return `${Math.max(1, Math.round(bytes / 1024))} KB`
@@ -21,10 +23,15 @@ export function DevRecorderTrigger() {
   )
   const [durationSec, setDurationSec] = useState(4)
   const [seamlessLoop, setSeamlessLoop] = useState(true)
+  const [studioMode, setStudioMode] = useState<StudioMode>('off')
   const [recording, setRecording] = useState(false)
   const [phaseLabel, setPhaseLabel] = useState('')
   const [lastResult, setLastResult] = useState<LabCaptureResult | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const savedAttrsRef = useRef<{
+    theme?: string
+    palette?: string
+  } | null>(null)
 
   const slugSelectId = useId()
   const durationRangeId = useId()
@@ -32,6 +39,65 @@ export function DevRecorderTrigger() {
   useEffect(() => {
     if (routeSlug) setSlug(routeSlug)
   }, [routeSlug])
+
+  useEffect(() => {
+    const html = document.documentElement
+
+    const restoreSaved = () => {
+      delete html.dataset.labStudio
+      delete html.dataset.labRecording
+      const saved = savedAttrsRef.current
+      if (!saved) return
+      if (saved.theme !== undefined) {
+        html.dataset.theme = saved.theme
+      } else {
+        delete html.dataset.theme
+      }
+      if (saved.palette !== undefined) {
+        html.dataset.palette = saved.palette
+      } else {
+        delete html.dataset.palette
+      }
+      savedAttrsRef.current = null
+    }
+
+    if (studioMode === 'off') {
+      restoreSaved()
+      return
+    }
+
+    if (!savedAttrsRef.current) {
+      savedAttrsRef.current = {
+        theme: html.dataset.theme,
+        palette: html.dataset.palette,
+      }
+    }
+
+    html.dataset.labStudio = studioMode
+    html.dataset.theme = studioMode
+    delete html.dataset.palette
+  }, [studioMode])
+
+  useEffect(() => {
+    return () => {
+      const html = document.documentElement
+      delete html.dataset.labStudio
+      delete html.dataset.labRecording
+      const saved = savedAttrsRef.current
+      if (!saved) return
+      if (saved.theme !== undefined) {
+        html.dataset.theme = saved.theme
+      } else {
+        delete html.dataset.theme
+      }
+      if (saved.palette !== undefined) {
+        html.dataset.palette = saved.palette
+      } else {
+        delete html.dataset.palette
+      }
+      savedAttrsRef.current = null
+    }
+  }, [])
 
   useEffect(() => {
     if (!open || recording) return
@@ -52,6 +118,7 @@ export function DevRecorderTrigger() {
     setRecording(true)
     setOpen(false) // Hide panel completely while recording
     setPhaseLabel('BUF')
+    document.documentElement.dataset.labRecording = 'true'
     vhsAudio.playClick(1040)
 
     try {
@@ -75,6 +142,7 @@ export function DevRecorderTrigger() {
       setErrorMsg(err instanceof Error ? err.message : 'Capture failed')
       setOpen(true)
     } finally {
+      delete document.documentElement.dataset.labRecording
       setRecording(false)
       setPhaseLabel('')
     }
@@ -100,7 +168,11 @@ export function DevRecorderTrigger() {
               : 'border-foreground/25 text-foreground/55 hover:border-foreground/55 hover:text-foreground',
         ].join(' ')}
       >
-        {recording ? `● ${phaseLabel || 'REC'}` : 'DEV'}
+        {recording
+          ? `● ${phaseLabel || 'REC'}`
+          : studioMode === 'off'
+            ? 'DEV'
+            : `DEV · ${studioMode.toUpperCase()}`}
       </button>
 
       {open && !recording && (
@@ -222,6 +294,41 @@ export function DevRecorderTrigger() {
               >
                 {seamlessLoop ? 'ON' : 'OFF'}
               </button>
+            </div>
+
+            {/* Studio capture mode: flat mono theme + hide Bayer clouds & CRT effects */}
+            <div className="flex flex-col gap-1.5 border-t border-foreground/12 pt-2.5">
+              <div className="flex items-center justify-between text-3xs">
+                <span className="text-foreground/75">STUDIO MODE</span>
+                <span className="text-[9px] text-foreground/40">
+                  NO FX · FLAT BG
+                </span>
+              </div>
+              <div
+                role="group"
+                aria-label="Studio capture theme"
+                className="grid grid-cols-3 gap-1"
+              >
+                {STUDIO_MODES.map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-pressed={studioMode === mode}
+                    onClick={() => {
+                      vhsAudio.playClick(mode === 'off' ? 820 : 1000)
+                      setStudioMode(mode)
+                    }}
+                    className={[
+                      'cursor-pointer border py-1 text-3xs uppercase transition-colors',
+                      studioMode === mode
+                        ? 'border-foreground/65 bg-foreground/10 text-foreground'
+                        : 'border-foreground/15 text-foreground/45 hover:border-foreground/40 hover:text-foreground',
+                    ].join(' ')}
+                  >
+                    {mode}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {!routeSlug && (

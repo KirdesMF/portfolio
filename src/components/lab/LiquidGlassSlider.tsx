@@ -8,19 +8,7 @@ import {
 } from '@ui-sdk/react/slider'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { vhsAudio } from '../../lib/vhs-audio'
-
-type PatternId = 'stripes' | 'grid' | 'check'
-
-interface PatternSpec {
-  id: PatternId
-  label: string
-}
-
-const PATTERNS: ReadonlyArray<PatternSpec> = [
-  { id: 'stripes', label: 'STRIPES' },
-  { id: 'grid', label: 'GRID' },
-  { id: 'check', label: 'CHECK' },
-]
+import { LabStage } from './LabStage'
 
 const REFRACT_LEVELS = [
   { id: 'soft', label: 'SOFT', scale: 18 },
@@ -159,10 +147,8 @@ function generateLiquidGlassMaps(width: number, height: number): {
 export function LiquidGlassSlider() {
   const uid = useId().replace(/:/g, '')
   const filterId = `liquid-glass-${uid}`
-  const patternId = `glass-pattern-${uid}`
 
   const [value, setValue] = useState(54)
-  const [pattern, setPattern] = useState<PatternId>('stripes')
   const [refractIdx, setRefractIdx] = useState(1)
   const [maps, setMaps] = useState<{
     displacementUrl: string
@@ -200,12 +186,32 @@ export function LiquidGlassSlider() {
   )
 
   return (
-    <div
-      role="group"
-      aria-label="macOS Liquid Glass Slider experiment"
-      className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden select-none"
+    <LabStage
+      ariaLabel="macOS Liquid Glass Slider experiment"
+      controls={
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-xl border border-foreground/10 bg-background/55 px-3.5 py-2 text-3xs uppercase tracking-[0.18em] backdrop-blur-[2px]">
+          {REFRACT_LEVELS.map((lvl, i) => (
+            <button
+              key={lvl.id}
+              type="button"
+              onClick={() => {
+                setRefractIdx(i)
+                vhsAudio.playClick(860 + i * 70)
+              }}
+              className={[
+                'hover:animate-vhs-glitch cursor-pointer transition-colors',
+                refractIdx === i
+                  ? 'text-foreground'
+                  : 'text-foreground/40 hover:text-foreground',
+              ].join(' ')}
+            >
+              {refractIdx === i ? `[${lvl.label}]` : lvl.label}
+            </button>
+          ))}
+        </div>
+      }
     >
-      {/* Hidden SVG defining the optical liquid-glass refraction filter + seamless background patterns */}
+      {/* Hidden SVG defining the optical liquid-glass refraction filter */}
       <svg
         aria-hidden="true"
         className="pointer-events-none absolute h-0 w-0 overflow-hidden"
@@ -309,77 +315,6 @@ export function LiquidGlassSlider() {
         </defs>
       </svg>
 
-      {/* Clean seamless SVG background pattern to amplify glass refraction */}
-      <svg
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full text-foreground"
-      >
-        <defs>
-          {pattern === 'stripes' && (
-            <pattern
-              id={patternId}
-              width="24"
-              height="24"
-              patternUnits="userSpaceOnUse"
-              patternTransform="rotate(-24)"
-            >
-              <rect width="10" height="24" fill="currentColor" opacity="0.11" />
-              <line
-                x1="0"
-                y1="0"
-                x2="0"
-                y2="24"
-                stroke="currentColor"
-                strokeWidth="1"
-                opacity="0.16"
-              />
-              <circle cx="17" cy="12" r="1.4" fill="currentColor" opacity="0.2" />
-            </pattern>
-          )}
-          {pattern === 'grid' && (
-            <pattern
-              id={patternId}
-              width="28"
-              height="28"
-              patternUnits="userSpaceOnUse"
-            >
-              <path
-                d="M 28 0 L 0 0 0 28"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1"
-                opacity="0.16"
-              />
-              <path
-                d="M 11 14 L 17 14 M 14 11 L 14 17"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.2"
-                opacity="0.22"
-              />
-            </pattern>
-          )}
-          {pattern === 'check' && (
-            <pattern
-              id={patternId}
-              width="24"
-              height="24"
-              patternUnits="userSpaceOnUse"
-            >
-              <rect x="0" y="0" width="12" height="12" fill="currentColor" opacity="0.13" />
-              <rect x="12" y="12" width="12" height="12" fill="currentColor" opacity="0.13" />
-            </pattern>
-          )}
-        </defs>
-        <rect width="100%" height="100%" fill={`url(#${patternId})`} />
-      </svg>
-
-      {/* Subtle radial vignette keeps focus on the slider */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_38%,var(--background)_100%)] opacity-70"
-      />
-
       {/* Clean @ui-sdk/react Slider with macOS Liquid Glass thumb */}
       <div className="relative z-10 flex w-[min(420px,84vw)] flex-col items-center gap-6 px-4">
         <Slider
@@ -424,47 +359,6 @@ export function LiquidGlassSlider() {
           </SliderControl>
         </Slider>
       </div>
-
-      {/* Minimal CRT pattern & refraction controls */}
-      <div className="pointer-events-auto absolute bottom-3 left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-x-3 gap-y-1 border border-foreground/15 bg-background/75 px-3 py-1.5 text-3xs uppercase tracking-[0.18em] backdrop-blur-[2px]">
-        {PATTERNS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            onClick={() => {
-              setPattern(p.id)
-              vhsAudio.playClick(920)
-            }}
-            className={[
-              'hover:animate-vhs-glitch cursor-pointer transition-colors',
-              pattern === p.id
-                ? 'text-foreground'
-                : 'text-foreground/40 hover:text-foreground',
-            ].join(' ')}
-          >
-            {pattern === p.id ? `[${p.label}]` : p.label}
-          </button>
-        ))}
-        <span className="text-foreground/20">|</span>
-        {REFRACT_LEVELS.map((lvl, i) => (
-          <button
-            key={lvl.id}
-            type="button"
-            onClick={() => {
-              setRefractIdx(i)
-              vhsAudio.playClick(860 + i * 70)
-            }}
-            className={[
-              'hover:animate-vhs-glitch cursor-pointer transition-colors',
-              refractIdx === i
-                ? 'text-foreground'
-                : 'text-foreground/40 hover:text-foreground',
-            ].join(' ')}
-          >
-            {refractIdx === i ? `[${lvl.label}]` : lvl.label}
-          </button>
-        ))}
-      </div>
-    </div>
+    </LabStage>
   )
 }

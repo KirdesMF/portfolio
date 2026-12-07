@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { isLabCaptureActive, notifyLabCanvasFrame } from '../../lib/lab-capture'
 import { vhsAudio } from '../../lib/vhs-audio'
+import { LabStage } from './LabStage'
 
 type TrailMode = 'anchor' | 'echo' | 'pluck'
 
@@ -44,8 +45,8 @@ const BAR_COUNTS = [6, 12, 18] as const
 
 const VIEW_W = 480
 const VIEW_H = 300
-const BAR_TOP = 54
-const BAR_BOTTOM = VIEW_H - 54
+const BAR_TOP = 92
+const BAR_BOTTOM = VIEW_H - 92
 
 interface BarSpec {
   x: number
@@ -62,8 +63,8 @@ interface BarState {
 }
 
 function createBars(count: number): Array<BarSpec> {
-  const span = count === 6 ? 156 : count === 12 ? 248 : 304
-  const width = count === 6 ? 5.6 : count === 12 ? 4.2 : 3.2
+  const span = count === 6 ? 88 : count === 12 ? 156 : 210
+  const width = count === 6 ? 1.85 : count === 12 ? 1.45 : 1.15
   const startX = (VIEW_W - span) / 2
   const step = count > 1 ? span / (count - 1) : 0
   return Array.from({ length: count }, (_, i) => ({
@@ -141,8 +142,8 @@ export function ElasticTrailsSvg() {
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
     const spacing = bars.length > 1 ? bars[1].x - bars[0].x : 32
-    const maxStretch = Math.max(4, spacing - (bars[0]?.width ?? 5))
-    const engageRadius = Math.max(8, spacing * 0.4)
+    const maxStretch = Math.max(3, spacing - (bars[0]?.width ?? 1.8))
+    const engageRadius = Math.max(6, spacing * 0.44)
     const midY = (BAR_TOP + BAR_BOTTOM) / 2
 
     const states: Array<BarState> = bars.map(() => ({
@@ -433,10 +434,51 @@ export function ElasticTrailsSvg() {
   }, [bars])
 
   return (
-    <div
-      role="group"
-      aria-label="Elastic Filled-Rect Trails SVG experiment"
-      className="relative flex h-full w-full flex-col items-center justify-center select-none"
+    <LabStage
+      ariaLabel="Elastic Filled-Rect Trails SVG experiment"
+      controls={
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-xl border border-foreground/10 bg-background/55 px-3.5 py-2 text-3xs uppercase tracking-[0.18em] backdrop-blur-[2px]">
+          {MODES.map((m, i) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => selectMode(i)}
+              className={[
+                'hover:animate-vhs-glitch cursor-pointer transition-colors',
+                i === modeIdx
+                  ? 'text-foreground'
+                  : 'text-foreground/40 hover:text-foreground',
+              ].join(' ')}
+            >
+              {i === modeIdx ? `[${m.label}]` : m.label}
+            </button>
+          ))}
+          <span className="text-foreground/20">|</span>
+          {BAR_COUNTS.map((count) => (
+            <button
+              key={count}
+              type="button"
+              onClick={() => cycleBarCount(count)}
+              className={[
+                'hover:animate-vhs-glitch cursor-pointer tabular-nums transition-colors',
+                barCount === count
+                  ? 'text-foreground'
+                  : 'text-foreground/40 hover:text-foreground',
+              ].join(' ')}
+            >
+              {barCount === count ? `[${count}]` : count}
+            </button>
+          ))}
+          <span className="text-foreground/20">|</span>
+          <button
+            type="button"
+            onClick={triggerStrum}
+            className="hover:animate-vhs-glitch cursor-pointer text-foreground/60 transition-colors hover:text-foreground"
+          >
+            STRUM
+          </button>
+        </div>
+      }
     >
       <svg
         ref={svgRef}
@@ -455,49 +497,6 @@ export function ElasticTrailsSvg() {
           />
         ))}
       </svg>
-
-      {/* Minimal CRT mode, bar count & strum controls */}
-      <div className="pointer-events-auto absolute bottom-3 left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-x-3 gap-y-1 border border-foreground/15 bg-background/75 px-3 py-1.5 text-3xs uppercase tracking-[0.18em] backdrop-blur-[2px]">
-        {MODES.map((m, i) => (
-          <button
-            key={m.id}
-            type="button"
-            onClick={() => selectMode(i)}
-            className={[
-              'hover:animate-vhs-glitch cursor-pointer transition-colors',
-              i === modeIdx
-                ? 'text-foreground'
-                : 'text-foreground/40 hover:text-foreground',
-            ].join(' ')}
-          >
-            {i === modeIdx ? `[${m.label}]` : m.label}
-          </button>
-        ))}
-        <span className="text-foreground/20">|</span>
-        {BAR_COUNTS.map((count) => (
-          <button
-            key={count}
-            type="button"
-            onClick={() => cycleBarCount(count)}
-            className={[
-              'hover:animate-vhs-glitch cursor-pointer tabular-nums transition-colors',
-              barCount === count
-                ? 'text-foreground'
-                : 'text-foreground/40 hover:text-foreground',
-            ].join(' ')}
-          >
-            {barCount === count ? `[${count}]` : count}
-          </button>
-        ))}
-        <span className="text-foreground/20">|</span>
-        <button
-          type="button"
-          onClick={triggerStrum}
-          className="hover:animate-vhs-glitch cursor-pointer text-foreground/60 transition-colors hover:text-foreground"
-        >
-          STRUM
-        </button>
-      </div>
-    </div>
+    </LabStage>
   )
 }

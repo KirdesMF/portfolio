@@ -79,49 +79,40 @@ function LabExperimentPage() {
     )
   }
 
+  const isFr = getLocale() === 'fr'
+  const summary = isFr ? experiment.summaryFr : experiment.summaryEn
+
   return (
     <section
       aria-label={experiment.title}
-      className="relative z-10 flex min-h-0 flex-1 flex-col gap-2 py-2 sm:py-3"
+      className="relative z-10 mx-auto flex min-h-0 w-full max-w-[760px] flex-1 flex-col justify-center gap-3.5 py-3 sm:gap-4 sm:py-4"
     >
-      <div
-        role="group"
+      <header
         className={[
-          'flex items-center justify-between gap-3 text-3xs uppercase tracking-[0.2em] sm:text-2xs',
+          'flex flex-col gap-1.5',
           isExiting ? 'animate-hud-out' : 'animate-hud-in',
         ].join(' ')}
         style={{ animationDelay: isExiting ? '0ms' : '150ms' }}
       >
-        <button
-          type="button"
-          onClick={goBack}
-          className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer text-foreground/55 transition-colors hover:text-foreground"
-        >
-          ← LAB
-        </button>
-        <div className="flex items-center gap-2 text-foreground/75">
-          <span className="tabular-nums text-foreground/35">
+        <div className="flex items-center gap-2 text-3xs uppercase tracking-[0.2em] text-ink sm:text-2xs">
+          <span className="tabular-nums text-ink/40">
             {experiment.index}
           </span>
-          <span>{experiment.title}</span>
+          <h2 className="font-normal">{experiment.title}</h2>
+          <span className="tabular-nums text-ink/40">
+            // {experiment.year}
+          </span>
         </div>
-        <span className="tabular-nums text-foreground/35">
-          {experiment.year}
-        </span>
-      </div>
 
-      <div
-        data-lab-stage="true"
-        className={[
-          'relative min-h-0 flex-1 overflow-hidden border border-foreground/15',
-          isExiting ? 'animate-crt-collapse' : 'animate-crt-unfold',
-        ].join(' ')}
-      >
-        {experiment.slug === 'sine-type' && <SineTypeCanvas />}
-        {experiment.slug === 'elastic-trails' && <ElasticTrailsSvg />}
-        {experiment.slug === 'liquid-glass' && <LiquidGlassSlider />}
-        {experiment.slug === 'orbital-type' && <OrbitalTypeCanvas />}
-      </div>
+        <p className="font-switzer max-w-[58ch] text-xs leading-relaxed text-ink/65">
+          {summary}
+        </p>
+      </header>
+
+      {experiment.slug === 'sine-type' && <SineTypeCanvas />}
+      {experiment.slug === 'elastic-trails' && <ElasticTrailsSvg />}
+      {experiment.slug === 'liquid-glass' && <LiquidGlassSlider />}
+      {experiment.slug === 'orbital-type' && <OrbitalTypeCanvas />}
     </section>
   )
 }

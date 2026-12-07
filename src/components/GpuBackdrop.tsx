@@ -1190,13 +1190,16 @@ fn fsComposite(in: VertexOut) -> @location(0) vec4f {
     let exitDither = step(bayer4(ditherPix), exitClear);
     let exitFade = exitClear * select(1.0, exitDither, exitProg > 0.05);
 
-    // CRT tube barrel bend (bends top row up & bottom row down) + thick glass bezel pinch on left/right edges
+    let isMobile = select(0.0, 1.0, res.x < 640.0);
+    let crtScale = mix(1.0, 0.32, isMobile);
+
+    // CRT tube barrel bend (bends top row up & bottom row down) + thick glass bezel pinch on left/right edges (softened on mobile)
     let n = (in.uv - vec2f(0.5, 0.5)) * 2.0;
     let r2 = dot(n, n);
     let edgeX = smoothstep(0.42, 1.0, abs(n.x));
     let bezelPinch = edgeX * edgeX;
-    let crtX = n.x * (1.0 + 0.16 * r2 + bezelPinch * 0.42);
-    let crtY = n.y * (1.0 + 0.36 * n.x * n.x + 0.16 * n.y * n.y + bezelPinch * 0.24);
+    let crtX = n.x * (1.0 + (0.16 * r2 + bezelPinch * 0.42) * crtScale);
+    let crtY = n.y * (1.0 + (0.36 * n.x * n.x + 0.16 * n.y * n.y + bezelPinch * 0.24) * crtScale);
 
     // VHS channel-switch horizontal slice tear during exit
     var exitTear = 0.0;
@@ -1225,15 +1228,14 @@ fn fsComposite(in: VertexOut) -> @location(0) vec4f {
     let cEdgeX = smoothstep(0.42, 1.0, abs(cn.x));
     let cPinch = cEdgeX * cEdgeX;
     let curP = vec2f(
-      cn.x * (1.0 + 0.16 * cr2 + cPinch * 0.42) * 0.5 * aspect,
-      cn.y * (1.0 + 0.36 * cn.x * cn.x + 0.16 * cn.y * cn.y + cPinch * 0.24) * 0.5
+      cn.x * (1.0 + (0.16 * cr2 + cPinch * 0.42) * crtScale) * 0.5 * aspect,
+      cn.y * (1.0 + (0.36 * cn.x * cn.x + 0.16 * cn.y * cn.y + cPinch * 0.24) * crtScale) * 0.5
     );
 
-    let isMobile = select(0.0, 1.0, res.x < 640.0);
-    let cardW = mix(0.30, 0.26, isMobile);
-    let cardH = mix(0.17, 0.15, isMobile);
-    let strideX = mix(0.324, 0.282, isMobile);
-    let rowSpacing = mix(0.194, 0.172, isMobile);
+    let cardW = mix(0.30, 0.23, isMobile);
+    let cardH = mix(0.17, 0.14, isMobile);
+    let strideX = mix(0.324, 0.252, isMobile);
+    let rowSpacing = mix(0.194, 0.168, isMobile);
     let cornerR = 0.006;
     let halfSize = vec2f(cardW * 0.5, cardH * 0.5);
 
@@ -1241,7 +1243,8 @@ fn fsComposite(in: VertexOut) -> @location(0) vec4f {
       let shadowOffset = vec2f(0.006, 0.011);
       let aa = 1.6 / max(res.y, 1.0);
       let shadowStrength = mix(0.24, 0.09, isLight);
-      let bezelFade = (1.0 - smoothstep(0.68, 1.0, abs(n.x))) * labActive * exitFade;
+      let bezelFadeStart = mix(0.68, 0.88, isMobile);
+      let bezelFade = (1.0 - smoothstep(bezelFadeStart, 1.0, abs(n.x))) * labActive * exitFade;
 
       var cardMask = 0.0;
       var shadowAlpha = 0.0;
@@ -1253,8 +1256,11 @@ fn fsComposite(in: VertexOut) -> @location(0) vec4f {
       var hitRow = 0.0;
 
       for (var r = -1; r <= 1; r++) {
+        if (isMobile > 0.5 && r == 1) {
+          continue;
+        }
         let fr = f32(r);
-        let rowY = fr * rowSpacing;
+        let rowY = select(fr * rowSpacing, (fr + 0.5) * rowSpacing, isMobile > 0.5);
         let localY = lp.y - rowY;
         if (abs(localY) > halfSize.y + 0.06) {
           continue;
@@ -1263,7 +1269,7 @@ fn fsComposite(in: VertexOut) -> @location(0) vec4f {
         let isMiddle = abs(fr) < 0.5;
         let dir = select(1.0, -1.0, isMiddle);
         let stagger = select(0.0, 0.5, isMiddle);
-        let rowSpeed = select(1.0, 1.15, isMiddle);
+        let rowSpeed = select(1.0, mix(1.15, 1.08, isMobile), isMiddle);
 
         // Staggered opposing entrance (#3): rows glide in across a longer opposing scroll with smooth deceleration
         let rowDelay = f32(r + 1) * 0.12;
@@ -1330,7 +1336,7 @@ fn fsComposite(in: VertexOut) -> @location(0) vec4f {
           let scanline = 0.94 + 0.06 * sin(in.uv.y * res.y * 1.5);
           let darkCard = mix(u.bgColor.rgb, u.fgColor.rgb, 0.09 + hitHover * 0.03);
           let lightCard = mix(u.bgColor.rgb, u.fgColor.rgb, 0.085 + hitHover * 0.03);
-          let bezelDarken = 1.0 - bezelPinch * mix(0.45, 0.16, isLight);
+          let bezelDarken = 1.0 - bezelPinch * crtScale * mix(0.45, 0.16, isLight);
           var cardCol = mix(darkCard, lightCard, isLight);
 
           if (hitMediaIdx >= 0) {
@@ -2356,33 +2362,39 @@ export function GpuBackdrop({
           ) {
             return null
           }
+          const isMobile = width < 640
+          const crtScale = isMobile ? 0.32 : 1
           const nx = clientX / Math.max(1, width)
           const ny = clientY / Math.max(1, height)
           const aspect = width / Math.max(1, height)
           const mx = (nx - 0.5) * 2
           const my = (ny - 0.5) * 2
-          if (Math.abs(mx) > 0.92) return null
+          if (Math.abs(mx) > (isMobile ? 0.96 : 0.92)) return null
           const r2 = mx * mx + my * my
           const edgeX = Math.max(0, Math.min(1, (Math.abs(mx) - 0.42) / 0.58))
           const smoothEdge = edgeX * edgeX * (3 - 2 * edgeX)
           const pinch = smoothEdge * smoothEdge
-          const px = mx * (1 + 0.16 * r2 + pinch * 0.42) * 0.5 * aspect
+          const px =
+            mx * (1 + (0.16 * r2 + pinch * 0.42) * crtScale) * 0.5 * aspect
           const py =
-            my * (1 + 0.36 * mx * mx + 0.16 * my * my + pinch * 0.24) * 0.5
+            my *
+            (1 + (0.36 * mx * mx + 0.16 * my * my + pinch * 0.24) * crtScale) *
+            0.5
 
-          const isMobile = width < 640
-          const cardW = isMobile ? 0.26 : 0.3
-          const cardH = isMobile ? 0.15 : 0.17
-          const strideX = isMobile ? 0.282 : 0.324
-          const rowSpacing = isMobile ? 0.172 : 0.194
+          const cardW = isMobile ? 0.23 : 0.3
+          const cardH = isMobile ? 0.14 : 0.17
+          const strideX = isMobile ? 0.252 : 0.324
+          const rowSpacing = isMobile ? 0.168 : 0.194
 
-          for (let r = -1; r <= 1; r++) {
-            const localY = py - r * rowSpacing
+          const maxRow = isMobile ? 0 : 1
+          for (let r = -1; r <= maxRow; r++) {
+            const rowY = isMobile ? (r + 0.5) * rowSpacing : r * rowSpacing
+            const localY = py - rowY
             if (Math.abs(localY) > cardH * 0.5) continue
             const isMiddle = r === 0
             const dir = isMiddle ? -1 : 1
             const stagger = isMiddle ? 0.5 : 0
-            const rowSpeed = isMiddle ? 1.15 : 1
+            const rowSpeed = isMiddle ? (isMobile ? 1.08 : 1.15) : 1
             const rowDelay = (r + 1) * 0.12
             const rowT = Math.max(0, Math.min(1, (labEnter - rowDelay) / 0.76))
             const ease = 1 - Math.pow(1 - rowT, 4)
@@ -2993,6 +3005,7 @@ export function GpuBackdrop({
     <>
       <canvas
         ref={canvasRef}
+        data-gpu-backdrop="true"
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0 h-full w-full"
       />

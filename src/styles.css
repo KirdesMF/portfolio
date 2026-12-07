@@ -659,3 +659,21 @@ html[data-vhs='paused'] .animate-vhs-ring-right {
     transition: none;
   }
 }
+
+/* Dev studio capture mode: flat neutral theme with all CRT/VHS & Bayer backdrop effects removed */
+html[data-lab-studio] [data-gpu-backdrop='true'],
+html[data-lab-studio] [data-vhs-overlay='true'],
+html[data-lab-studio] .bg-grain,
+html[data-lab-studio] .vhs-scanlines,
+html[data-lab-studio] .vhs-vignette {
+  display: none !important;
+}
+
+html[data-lab-studio] [data-lab-stage='true'] {
+  background-color: var(--background);
+}
+
+html[data-lab-studio][data-lab-recording='true'] [data-lab-controls='true'] {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}

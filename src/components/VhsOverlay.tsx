@@ -228,6 +228,7 @@ export function VhsOverlay() {
   return (
     <canvas
       ref={canvasRef}
+      data-vhs-overlay="true"
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-40 h-full w-full"
     />
