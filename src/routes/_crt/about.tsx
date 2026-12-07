@@ -22,22 +22,24 @@ const POSTER_LINKS = [
 ] as const
 
 const WORD_CLASS =
-  'font-display whitespace-nowrap text-[clamp(1.6rem,min(7.4vw,7.2vh),4.4rem)] font-normal uppercase leading-[0.88] tracking-[0.01em] text-foreground'
+  'font-display whitespace-nowrap text-[clamp(1.85rem,min(8.4vw,8.2vh),5.1rem)] font-black [font-stretch:condensed] uppercase leading-[0.88] tracking-[0.03em] text-foreground'
 
-const MICRO_CLASS =
-  'font-display self-start whitespace-nowrap pt-[0.08em] text-[clamp(0.62rem,min(2.2vw,2.1vh),1.2rem)] font-normal uppercase leading-none tracking-[0.03em] text-foreground/75'
+const MICRO_BASE_CLASS =
+  'font-display self-start whitespace-nowrap pt-[0.08em] text-[clamp(0.72rem,min(2.5vw,2.4vh),1.4rem)] font-bold [font-stretch:condensed] leading-none tracking-[0.05em] text-ink'
+
+const MICRO_CLASS = `${MICRO_BASE_CLASS} uppercase`
 
 const ROW_CLASS =
   'flex items-center justify-center gap-[clamp(0.4rem,1.5vw,0.95rem)]'
 
 const POSTER_LINK_CLASS =
-  'group cursor-pointer whitespace-nowrap rounded-xs focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foreground'
+  'group cursor-pointer whitespace-nowrap rounded-xs focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink'
 
 const POSTER_LINK_TEXT_CLASS =
-  'font-display inline-block text-[clamp(0.95rem,min(3.1vw,2.7vh),1.55rem)] font-normal uppercase leading-none tracking-[0.03em] text-foreground/85 transition-colors group-hover:text-foreground group-focus-visible:text-foreground'
+  'font-display inline-block text-[clamp(1.05rem,min(3.5vw,3.1vh),1.75rem)] font-bold [font-stretch:condensed] uppercase leading-none tracking-[0.05em] text-ink/85 transition-colors group-hover:text-ink group-focus-visible:text-ink'
 
 const POSTER_SUBTEXT_CLASS =
-  'font-display whitespace-nowrap text-[clamp(0.95rem,min(3.1vw,2.7vh),1.55rem)] font-normal uppercase leading-none tracking-[0.03em] text-foreground/45'
+  'font-display whitespace-nowrap text-[clamp(1.05rem,min(3.5vw,3.1vh),1.75rem)] font-bold [font-stretch:condensed] uppercase leading-none tracking-[0.05em] text-foreground/45'
 
 export const Route = createFileRoute('/_crt/about')({
   loader: async () => getServerDateInfo(),
@@ -188,6 +190,7 @@ function PosterEmailLink({ gpuTextActive }: { gpuTextActive: boolean }) {
         <span
           data-gpu-line=""
           data-gpu-underline=""
+          data-gpu-ink=""
           className={[
             POSTER_LINK_TEXT_CLASS,
             gpuTextActive ? 'opacity-0' : '',
@@ -305,7 +308,19 @@ function AboutPage() {
 
   useEffect(() => {
     const raf = window.requestAnimationFrame(() => notifyGpuTextDirty())
-    return () => window.cancelAnimationFrame(raf)
+    let cancelled = false
+    if ('fonts' in document) {
+      void Promise.all([
+        document.fonts.load(`900 48px 'Swissposters'`, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'),
+        document.fonts.load(`700 24px 'Swissposters'`, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'),
+      ]).then(() => {
+        if (!cancelled) notifyGpuTextDirty()
+      })
+    }
+    return () => {
+      cancelled = true
+      window.cancelAnimationFrame(raf)
+    }
   }, [gpuTextActive, locale])
 
   return (
@@ -321,7 +336,7 @@ function AboutPage() {
         aria-hidden="true"
         data-gpu-text="poster"
         className={[
-          'flex max-w-[min(94vw,56rem)] flex-col items-center gap-[clamp(0.32rem,1.1vh,0.75rem)]',
+          'flex max-w-[min(96vw,64rem)] flex-col items-center gap-[clamp(0.32rem,1.1vh,0.75rem)]',
           gpuTextActive ? 'opacity-0' : '',
         ].join(' ')}
       >
@@ -333,9 +348,10 @@ function AboutPage() {
           <span
             data-gpu-line=""
             data-gpu-underline=""
-            className={MICRO_CLASS}
+            data-gpu-ink=""
+            className={MICRO_BASE_CLASS}
           >
-            AKA
+            aka
           </span>
           <span data-gpu-line="" className={WORD_CLASS}>
             KIRDES
@@ -343,7 +359,8 @@ function AboutPage() {
           <span
             aria-hidden="true"
             data-gpu-glyph="asterisk"
-            className="inline-flex h-[clamp(1.25rem,min(5.6vw,5.4vh),3.2rem)] w-[clamp(1.25rem,min(5.6vw,5.4vh),3.2rem)] shrink-0 items-center justify-center text-foreground"
+            data-gpu-ink=""
+            className="inline-flex h-[clamp(1.25rem,min(5.6vw,5.4vh),3.2rem)] w-[clamp(1.25rem,min(5.6vw,5.4vh),3.2rem)] shrink-0 items-center justify-center text-ink"
           >
             <svg viewBox="0 0 40 40" className="h-full w-full" stroke="currentColor" strokeWidth="4.2">
               <line x1="20" y1="3" x2="20" y2="37" />
@@ -371,7 +388,8 @@ function AboutPage() {
           <span
             aria-hidden="true"
             data-gpu-glyph="arrow"
-            className="inline-flex h-[clamp(1.25rem,min(5.6vw,5.4vh),3.2rem)] w-[clamp(3.2rem,min(14vw,13vh),7.5rem)] shrink-0 items-center text-foreground"
+            data-gpu-ink=""
+            className="inline-flex h-[clamp(1.25rem,min(5.6vw,5.4vh),3.2rem)] w-[clamp(3.2rem,min(14vw,13vh),7.5rem)] shrink-0 items-center text-ink"
           >
             <svg viewBox="0 0 120 32" className="h-full w-full" fill="none">
               <line x1="2" y1="16" x2="104" y2="16" stroke="currentColor" strokeWidth="3.5" />
@@ -395,6 +413,7 @@ function AboutPage() {
           <span
             data-gpu-line=""
             data-gpu-underline=""
+            data-gpu-ink=""
             className={MICRO_CLASS}
           >
             {m.about_in()}
@@ -412,6 +431,7 @@ function AboutPage() {
           <span
             data-gpu-line=""
             data-gpu-underline=""
+            data-gpu-ink=""
             className={MICRO_CLASS}
           >
             {m.about_the()}
@@ -422,7 +442,8 @@ function AboutPage() {
           <span
             aria-hidden="true"
             data-gpu-glyph="chevrons"
-            className="inline-flex h-[clamp(1rem,min(4.2vw,4.2vh),2.4rem)] w-[clamp(2.4rem,min(10vw,10vh),5.6rem)] shrink-0 overflow-hidden text-foreground [mask-image:linear-gradient(90deg,transparent,black_14%,black_86%,transparent)]"
+            data-gpu-ink=""
+            className="inline-flex h-[clamp(1rem,min(4.2vw,4.2vh),2.4rem)] w-[clamp(2.4rem,min(10vw,10vh),5.6rem)] shrink-0 overflow-hidden text-ink [mask-image:linear-gradient(90deg,transparent,black_14%,black_86%,transparent)]"
           >
             <svg
               viewBox="0 0 80 10"
@@ -457,7 +478,8 @@ function AboutPage() {
           <span
             aria-hidden="true"
             data-gpu-glyph="rings"
-            className="inline-flex h-[clamp(1.25rem,min(5.6vw,5.4vh),3.2rem)] w-[clamp(2.8rem,min(11vw,10.5vh),6rem)] shrink-0 items-center justify-center text-foreground"
+            data-gpu-ink=""
+            className="inline-flex h-[clamp(1.25rem,min(5.6vw,5.4vh),3.2rem)] w-[clamp(2.8rem,min(11vw,10.5vh),6rem)] shrink-0 items-center justify-center text-ink"
           >
             <svg viewBox="0 0 96 36" className="h-full w-full" fill="none" stroke="currentColor" strokeWidth="2.5">
               <circle cx="30" cy="18" r="13" />
@@ -470,6 +492,7 @@ function AboutPage() {
               <span
                 data-gpu-line=""
                 data-gpu-underline=""
+                data-gpu-ink=""
                 className={MICRO_CLASS}
               >
                 {m.about_with()}
@@ -501,6 +524,7 @@ function AboutPage() {
           <span
             data-gpu-line=""
             data-gpu-underline=""
+            data-gpu-ink=""
             className={MICRO_CLASS}
           >
             {m.about_and()}
@@ -558,6 +582,7 @@ function AboutPage() {
           <span
             data-gpu-line=""
             data-gpu-underline=""
+            data-gpu-ink=""
             className={[
               POSTER_LINK_TEXT_CLASS,
               gpuTextActive ? 'opacity-0' : '',
@@ -591,6 +616,7 @@ function AboutPage() {
           <span
             data-gpu-line=""
             data-gpu-underline=""
+            data-gpu-ink=""
             className={[
               POSTER_LINK_TEXT_CLASS,
               gpuTextActive ? 'opacity-0' : '',
@@ -622,6 +648,7 @@ function AboutPage() {
           <span
             data-gpu-line=""
             data-gpu-underline=""
+            data-gpu-ink=""
             className={[
               POSTER_LINK_TEXT_CLASS,
               gpuTextActive ? 'opacity-0' : '',

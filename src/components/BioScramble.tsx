@@ -106,9 +106,10 @@ export function BioScramble() {
       <p
         aria-hidden="true"
         data-gpu-text="block"
+        data-gpu-ink=""
         className={[
           gpuActive ? '' : 'animate-boil',
-          'select-none text-2xs uppercase leading-relaxed tracking-wider text-foreground/65 sm:text-xs',
+          'select-none text-2xs uppercase leading-relaxed tracking-wider text-ink sm:text-xs',
         ].join(' ')}
       >
         {display}

@@ -1089,7 +1089,16 @@ fn fsComposite(in: VertexOut) -> @location(0) vec4f {
   var textA = 0.0;
   var textRgb = u.fgColor.rgb;
   if (inTextBounds) {
-    let tMid = textureSampleLevel(textTex, textSamp, textUv, 0.0).a;
+    let tSample = textureSampleLevel(textTex, textSamp, textUv, 0.0);
+    let tMid = tSample.a;
+    let inkCol = vec3f(1.0 - isLight);
+    let fgMix = select(
+      1.0,
+      clamp(tSample.r / max(tSample.g, 0.001), 0.0, 1.0),
+      tSample.g > 0.001
+    );
+    let baseTextCol = mix(inkCol, u.fgColor.rgb, fgMix);
+    textRgb = baseTextCol;
     textA = tMid;
 
     let textChroma = clamp(
@@ -1147,7 +1156,7 @@ fn fsComposite(in: VertexOut) -> @location(0) vec4f {
       let totalT = clamp(tMid + (fringeC + fringeM) * 0.92, 0.0, 1.0);
       if (totalT > 0.005) {
         let weightedCol =
-          u.fgColor.rgb * tMid +
+          baseTextCol * tMid +
           cyanCol * fringeC * fringeGain +
           magCol * fringeM * fringeGain;
         textRgb = weightedCol / max(tMid + (fringeC + fringeM) * fringeGain, 0.001);
@@ -2275,11 +2284,13 @@ export function GpuBackdrop({
           textDirty = true
           if (!rafId) drawOnce()
         })
-        void document.fonts.ready.then(() => {
+        const onFontsLoaded = () => {
           if (disposed) return
           textDirty = true
           if (!rafId) drawOnce()
-        })
+        }
+        void document.fonts.ready.then(onFontsLoaded)
+        document.fonts.addEventListener?.('loadingdone', onFontsLoaded)
 
         const refreshState = () => {
           fg = readCssRgb('--foreground')
@@ -2953,6 +2964,7 @@ export function GpuBackdrop({
             time: 0,
           })
           unsubscribeTextDirty()
+          document.fonts.removeEventListener?.('loadingdone', onFontsLoaded)
           setGpuTextActive(false)
           bgTexture?.destroy()
           gameTexture?.destroy()

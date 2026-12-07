@@ -31,6 +31,7 @@ interface CachedAnimatedGlyph {
   kind: string
   rect: DOMRect
   alpha: number
+  ink: boolean
 }
 
 const ANIMATED_GLYPH_KINDS = new Set(['chevrons', 'head', 'asterisk', 'rings'])
@@ -102,7 +103,7 @@ export function updateAnimatedPosterGlyphs(
     if (w <= 0 || h <= 0) continue
 
     ctx.clearRect(x0 / dpr, y0 / dpr, w / dpr, h / dpr)
-    drawPosterGlyph(ctx, item.kind, item.rect, item.alpha, simTime)
+    drawPosterGlyph(ctx, item.kind, item.rect, item.alpha, simTime, item.ink)
     dirty.push({ x: x0, y: y0, w, h })
   }
 
@@ -162,16 +163,56 @@ function wrapTextLines(
   return lines
 }
 
+const CANVAS_FONT_STRETCHES = new Set<CanvasFontStretch>([
+  'ultra-condensed',
+  'extra-condensed',
+  'condensed',
+  'semi-condensed',
+  'normal',
+  'semi-expanded',
+  'expanded',
+  'extra-expanded',
+  'ultra-expanded',
+])
+
+function resolveCanvasFontStretch(rawStretch: string): CanvasFontStretch {
+  if (!rawStretch || rawStretch === 'normal' || rawStretch === '100%') {
+    return 'normal'
+  }
+  if (CANVAS_FONT_STRETCHES.has(rawStretch as CanvasFontStretch)) {
+    return rawStretch as CanvasFontStretch
+  }
+  const pct = Number.parseFloat(rawStretch)
+  if (!Number.isFinite(pct)) return 'normal'
+  if (pct <= 56.25) return 'ultra-condensed'
+  if (pct <= 68.75) return 'extra-condensed'
+  if (pct <= 81.25) return 'condensed'
+  if (pct <= 93.75) return 'semi-condensed'
+  if (pct <= 106.25) return 'normal'
+  if (pct <= 118.75) return 'semi-expanded'
+  if (pct <= 137.5) return 'expanded'
+  if (pct <= 175) return 'extra-expanded'
+  return 'ultra-expanded'
+}
+
 function applyFontFromStyle(
   ctx: CanvasRenderingContext2D,
   cs: CSSStyleDeclaration,
 ) {
+  const style = cs.fontStyle && cs.fontStyle !== 'normal' ? `${cs.fontStyle} ` : ''
   const weight = cs.fontWeight || '400'
   const size = cs.fontSize || '10px'
   const family =
     cs.fontFamily ||
     "'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace"
-  ctx.font = `${weight} ${size} ${family}`
+  const stretch = resolveCanvasFontStretch((cs.fontStretch || '').trim())
+  const stretchPart = stretch !== 'normal' ? `${stretch} ` : ''
+
+  ctx.font = `${style}${weight} ${stretchPart}${size} ${family}`
+  if ('fontStretch' in ctx) {
+    ctx.fontStretch = stretch
+  }
+
   if ('letterSpacing' in ctx) {
     ctx.letterSpacing = cs.letterSpacing === 'normal' ? '0px' : cs.letterSpacing
   }
@@ -218,6 +259,9 @@ export function renderGpuTextCanvas(
 
     ctx.save()
     ctx.globalAlpha = alpha
+    if (el.dataset.gpuInk !== undefined) {
+      ctx.fillStyle = '#00ffff'
+    }
     applyFontFromStyle(ctx, cs)
 
     if (kind === 'block') {
@@ -357,15 +401,21 @@ export function renderGpuTextCanvas(
         const gAlpha = parseColorAlpha(gCs.color) * explicitOpacity
         if (gAlpha <= 0.01) continue
         const gKind = gEl.dataset.gpuGlyph || ''
+        const gInk = gEl.dataset.gpuInk !== undefined
         if (ANIMATED_GLYPH_KINDS.has(gKind)) {
-          cachedAnimatedGlyphs.push({ kind: gKind, rect: r, alpha: gAlpha })
+          cachedAnimatedGlyphs.push({
+            kind: gKind,
+            rect: r,
+            alpha: gAlpha,
+            ink: gInk,
+          })
         }
         const rowClip = applyPosterRowTransition(ctx, gEl, r)
         if (!rowClip.visible) {
           if (rowClip.pushed) ctx.restore()
           continue
         }
-        drawPosterGlyph(ctx, gKind, r, gAlpha * rowClip.alpha, simTime)
+        drawPosterGlyph(ctx, gKind, r, gAlpha * rowClip.alpha, simTime, gInk)
         if (rowClip.pushed) ctx.restore()
       }
 
@@ -442,6 +492,9 @@ export function renderGpuTextCanvas(
           continue
         }
         ctx.globalAlpha = Math.max(0, Math.min(1, lineAlpha * rowClip.alpha))
+        if (lineEl.dataset.gpuInk !== undefined) {
+          ctx.fillStyle = '#00ffff'
+        }
         applyFontFromStyle(ctx, lineCs)
 
         const align = lineCs.textAlign
@@ -461,17 +514,16 @@ export function renderGpuTextCanvas(
               : rect.left
 
         ctx.textBaseline = 'alphabetic'
-        const metrics = ctx.measureText(text)
+        // Measure a fixed cap-height reference ('H') instead of `text` so words
+        // with commas/descenders/accents (e.g. "2019,", "FRANCE,", "INGÉNIEUR")
+        // share the exact same baseline as plain words in the same row.
+        const refMetrics = ctx.measureText('H')
         const boxMidY = rect.top + rect.height * 0.5
         if (
-          Number.isFinite(metrics.actualBoundingBoxAscent) &&
-          Number.isFinite(metrics.actualBoundingBoxDescent) &&
-          metrics.actualBoundingBoxAscent > 0
+          Number.isFinite(refMetrics.actualBoundingBoxAscent) &&
+          refMetrics.actualBoundingBoxAscent > 0
         ) {
-          const visualOffset =
-            (metrics.actualBoundingBoxAscent -
-              metrics.actualBoundingBoxDescent) *
-            0.5
+          const visualOffset = refMetrics.actualBoundingBoxAscent * 0.5
           ctx.fillText(text, anchorX, boxMidY + visualOffset)
         } else {
           ctx.textBaseline = 'middle'
@@ -841,21 +893,20 @@ function drawAsterisk(
   cx: number,
   cy: number,
   radius: number,
-  strokeWidth: number,
+  _strokeWidth: number,
   rotation = 0,
 ) {
+  const halfThick = radius * 0.311
+  const cornerR = radius * 0.086
   ctx.save()
-  ctx.strokeStyle = '#ffffff'
-  ctx.lineWidth = strokeWidth
-  ctx.lineCap = 'butt'
+  ctx.translate(cx, cy)
   for (let i = 0; i < 3; i++) {
-    const angle = rotation + (i * Math.PI) / 3 + Math.PI / 6
-    const dx = Math.cos(angle) * radius
-    const dy = Math.sin(angle) * radius
+    ctx.save()
+    ctx.rotate(rotation + (i * Math.PI) / 3)
     ctx.beginPath()
-    ctx.moveTo(cx - dx, cy - dy)
-    ctx.lineTo(cx + dx, cy + dy)
-    ctx.stroke()
+    ctx.roundRect(-halfThick, -radius, halfThick * 2, radius * 2, cornerR)
+    ctx.fill()
+    ctx.restore()
   }
   ctx.restore()
 }
@@ -866,16 +917,18 @@ function drawPosterGlyph(
   r: DOMRect,
   alpha: number,
   simTime = 0,
+  useInk = false,
 ) {
   const cx = r.left + r.width * 0.5
   const cy = r.top + r.height * 0.5
   const h = r.height
   const w = r.width
+  const paintColor = useInk ? '#00ffff' : '#ffffff'
 
   ctx.save()
   ctx.globalAlpha = Math.max(0, Math.min(1, alpha))
-  ctx.fillStyle = '#ffffff'
-  ctx.strokeStyle = '#ffffff'
+  ctx.fillStyle = paintColor
+  ctx.strokeStyle = paintColor
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
 

@@ -377,7 +377,7 @@ function CrtLayout() {
                     onClick={(e) => handleNavClick(e, '/', isHome)}
                     className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch inline-flex items-center gap-2 transition-opacity hover:opacity-80"
                   >
-                    <span className="animate-boil">KIRDES.ME</span>
+                    <span className="animate-boil text-ink">KIRDES.ME</span>
                     <span
                       aria-hidden="true"
                       className="inline-flex h-2 w-10 shrink-0 overflow-hidden text-accent/35 [mask-image:linear-gradient(90deg,transparent,black_14%,black_86%,transparent)] sm:h-2.5 sm:w-12"
@@ -476,8 +476,8 @@ function CrtLayout() {
                   className={[
                     'group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch transition-colors',
                     active
-                      ? 'text-foreground'
-                      : 'text-foreground/45 hover:text-foreground',
+                      ? 'text-ink'
+                      : 'text-ink/45 hover:text-ink',
                   ].join(' ')}
                 >
                   {active ? (
