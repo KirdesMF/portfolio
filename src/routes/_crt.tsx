@@ -619,9 +619,11 @@ function CrtLayout() {
               <HudLine index={0} className="sm:hidden">
                 <AudioMeterButton />
               </HudLine>
-              <HudLine index={0}>
-                <MagnetChargeHint />
-              </HudLine>
+              {isHome && (
+                <HudLine index={0} exiting={isExiting} pageOnly>
+                  <MagnetChargeHint />
+                </HudLine>
+              )}
               <div className="mt-0.5 flex flex-col items-start gap-0.5 sm:mt-1 sm:gap-1">
                 <HudLine index={1}>
                   <LocaleToggle />
