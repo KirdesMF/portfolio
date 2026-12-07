@@ -23,10 +23,10 @@ const POSTER_LINKS = [
 ] as const
 
 const WORD_CLASS =
-  'font-display whitespace-nowrap text-[clamp(1.85rem,min(8.4vw,8.2vh),5.1rem)] font-black uppercase leading-[0.88] tracking-[0.03em] text-foreground'
+  'font-display whitespace-nowrap text-[clamp(1.4rem,min(6.4vw,6.4vh),3.85rem)] font-black uppercase leading-[0.88] tracking-[0.03em] text-foreground'
 
 const MICRO_BASE_CLASS =
-  'font-display self-start whitespace-nowrap pt-[0.08em] text-[clamp(0.72rem,min(2.5vw,2.4vh),1.4rem)] font-bold leading-none tracking-[0.05em] text-ink'
+  'font-display self-start whitespace-nowrap pt-[0.08em] text-[clamp(0.58rem,min(2vw,1.95vh),1.1rem)] font-bold leading-none tracking-[0.05em] text-ink'
 
 const MICRO_CLASS = `${MICRO_BASE_CLASS} uppercase`
 
@@ -37,10 +37,10 @@ const POSTER_LINK_CLASS =
   'group cursor-pointer whitespace-nowrap rounded-xs focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink'
 
 const POSTER_LINK_TEXT_CLASS =
-  'font-display inline-block text-[clamp(1.05rem,min(3.5vw,3.1vh),1.75rem)] font-bold uppercase leading-none tracking-[0.05em] text-ink/85 transition-colors group-hover:text-ink group-focus-visible:text-ink'
+  'font-display inline-block text-[clamp(0.85rem,min(2.7vw,2.5vh),1.35rem)] font-bold uppercase leading-none tracking-[0.05em] text-ink/85 transition-colors group-hover:text-ink group-focus-visible:text-ink'
 
 const POSTER_SUBTEXT_CLASS =
-  'font-display whitespace-nowrap text-[clamp(1.05rem,min(3.5vw,3.1vh),1.75rem)] font-bold uppercase leading-none tracking-[0.05em] text-foreground/45'
+  'font-display whitespace-nowrap text-[clamp(0.85rem,min(2.7vw,2.5vh),1.35rem)] font-bold uppercase leading-none tracking-[0.05em] text-foreground/45'
 
 export const Route = createFileRoute('/_crt/about')({
   loader: async () => getServerDateInfo(),
