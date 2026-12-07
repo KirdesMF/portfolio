@@ -2,6 +2,164 @@ import { readVhsSignal } from './vhs-signal'
 import type { VhsSignalState } from './vhs-signal'
 
 export type VhsAudioMode = 'off' | 'on'
+export type GameMusicTrack =
+  | 'none'
+  | 'title'
+  | 'battle'
+  | 'gameover'
+  | 'top5'
+  | 'highrank'
+
+interface ChiptunePattern {
+  bpm: number
+  gain: number
+  leadWave?: 'pulse25' | 'organ' | 'nasal'
+  leadGate?: number
+  bassGate?: number
+  lead: ReadonlyArray<number>
+  bass: ReadonlyArray<number>
+  perc: ReadonlyArray<number> // 0=rest, 1=hihat tick, 2=snare accent
+}
+
+// MIDI note -> Hz
+function midiToHz(midi: number): number {
+  return 440 * Math.pow(2, (midi - 69) / 12)
+}
+
+// 4 authentic 1981 Namco WSG-style Galaga chiptune loops (16th-note grids)
+const GAME_MUSIC_PATTERNS: Record<
+  Exclude<GameMusicTrack, 'none'>,
+  ChiptunePattern
+> = {
+  // 1. BEFORE START: Cosmic deep-space attract loop (D Dorian / D minor, 116 BPM, 64 steps)
+  // Floating starfield arpeggios + deep orbital bass pedal + whisper-light pulse
+  title: {
+    bpm: 116,
+    gain: 0.5,
+    lead: [
+      62, 0, 69, 0, 74, 0, 72, 0, 69, 0, 0, 0, 65, 0, 69, 0,
+      67, 0, 74, 0, 79, 0, 77, 0, 74, 0, 0, 0, 72, 0, 69, 0,
+      65, 0, 72, 0, 77, 0, 76, 0, 72, 0, 0, 0, 69, 0, 72, 0,
+      64, 0, 69, 0, 76, 0, 74, 0, 73, 0, 0, 0, 69, 0, 0, 0,
+    ],
+    bass: [
+      38, 0, 0, 0, 50, 0, 0, 0, 38, 0, 0, 0, 45, 0, 0, 0,
+      43, 0, 0, 0, 55, 0, 0, 0, 43, 0, 0, 0, 50, 0, 0, 0,
+      41, 0, 0, 0, 53, 0, 0, 0, 41, 0, 0, 0, 48, 0, 0, 0,
+      45, 0, 0, 0, 52, 0, 0, 0, 45, 0, 0, 0, 43, 0, 40, 0,
+    ],
+    perc: [
+      1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0,
+      1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0,
+      1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0,
+      1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 2, 0, 0, 0,
+    ],
+  },
+
+  // 2. DURING FIGHT: Sci-fi Galactic Space-Combat loop (E minor / Phrygian cosmic pulse, 148 BPM, 64 steps)
+  // Driving synth-arcade space bass + soaring minor-key starfighter lead
+  battle: {
+    bpm: 148,
+    gain: 0.45,
+    lead: [
+      64, 0, 71, 0, 76, 0, 74, 71, 72, 0, 71, 0, 67, 0, 0, 0,
+      64, 0, 71, 0, 79, 0, 76, 74, 76, 0, 0, 0, 71, 0, 0, 0,
+      72, 0, 76, 0, 79, 0, 77, 76, 74, 0, 72, 0, 71, 0, 67, 0,
+      69, 0, 71, 0, 72, 0, 74, 72, 71, 0, 0, 67, 64, 0, 0, 0,
+    ],
+    bass: [
+      40, 0, 40, 52, 40, 0, 47, 0, 40, 0, 40, 52, 43, 0, 47, 0,
+      40, 0, 40, 52, 40, 0, 47, 0, 40, 0, 43, 0, 47, 0, 52, 0,
+      48, 0, 48, 60, 48, 0, 55, 0, 43, 0, 43, 55, 43, 0, 50, 0,
+      45, 0, 45, 57, 47, 0, 54, 0, 47, 0, 43, 0, 42, 0, 39, 0,
+    ],
+    perc: [
+      1, 0, 1, 0, 2, 0, 1, 0, 1, 0, 1, 0, 2, 0, 1, 0,
+      1, 0, 1, 0, 2, 0, 1, 0, 1, 0, 1, 0, 2, 0, 1, 1,
+      1, 0, 1, 0, 2, 0, 1, 0, 1, 0, 1, 0, 2, 0, 1, 0,
+      1, 0, 1, 0, 2, 0, 1, 0, 1, 0, 2, 0, 2, 0, 1, 0,
+    ],
+  },
+
+  // 3. WHEN LOST (Outside Top 5): Truly sad, slow, lonely deep-space lament (D minor, 66 BPM, zero perc)
+  // Soft hollow organ melody with lingering sustained notes & weeping half-step sighs
+  gameover: {
+    bpm: 66,
+    gain: 0.56,
+    leadWave: 'organ',
+    leadGate: 2.8,
+    bassGate: 3.4,
+    lead: [
+      69, 0, 0, 0, 65, 0, 0, 0, 64, 0, 0, 0, 62, 0, 0, 0,
+      70, 0, 0, 0, 69, 0, 0, 0, 67, 0, 0, 0, 64, 0, 0, 0,
+      65, 0, 0, 0, 64, 0, 0, 0, 62, 0, 0, 0, 61, 0, 0, 0,
+      62, 0, 0, 0, 57, 0, 0, 0, 57, 0, 0, 0, 0, 0, 0, 0,
+    ],
+    bass: [
+      38, 0, 0, 0, 0, 0, 0, 0, 45, 0, 0, 0, 0, 0, 0, 0,
+      46, 0, 0, 0, 0, 0, 0, 0, 43, 0, 0, 0, 0, 0, 0, 0,
+      41, 0, 0, 0, 0, 0, 0, 0, 45, 0, 0, 0, 45, 0, 0, 0,
+      38, 0, 0, 0, 0, 0, 0, 0, 38, 0, 0, 0, 0, 0, 0, 0,
+    ],
+    perc: [
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    ],
+  },
+
+  // 4. TOP 5 (#2-#5): Bittersweet, dignified & hopeful (A minor -> F -> G -> C, 98 BPM)
+  top5: {
+    bpm: 98,
+    gain: 0.54,
+    leadWave: 'organ',
+    leadGate: 1.75,
+    bassGate: 2.1,
+    lead: [
+      69, 0, 0, 72, 76, 0, 0, 0, 74, 0, 72, 0, 71, 0, 0, 0,
+      69, 0, 0, 72, 77, 0, 0, 0, 76, 0, 74, 0, 72, 0, 0, 0,
+      74, 0, 0, 76, 79, 0, 0, 0, 76, 0, 74, 0, 72, 0, 0, 0,
+      71, 0, 72, 0, 74, 0, 71, 0, 72, 0, 0, 0, 0, 0, 0, 0,
+    ],
+    bass: [
+      45, 0, 0, 0, 52, 0, 0, 0, 43, 0, 0, 0, 50, 0, 0, 0,
+      41, 0, 0, 0, 48, 0, 0, 0, 48, 0, 0, 0, 55, 0, 0, 0,
+      43, 0, 0, 0, 50, 0, 0, 0, 48, 0, 0, 0, 55, 0, 0, 0,
+      43, 0, 0, 0, 47, 0, 0, 0, 48, 0, 0, 0, 52, 0, 0, 0,
+    ],
+    perc: [
+      1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0,
+      1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0,
+      1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0,
+      1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0,
+    ],
+  },
+
+  // 5. TOP 1 (#1 HIGH SCORE!): Joyful, triumphant Galaga Name-Entry ragtime celebration (C major, 148 BPM)
+  highrank: {
+    bpm: 148,
+    gain: 0.58,
+    lead: [
+      72, 0, 76, 79, 0, 81, 79, 0, 76, 0, 72, 74, 0, 76, 0, 0,
+      77, 0, 81, 84, 0, 81, 79, 0, 76, 0, 74, 0, 79, 0, 0, 0,
+      84, 0, 83, 81, 0, 79, 76, 0, 77, 0, 79, 81, 0, 76, 0, 0,
+      74, 76, 77, 79, 0, 83, 84, 0, 79, 0, 84, 0, 0, 0, 79, 0,
+    ],
+    bass: [
+      48, 0, 60, 0, 55, 0, 60, 0, 48, 0, 60, 0, 52, 0, 55, 0,
+      53, 0, 65, 0, 60, 0, 65, 0, 55, 0, 62, 0, 59, 0, 55, 0,
+      48, 0, 60, 0, 52, 0, 60, 0, 53, 0, 65, 0, 48, 0, 60, 0,
+      50, 0, 57, 0, 55, 0, 62, 0, 48, 0, 55, 0, 48, 0, 0, 0,
+    ],
+    perc: [
+      1, 0, 1, 0, 2, 0, 1, 0, 1, 0, 1, 0, 2, 0, 1, 1,
+      1, 0, 1, 0, 2, 0, 1, 0, 1, 0, 1, 0, 2, 0, 1, 0,
+      1, 0, 1, 0, 2, 0, 1, 0, 1, 0, 1, 0, 2, 0, 1, 1,
+      1, 0, 1, 0, 2, 0, 1, 0, 1, 0, 2, 0, 2, 0, 1, 0,
+    ],
+  },
+}
 
 export interface MusicTrack {
   id: string
@@ -44,11 +202,12 @@ class VhsAudioEngine {
   private ctx: AudioContext | null = null
   private masterGain: GainNode | null = null
   private noiseBuffer: AudioBuffer | null = null
+  private arcadeNoiseBuffer: AudioBuffer | null = null
 
-  private tapeSource: AudioBufferSourceNode | null = null
-  private tapeGain: GainNode | null = null
-  private humOsc: OscillatorNode | null = null
-  private humGain: GainNode | null = null
+  // Namco WSG-inspired 4-bit wavetable PeriodicWaves for authentic 1981 Galaga timbre
+  private wsgPulse25: PeriodicWave | null = null
+  private wsgNasal: PeriodicWave | null = null
+  private wsgOrgan: PeriodicWave | null = null
 
   private synthOsc: OscillatorNode | null = null
   private synthGain: GainNode | null = null
@@ -58,6 +217,13 @@ class VhsAudioEngine {
   private beamGain: GainNode | null = null
   private beamActive = false
   private gameSlow = false
+
+  // Galaga WSG chiptune music sequencer (title / battle / gameover / highrank)
+  private gameMusicTrack: GameMusicTrack = 'none'
+  private gameMusicGain: GainNode | null = null
+  private gameMusicTimer: number | null = null
+  private gameMusicStep = 0
+  private gameMusicNextTime = 0
 
   // Vintage VHS/CRT music deck chain
   private musicEl: HTMLAudioElement | null = null
@@ -127,32 +293,62 @@ class VhsAudioEngine {
         data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + white * 0.08) * 1.4))
       }
 
-      // Continuous tape hiss bed
-      const tapeFilter = this.ctx.createBiquadFilter()
-      tapeFilter.type = 'bandpass'
-      tapeFilter.frequency.value = 980
-      tapeFilter.Q.value = 0.65
+      // Precompute 1.5s stepped 15-bit LFSR arcade explosion noise (gritty 1981 PCB crunch)
+      const arcadeLen = Math.floor(this.ctx.sampleRate * 1.5)
+      this.arcadeNoiseBuffer = this.ctx.createBuffer(
+        1,
+        arcadeLen,
+        this.ctx.sampleRate,
+      )
+      const arcadeData = this.arcadeNoiseBuffer.getChannelData(0)
+      let lfsr = 0x5a3c
+      let held = 0
+      const stepSamples = Math.max(3, Math.round(this.ctx.sampleRate / 7600))
+      for (let i = 0; i < arcadeLen; i++) {
+        if (i % stepSamples === 0) {
+          const bit = ((lfsr >> 0) ^ (lfsr >> 1)) & 1
+          lfsr = (lfsr >> 1) | (bit << 14)
+          held = (lfsr & 1) ? 0.92 : -0.92
+        }
+        arcadeData[i] = held
+      }
 
-      this.tapeGain = this.ctx.createGain()
-      this.tapeGain.gain.value = 0.0001
-      tapeFilter.connect(this.tapeGain)
-      this.tapeGain.connect(this.masterGain)
+      // Build Namco WSG-inspired PeriodicWaves (4-bit wavetable character)
+      if (typeof this.ctx.createPeriodicWave === 'function') {
+        const harmonics = 16
+        // 1. 25% duty reedy arcade square (Galaga lead, laser, fanfare)
+        const p25Real = new Float32Array(harmonics)
+        const p25Imag = new Float32Array(harmonics)
+        for (let n = 1; n < harmonics; n++) {
+          const amp = (2 / (n * Math.PI)) * Math.sin(n * Math.PI * 0.25)
+          p25Imag[n] = amp
+        }
+        this.wsgPulse25 = this.ctx.createPeriodicWave(p25Real, p25Imag)
 
-      this.tapeSource = this.ctx.createBufferSource()
-      this.tapeSource.buffer = this.noiseBuffer
-      this.tapeSource.loop = true
-      this.tapeSource.connect(tapeFilter)
-      this.tapeSource.start()
+        // 2. Nasal harmonic saw/pulse hybrid (Galaga diving bug warble & tractor beam)
+        const nasalReal = new Float32Array(harmonics)
+        const nasalImag = new Float32Array(harmonics)
+        for (let n = 1; n < harmonics; n++) {
+          const weight = n % 2 === 1 ? 1.0 : 0.62
+          nasalImag[n] = (weight / Math.pow(n, 0.82)) * (n % 3 === 0 ? -1 : 1)
+        }
+        this.wsgNasal = this.ctx.createPeriodicWave(nasalReal, nasalImag)
 
-      // Subtle warm 58Hz CRT hum
-      this.humOsc = this.ctx.createOscillator()
-      this.humOsc.type = 'sine'
-      this.humOsc.frequency.value = 58
-      this.humGain = this.ctx.createGain()
-      this.humGain.gain.value = 0.0001
-      this.humOsc.connect(this.humGain)
-      this.humGain.connect(this.masterGain)
-      this.humOsc.start()
+        // 3. Stepped hollow triangle/organ (Galaga bassline & harmony)
+        const orgReal = new Float32Array(harmonics)
+        const orgImag = new Float32Array(harmonics)
+        orgImag[1] = 1.0
+        orgImag[2] = 0.24
+        orgImag[3] = -0.34
+        orgImag[5] = 0.16
+        orgImag[7] = -0.09
+        this.wsgOrgan = this.ctx.createPeriodicWave(orgReal, orgImag)
+      }
+
+      // Dedicated gain bus for Galaga WSG chiptune BGM loops
+      this.gameMusicGain = this.ctx.createGain()
+      this.gameMusicGain.gain.value = 0.0001
+      this.gameMusicGain.connect(this.masterGain)
 
       // Live OSC oscilloscope sine synth (active when OSC widget is open)
       const synthFilter = this.ctx.createBiquadFilter()
@@ -169,15 +365,29 @@ class VhsAudioEngine {
       this.synthGain.connect(this.masterGain)
       this.synthOsc.start()
 
-      // Continuous analog laser beam synth hum
+      // Continuous Galaga tractor-beam / phosphor beam synth hum with hypnotic warble
       const beamFilter = this.ctx.createBiquadFilter()
       beamFilter.type = 'bandpass'
-      beamFilter.frequency.value = 640
-      beamFilter.Q.value = 1.8
+      beamFilter.frequency.value = 780
+      beamFilter.Q.value = 2.2
 
       this.beamOsc = this.ctx.createOscillator()
-      this.beamOsc.type = 'sawtooth'
-      this.beamOsc.frequency.value = 210
+      if (this.wsgNasal) {
+        this.beamOsc.setPeriodicWave(this.wsgNasal)
+      } else {
+        this.beamOsc.type = 'sawtooth'
+      }
+      this.beamOsc.frequency.value = 235
+
+      const beamLfo = this.ctx.createOscillator()
+      const beamLfoGain = this.ctx.createGain()
+      beamLfo.type = 'sine'
+      beamLfo.frequency.value = 14.5
+      beamLfoGain.gain.value = 46
+      beamLfo.connect(beamLfoGain)
+      beamLfoGain.connect(this.beamOsc.frequency)
+      beamLfo.start()
+
       this.beamGain = this.ctx.createGain()
       this.beamGain.gain.value = 0.0001
       this.beamOsc.connect(beamFilter)
@@ -345,13 +555,8 @@ class VhsAudioEngine {
   }
 
   private syncContinuous() {
-    if (
-      !this.ctx ||
-      !this.masterGain ||
-      !this.tapeGain ||
-      !this.humGain ||
-      !this.synthGain
-    ) {
+    if (!this.ctx || !this.masterGain || !this.synthGain) {
+      this.syncGameMusic()
       return
     }
     const now = this.ctx.currentTime
@@ -360,30 +565,6 @@ class VhsAudioEngine {
 
     const musicAudible = this.isMusicAudible()
     const runningAmbient = active && this.ambientEnabled && !this.paused
-
-    // Tape hiss: full ambient when idle; subtle warm tape floor under music,
-    // scaling up as the user cranks OSC -> NOISE
-    let hissLevel = 0.0001
-    if (musicAudible) {
-      hissLevel = 0.009 + this.signal.noise * 0.072
-    } else if (runningAmbient) {
-      hissLevel = 0.022 + this.signal.noise * 0.075
-    }
-    this.tapeGain.gain.setTargetAtTime(hissLevel, now, 0.08)
-    if (this.tapeSource) {
-      this.tapeSource.playbackRate.setTargetAtTime(
-        Math.max(0.5, Math.min(2.2, 0.75 + this.speed * 0.25)),
-        now,
-        0.08,
-      )
-    }
-
-    // Duck 58Hz CRT hum & OSC sine drone while music plays so nothing clashes harmonically
-    this.humGain.gain.setTargetAtTime(
-      runningAmbient && !musicAudible ? 0.012 : 0.0001,
-      now,
-      0.1,
-    )
 
     // OSC live sine drone (active only while ambient is on, OSC is open, playing & no music)
     if (this.synthOsc) {
@@ -430,6 +611,158 @@ class VhsAudioEngine {
       } else if (!this.musicEl.paused) {
         this.musicEl.pause()
       }
+    }
+    this.syncGameMusic()
+  }
+
+  setGameMusicTrack(track: GameMusicTrack) {
+    if (this.gameMusicTrack === track) return
+    this.gameMusicTrack = track
+    this.gameMusicStep = 0
+    this.syncGameMusic()
+  }
+
+  private syncGameMusic() {
+    if (typeof window === 'undefined') return
+    const shouldPlay =
+      this.gameMusicTrack !== 'none' &&
+      this.sfxEnabled &&
+      !this.paused &&
+      !document.hidden &&
+      !this.isMusicAudible()
+
+    if (!shouldPlay) {
+      if (this.gameMusicTimer !== null) {
+        window.clearInterval(this.gameMusicTimer)
+        this.gameMusicTimer = null
+      }
+      if (this.ctx && this.gameMusicGain) {
+        this.gameMusicGain.gain.setTargetAtTime(
+          0.0001,
+          this.ctx.currentTime,
+          0.04,
+        )
+      }
+      return
+    }
+
+    const ctx = this.ensureContext()
+    if (!ctx || !this.gameMusicGain) return
+    const pattern = GAME_MUSIC_PATTERNS[this.gameMusicTrack as Exclude<GameMusicTrack, 'none'>]
+    if (!pattern) return
+
+    this.gameMusicGain.gain.setTargetAtTime(
+      pattern.gain,
+      ctx.currentTime,
+      0.06,
+    )
+
+    if (this.gameMusicTimer === null) {
+      this.gameMusicNextTime = ctx.currentTime + 0.04
+      this.gameMusicTimer = window.setInterval(() => {
+        this.pumpGameMusic()
+      }, 25)
+    }
+  }
+
+  private pumpGameMusic() {
+    if (
+      !this.ctx ||
+      !this.gameMusicGain ||
+      this.gameMusicTrack === 'none' ||
+      !this.sfxEnabled ||
+      this.paused ||
+      document.hidden ||
+      this.isMusicAudible()
+    ) {
+      this.syncGameMusic()
+      return
+    }
+
+    const pattern = GAME_MUSIC_PATTERNS[this.gameMusicTrack]
+    const tempoScale = this.gameSlow ? 0.62 : 1
+    const stepDur = 60 / (pattern.bpm * tempoScale) / 4
+    const lookahead = 0.13
+
+    if (this.gameMusicNextTime < this.ctx.currentTime - 0.1) {
+      this.gameMusicNextTime = this.ctx.currentTime + 0.02
+    }
+
+    while (this.gameMusicNextTime < this.ctx.currentTime + lookahead) {
+      const idx = this.gameMusicStep % pattern.lead.length
+      this.scheduleGameMusicStep(pattern, idx, this.gameMusicNextTime, stepDur)
+      this.gameMusicNextTime += stepDur
+      this.gameMusicStep = (this.gameMusicStep + 1) % pattern.lead.length
+    }
+  }
+
+  private scheduleGameMusicStep(
+    pattern: ChiptunePattern,
+    idx: number,
+    time: number,
+    stepDur: number,
+  ) {
+    const ctx = this.ctx
+    const bus = this.gameMusicGain
+    if (!ctx || !bus) return
+    const pitchScale = this.gameSlow ? 0.75 : 1
+
+    // Channel 1: WSG lead melody (pulse25 by default, or mournful organ for sad/bittersweet tracks)
+    const leadNote = pattern.lead[idx]
+    if (leadNote > 0) {
+      const osc = ctx.createOscillator()
+      const g = ctx.createGain()
+      const wave = pattern.leadWave ?? 'pulse25'
+      this.setWsgWave(osc, wave)
+      osc.frequency.setValueAtTime(midiToHz(leadNote) * pitchScale, time)
+      const dur = stepDur * (pattern.leadGate ?? 0.88)
+      const attack = wave === 'organ' ? 0.022 : 0.004
+      const peak = wave === 'organ' ? 0.068 : 0.055
+      g.gain.setValueAtTime(0.0001, time)
+      g.gain.linearRampToValueAtTime(peak, time + attack)
+      g.gain.setValueAtTime(peak * 0.78, time + dur * 0.65)
+      g.gain.exponentialRampToValueAtTime(0.0001, time + dur)
+      osc.connect(g)
+      g.connect(bus)
+      osc.start(time)
+      osc.stop(time + dur + 0.025)
+    }
+
+    // Channel 2: WSG organ/triangle bassline
+    const bassNote = pattern.bass[idx]
+    if (bassNote > 0) {
+      const osc = ctx.createOscillator()
+      const g = ctx.createGain()
+      this.setWsgWave(osc, 'organ')
+      osc.frequency.setValueAtTime(midiToHz(bassNote) * pitchScale, time)
+      const dur = stepDur * (pattern.bassGate ?? 1.15)
+      g.gain.setValueAtTime(0.0001, time)
+      g.gain.linearRampToValueAtTime(0.068, time + 0.012)
+      g.gain.exponentialRampToValueAtTime(0.0001, time + dur)
+      osc.connect(g)
+      g.connect(bus)
+      osc.start(time)
+      osc.stop(time + dur + 0.025)
+    }
+
+    // Channel 3: 8-bit LFSR percussion tick (hi-hat / snare)
+    const perc = pattern.perc[idx]
+    if (perc > 0 && (this.arcadeNoiseBuffer || this.noiseBuffer)) {
+      const src = ctx.createBufferSource()
+      src.buffer = this.arcadeNoiseBuffer ?? this.noiseBuffer
+      const hp = ctx.createBiquadFilter()
+      hp.type = perc === 2 ? 'bandpass' : 'highpass'
+      hp.frequency.value = perc === 2 ? 2200 : 4800
+      hp.Q.value = perc === 2 ? 1.2 : 0.8
+      const g = ctx.createGain()
+      const dur = perc === 2 ? 0.055 : 0.022
+      g.gain.setValueAtTime(0.0001, time)
+      g.gain.linearRampToValueAtTime(perc === 2 ? 0.036 : 0.016, time + 0.002)
+      g.gain.exponentialRampToValueAtTime(0.0001, time + dur)
+      src.connect(hp)
+      hp.connect(g)
+      g.connect(bus)
+      src.start(time, Math.random() * 0.6, dur + 0.01)
     }
   }
 
@@ -776,52 +1109,389 @@ class VhsAudioEngine {
     }
   }
 
-  // Layered analog CRT arcade laser zap (with stereo pan & subtle micro-pitch variance)
+  // Helper to apply a Namco WSG PeriodicWave with graceful fallback
+  private setWsgWave(
+    osc: OscillatorNode,
+    kind: 'pulse25' | 'nasal' | 'organ',
+  ) {
+    const wave =
+      kind === 'pulse25'
+        ? this.wsgPulse25
+        : kind === 'nasal'
+          ? this.wsgNasal
+          : this.wsgOrgan
+    if (wave) {
+      osc.setPeriodicWave(wave)
+    } else {
+      osc.type = kind === 'organ' ? 'triangle' : 'square'
+    }
+  }
+
+  // Galaga-style rapid stepped-frequency WSG pulse laser zap
   playGameLaser(panX = 0.5, spread = false) {
     if (!this.sfxEnabled || document.hidden) return
     const ctx = this.ensureContext()
     if (!ctx || !this.masterGain) return
     const now = ctx.currentTime
-    const jitter = 0.97 + Math.random() * 0.06
-    const pitch = (this.gameSlow ? 0.65 : 1) * jitter
+    const jitter = 0.985 + Math.random() * 0.03
+    const pitch = (this.gameSlow ? 0.64 : 1) * jitter
     this.emitPulse(0.65)
 
-    // Primary snappy laser body
+    // Primary stepped WSG 25% pulse drop (snappy 1981 Galaga fighter "PEW!")
     const osc = ctx.createOscillator()
-    const lp = ctx.createBiquadFilter()
+    const hp = ctx.createBiquadFilter()
     const gain = ctx.createGain()
-    osc.type = 'sawtooth'
-    osc.frequency.setValueAtTime((spread ? 1280 : 1120) * pitch, now)
-    osc.frequency.exponentialRampToValueAtTime(220 * pitch, now + 0.085)
+    this.setWsgWave(osc, 'pulse25')
 
-    lp.type = 'lowpass'
-    lp.frequency.setValueAtTime(3400, now)
-    lp.frequency.exponentialRampToValueAtTime(640, now + 0.09)
-    lp.Q.value = 2.4
+    const base = (spread ? 2750 : 2460) * pitch
+    const steps = [1.0, 0.78, 0.56, 0.37, 0.22]
+    const stepDt = 0.0115
+    steps.forEach((mult, i) => {
+      osc.frequency.setValueAtTime(base * mult, now + i * stepDt)
+    })
+
+    hp.type = 'highpass'
+    hp.frequency.value = 320
 
     gain.gain.setValueAtTime(0.0001, now)
-    gain.gain.linearRampToValueAtTime(0.068, now + 0.003)
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.092)
+    gain.gain.linearRampToValueAtTime(0.068, now + 0.002)
+    gain.gain.setValueAtTime(0.056, now + 0.036)
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.066)
 
-    osc.connect(lp)
-    lp.connect(gain)
+    osc.connect(hp)
+    hp.connect(gain)
     this.connectPanned(ctx, gain, panX)
     osc.start(now)
-    osc.stop(now + 0.098)
+    osc.stop(now + 0.072)
 
-    // Crisp high transient chirp (gives that arcade phosphor "pew" attack)
-    const chirp = ctx.createOscillator()
-    const chirpG = ctx.createGain()
-    chirp.type = 'triangle'
-    chirp.frequency.setValueAtTime((spread ? 2240 : 1860) * pitch, now)
-    chirp.frequency.exponentialRampToValueAtTime(520 * pitch, now + 0.036)
-    chirpG.gain.setValueAtTime(0.0001, now)
-    chirpG.gain.linearRampToValueAtTime(0.048, now + 0.002)
-    chirpG.gain.exponentialRampToValueAtTime(0.0001, now + 0.038)
-    chirp.connect(chirpG)
-    this.connectPanned(ctx, chirpG, panX)
-    chirp.start(now)
-    chirp.stop(now + 0.042)
+    // Crisp harmonic ring transient for extra twin-fighter arcade punch
+    const ring = ctx.createOscillator()
+    const ringG = ctx.createGain()
+    ring.type = 'square'
+    ring.frequency.setValueAtTime((spread ? 3480 : 3120) * pitch, now)
+    ring.frequency.exponentialRampToValueAtTime(920 * pitch, now + 0.024)
+    ringG.gain.setValueAtTime(0.0001, now)
+    ringG.gain.linearRampToValueAtTime(0.028, now + 0.0015)
+    ringG.gain.exponentialRampToValueAtTime(0.0001, now + 0.028)
+    ring.connect(ringG)
+    this.connectPanned(ctx, ringG, panX)
+    ring.start(now)
+    ring.stop(now + 0.032)
+  }
+
+  // Iconic Galaga alien dive-bomb warble swoop ("bwee-oo-oo-oo!")
+  playGameDive(panX = 0.5, isCommander = false) {
+    if (!this.sfxEnabled || document.hidden) return
+    const ctx = this.ensureContext()
+    if (!ctx || !this.masterGain) return
+    const now = ctx.currentTime
+    const pitch = this.gameSlow ? 0.6 : 1
+
+    const dur = isCommander ? 0.5 : 0.38
+    const osc = ctx.createOscillator()
+    const lfo = ctx.createOscillator()
+    const lfoG = ctx.createGain()
+    const bp = ctx.createBiquadFilter()
+    const g = ctx.createGain()
+
+    this.setWsgWave(osc, 'nasal')
+    osc.frequency.setValueAtTime((isCommander ? 1180 : 1440) * pitch, now)
+    osc.frequency.exponentialRampToValueAtTime(
+      (isCommander ? 240 : 340) * pitch,
+      now + dur,
+    )
+
+    // Fast arcade trill modulation gives the unmistakable Galaga swoop warble
+    lfo.type = 'sine'
+    lfo.frequency.setValueAtTime(isCommander ? 20 : 25, now)
+    lfo.frequency.linearRampToValueAtTime(isCommander ? 13 : 16, now + dur)
+    lfoG.gain.setValueAtTime((isCommander ? 125 : 140) * pitch, now)
+    lfoG.gain.exponentialRampToValueAtTime(28 * pitch, now + dur)
+    lfo.connect(lfoG)
+    lfoG.connect(osc.frequency)
+
+    bp.type = 'bandpass'
+    bp.frequency.setValueAtTime(1600 * pitch, now)
+    bp.frequency.exponentialRampToValueAtTime(520 * pitch, now + dur)
+    bp.Q.value = 1.4
+
+    g.gain.setValueAtTime(0.0001, now)
+    g.gain.linearRampToValueAtTime(isCommander ? 0.064 : 0.052, now + 0.025)
+    g.gain.setValueAtTime(isCommander ? 0.05 : 0.04, now + dur * 0.65)
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dur)
+
+    osc.connect(bp)
+    bp.connect(g)
+    this.connectPanned(ctx, g, panX)
+    osc.start(now)
+    lfo.start(now)
+    osc.stop(now + dur + 0.02)
+    lfo.stop(now + dur + 0.02)
+  }
+
+  // Iconic Boss Galaga 1st-hit metallic armor clang ("tink-BONG!")
+  playGameArmorHit(panX = 0.5) {
+    if (!this.sfxEnabled || document.hidden) return
+    const ctx = this.ensureContext()
+    if (!ctx || !this.masterGain) return
+    const now = ctx.currentTime
+    const pitch = this.gameSlow ? 0.64 : 1
+    this.emitPulse(0.75)
+
+    // High metallic ping
+    const ping = ctx.createOscillator()
+    const pingG = ctx.createGain()
+    this.setWsgWave(ping, 'pulse25')
+    ping.frequency.setValueAtTime(1568 * pitch, now)
+    ping.frequency.setValueAtTime(1175 * pitch, now + 0.022)
+    pingG.gain.setValueAtTime(0.0001, now)
+    pingG.gain.linearRampToValueAtTime(0.075, now + 0.002)
+    pingG.gain.exponentialRampToValueAtTime(0.0001, now + 0.055)
+    ping.connect(pingG)
+    this.connectPanned(ctx, pingG, panX)
+    ping.start(now)
+    ping.stop(now + 0.06)
+
+    // Hollow resonant armor ring
+    const bong = ctx.createOscillator()
+    const bongG = ctx.createGain()
+    this.setWsgWave(bong, 'organ')
+    bong.frequency.setValueAtTime(660 * pitch, now + 0.015)
+    bong.frequency.exponentialRampToValueAtTime(494 * pitch, now + 0.13)
+    bongG.gain.setValueAtTime(0.0001, now + 0.015)
+    bongG.gain.linearRampToValueAtTime(0.095, now + 0.02)
+    bongG.gain.exponentialRampToValueAtTime(0.0001, now + 0.14)
+    bong.connect(bongG)
+    this.connectPanned(ctx, bongG, panX)
+    bong.start(now + 0.015)
+    bong.stop(now + 0.15)
+  }
+
+  // Thrilling Galaga Dual-Fighter docking fanfare (twin harmonic WSG sweep)
+  playGameWingman() {
+    if (!this.sfxEnabled || document.hidden) return
+    const ctx = this.ensureContext()
+    if (!ctx || !this.masterGain) return
+    const now = ctx.currentTime
+    this.emitPulse(0.95)
+
+    const melody = [392.0, 493.88, 587.33, 783.99, 987.77, 1174.66]
+    const harmony = [293.66, 392.0, 493.88, 587.33, 783.99, 880.0]
+    const step = 0.068
+
+    melody.forEach((freq, i) => {
+      const t = now + i * step
+      const isLast = i === melody.length - 1
+      const dur = isLast ? 0.24 : step * 1.15
+
+      const lead = ctx.createOscillator()
+      const leadG = ctx.createGain()
+      this.setWsgWave(lead, 'pulse25')
+      lead.frequency.setValueAtTime(freq, t)
+      leadG.gain.setValueAtTime(0.0001, t)
+      leadG.gain.linearRampToValueAtTime(0.075, t + 0.005)
+      leadG.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+      lead.connect(leadG)
+      this.connectPanned(ctx, leadG, 0.65)
+      lead.start(t)
+      lead.stop(t + dur + 0.02)
+
+      const harm = ctx.createOscillator()
+      const harmG = ctx.createGain()
+      this.setWsgWave(harm, 'organ')
+      harm.frequency.setValueAtTime(harmony[i], t)
+      harmG.gain.setValueAtTime(0.0001, t)
+      harmG.gain.linearRampToValueAtTime(0.06, t + 0.005)
+      harmG.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+      harm.connect(harmG)
+      this.connectPanned(ctx, harmG, 0.35)
+      harm.start(t)
+      harm.stop(t + dur + 0.02)
+    })
+  }
+
+  // Classic sparkling 1-UP extra-life arcade jingle
+  playGameExtraLife() {
+    if (!this.sfxEnabled || document.hidden) return
+    const ctx = this.ensureContext()
+    if (!ctx || !this.masterGain) return
+    const now = ctx.currentTime
+    this.emitPulse(1)
+
+    const notes = [659.25, 783.99, 1318.51, 1046.5, 1174.66, 1567.98]
+    const step = 0.072
+    notes.forEach((freq, i) => {
+      const t = now + i * step
+      const isLast = i === notes.length - 1
+      const dur = isLast ? 0.22 : step * 1.08
+      const osc = ctx.createOscillator()
+      const g = ctx.createGain()
+      this.setWsgWave(osc, 'pulse25')
+      osc.frequency.setValueAtTime(freq, t)
+      g.gain.setValueAtTime(0.0001, t)
+      g.gain.linearRampToValueAtTime(0.085, t + 0.004)
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+      osc.connect(g)
+      this.connectPanned(ctx, g, 0.3 + i * 0.08)
+      osc.start(t)
+      osc.stop(t + dur + 0.02)
+    })
+  }
+
+  // Crisp WSG arcade countdown blip (3, 2, 1)
+  playGameCountdown(step: '3' | '2' | '1') {
+    if (!this.sfxEnabled || document.hidden) return
+    const ctx = this.ensureContext()
+    if (!ctx || !this.masterGain) return
+    const now = ctx.currentTime
+    const freq = step === '3' ? 587.33 : step === '2' ? 659.25 : 783.99
+    const osc = ctx.createOscillator()
+    const g = ctx.createGain()
+    this.setWsgWave(osc, 'pulse25')
+    osc.frequency.setValueAtTime(freq, now)
+    g.gain.setValueAtTime(0.0001, now)
+    g.gain.linearRampToValueAtTime(0.07, now + 0.003)
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.085)
+    osc.connect(g)
+    g.connect(this.masterGain)
+    osc.start(now)
+    osc.stop(now + 0.095)
+  }
+
+  // Hypnotic Galaga Boss Tractor Beam warble sweep pulse
+  playGameTractorPulse(panX = 0.5) {
+    if (!this.sfxEnabled || document.hidden) return
+    const ctx = this.ensureContext()
+    if (!ctx || !this.masterGain) return
+    const now = ctx.currentTime
+    const pitch = this.gameSlow ? 0.65 : 1
+
+    const osc = ctx.createOscillator()
+    const lfo = ctx.createOscillator()
+    const lfoG = ctx.createGain()
+    const bp = ctx.createBiquadFilter()
+    const g = ctx.createGain()
+
+    this.setWsgWave(osc, 'nasal')
+    osc.frequency.setValueAtTime(310 * pitch, now)
+    osc.frequency.linearRampToValueAtTime(520 * pitch, now + 0.16)
+    osc.frequency.linearRampToValueAtTime(290 * pitch, now + 0.34)
+
+    lfo.type = 'sine'
+    lfo.frequency.value = 18
+    lfoG.gain.value = 64 * pitch
+    lfo.connect(lfoG)
+    lfoG.connect(osc.frequency)
+
+    bp.type = 'bandpass'
+    bp.frequency.value = 840 * pitch
+    bp.Q.value = 2.0
+
+    g.gain.setValueAtTime(0.0001, now)
+    g.gain.linearRampToValueAtTime(0.072, now + 0.03)
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.35)
+
+    osc.connect(bp)
+    bp.connect(g)
+    this.connectPanned(ctx, g, panX)
+    osc.start(now)
+    lfo.start(now)
+    osc.stop(now + 0.37)
+    lfo.stop(now + 0.37)
+  }
+
+  // Suspenseful Galaga "Fighter Captured!" descending WSG jingle
+  playGameCapture() {
+    if (!this.sfxEnabled || document.hidden) return
+    const ctx = this.ensureContext()
+    if (!ctx || !this.masterGain) return
+    const now = ctx.currentTime
+    this.emitPulse(1)
+
+    const notes = [659.25, 622.25, 587.33, 554.37, 523.25, 493.88, 440.0, 392.0]
+    const step = 0.082
+    notes.forEach((freq, i) => {
+      const t = now + i * step
+      const dur = i === notes.length - 1 ? 0.28 : step * 1.05
+      const osc = ctx.createOscillator()
+      const g = ctx.createGain()
+      this.setWsgWave(osc, 'nasal')
+      osc.frequency.setValueAtTime(freq, t)
+      g.gain.setValueAtTime(0.0001, t)
+      g.gain.linearRampToValueAtTime(0.08, t + 0.005)
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+      osc.connect(g)
+      g.connect(this.masterGain!)
+      osc.start(t)
+      osc.stop(t + dur + 0.02)
+    })
+  }
+
+  // Triumphant Galaga "Fighter Rescued!" 2-voice WSG fanfare
+  playGameRescue() {
+    if (!this.sfxEnabled || document.hidden) return
+    const ctx = this.ensureContext()
+    if (!ctx || !this.masterGain) return
+    const now = ctx.currentTime
+    this.emitPulse(1)
+
+    const lead = [523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5, 1318.51]
+    const harm = [392.0, 523.25, 659.25, 783.99, 739.99, 783.99, 1046.5]
+    const step = 0.072
+    lead.forEach((freq, i) => {
+      const t = now + i * step
+      const dur = i === lead.length - 1 ? 0.34 : step * 1.1
+      const l = ctx.createOscillator()
+      const lG = ctx.createGain()
+      this.setWsgWave(l, 'pulse25')
+      l.frequency.setValueAtTime(freq, t)
+      lG.gain.setValueAtTime(0.0001, t)
+      lG.gain.linearRampToValueAtTime(0.085, t + 0.004)
+      lG.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+      l.connect(lG)
+      this.connectPanned(ctx, lG, 0.62)
+      l.start(t)
+      l.stop(t + dur + 0.02)
+
+      const h = ctx.createOscillator()
+      const hG = ctx.createGain()
+      this.setWsgWave(h, 'organ')
+      h.frequency.setValueAtTime(harm[i], t)
+      hG.gain.setValueAtTime(0.0001, t)
+      hG.gain.linearRampToValueAtTime(0.065, t + 0.004)
+      hG.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+      h.connect(hG)
+      this.connectPanned(ctx, hG, 0.38)
+      h.start(t)
+      h.stop(t + dur + 0.02)
+    })
+  }
+
+  // Punishing jingle if you accidentally shoot your own captured fighter
+  playGameCapturedLost() {
+    if (!this.sfxEnabled || document.hidden) return
+    const ctx = this.ensureContext()
+    if (!ctx || !this.masterGain) return
+    const now = ctx.currentTime
+    this.emitPulse(1)
+
+    const notes = [440.0, 392.0, 349.23, 293.66, 220.0]
+    const step = 0.075
+    notes.forEach((freq, i) => {
+      const t = now + i * step
+      const dur = i === notes.length - 1 ? 0.24 : step * 1.05
+      const osc = ctx.createOscillator()
+      const g = ctx.createGain()
+      this.setWsgWave(osc, 'nasal')
+      osc.frequency.setValueAtTime(freq, t)
+      g.gain.setValueAtTime(0.0001, t)
+      g.gain.linearRampToValueAtTime(0.085, t + 0.004)
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+      osc.connect(g)
+      g.connect(this.masterGain!)
+      osc.start(t)
+      osc.stop(t + dur + 0.02)
+    })
   }
 
   // 2-stage rocket launch: rail clunk -> rising filtered noise booster whoosh
@@ -1099,7 +1769,7 @@ class VhsAudioEngine {
     this.beamGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.035)
   }
 
-  // Filtered pink-noise thump + combo-climbing pentatonic harmonic pop when an invader dissolves
+  // Galaga-style 8-bit LFSR bug crunch + WSG pitch-pop + pentatonic combo sparkle
   playGameHit(isUfo = false, combo = 1, panX = 0.5) {
     if (!this.sfxEnabled || document.hidden) return
     const ctx = this.ensureContext()
@@ -1108,93 +1778,103 @@ class VhsAudioEngine {
     const pitch = this.gameSlow ? 0.58 : 1
     this.emitPulse(isUfo ? 1 : 0.8)
 
+    // 1. Gritty stepped 15-bit LFSR arcade crunch
     const burst = ctx.createBufferSource()
-    burst.buffer = this.noiseBuffer
+    burst.buffer = this.arcadeNoiseBuffer ?? this.noiseBuffer
     const bp = ctx.createBiquadFilter()
     bp.type = 'bandpass'
-    bp.frequency.setValueAtTime((isUfo ? 1600 : 960) * pitch, now)
+    bp.frequency.setValueAtTime((isUfo ? 1900 : 1380) * pitch, now)
     bp.frequency.exponentialRampToValueAtTime(
-      210 * pitch,
-      now + (isUfo ? 0.24 : 0.14),
+      (isUfo ? 240 : 320) * pitch,
+      now + (isUfo ? 0.28 : 0.12),
     )
-    bp.Q.value = 1.3
+    bp.Q.value = isUfo ? 1.1 : 1.5
 
     const burstGain = ctx.createGain()
     burstGain.gain.setValueAtTime(0.0001, now)
-    burstGain.gain.linearRampToValueAtTime(isUfo ? 0.16 : 0.12, now + 0.004)
+    burstGain.gain.linearRampToValueAtTime(isUfo ? 0.15 : 0.105, now + 0.003)
     burstGain.gain.exponentialRampToValueAtTime(
       0.0001,
-      now + (isUfo ? 0.26 : 0.15),
+      now + (isUfo ? 0.3 : 0.13),
     )
 
     burst.connect(bp)
     bp.connect(burstGain)
     this.connectPanned(ctx, burstGain, panX)
-    burst.start(now, Math.random() * 1.2, isUfo ? 0.28 : 0.16)
+    burst.start(now, Math.random() * 0.9, isUfo ? 0.32 : 0.14)
 
+    // 2. Signature Galaga WSG bug-kill pop ("pip-krr!") or Boss/Commander warble drop
     const osc = ctx.createOscillator()
     const oscGain = ctx.createGain()
-    osc.type = isUfo ? 'triangle' : 'sine'
-    osc.frequency.setValueAtTime((isUfo ? 660 : 215) * pitch, now)
-    osc.frequency.exponentialRampToValueAtTime(
-      (isUfo ? 180 : 58) * pitch,
-      now + 0.14,
-    )
+    this.setWsgWave(osc, isUfo ? 'nasal' : 'pulse25')
+    if (isUfo) {
+      osc.frequency.setValueAtTime(880 * pitch, now)
+      osc.frequency.setValueAtTime(660 * pitch, now + 0.035)
+      osc.frequency.setValueAtTime(520 * pitch, now + 0.07)
+      osc.frequency.exponentialRampToValueAtTime(140 * pitch, now + 0.24)
+    } else {
+      osc.frequency.setValueAtTime(480 * pitch, now)
+      osc.frequency.setValueAtTime(860 * pitch, now + 0.018)
+      osc.frequency.exponentialRampToValueAtTime(210 * pitch, now + 0.095)
+    }
 
     oscGain.gain.setValueAtTime(0.0001, now)
-    oscGain.gain.linearRampToValueAtTime(0.11, now + 0.005)
-    oscGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15)
+    oscGain.gain.linearRampToValueAtTime(isUfo ? 0.095 : 0.075, now + 0.003)
+    oscGain.gain.exponentialRampToValueAtTime(
+      0.0001,
+      now + (isUfo ? 0.25 : 0.105),
+    )
 
     osc.connect(oscGain)
     this.connectPanned(ctx, oscGain, panX)
     osc.start(now)
-    osc.stop(now + 0.16)
+    osc.stop(now + (isUfo ? 0.27 : 0.115))
 
-    // Pentatonic combo harmonic sparkle when chaining kills (x2..x8)
+    // 3. Pentatonic WSG combo sparkle when chaining kills (x2..x8)
     if (combo >= 2) {
       const pentatonic = [1, 1.125, 1.25, 1.5, 1.667, 2.0, 2.25, 2.5]
       const mult = pentatonic[Math.min(pentatonic.length - 1, combo - 1)]
       const chime = ctx.createOscillator()
       const cG = ctx.createGain()
-      chime.type = 'triangle'
-      chime.frequency.setValueAtTime(440 * mult * pitch, now)
-      cG.gain.setValueAtTime(0.0001, now)
-      cG.gain.linearRampToValueAtTime(0.055, now + 0.004)
+      this.setWsgWave(chime, 'organ')
+      chime.frequency.setValueAtTime(523.25 * mult * pitch, now + 0.01)
+      cG.gain.setValueAtTime(0.0001, now + 0.01)
+      cG.gain.linearRampToValueAtTime(0.05, now + 0.014)
       cG.gain.exponentialRampToValueAtTime(0.0001, now + 0.11)
       chime.connect(cG)
       this.connectPanned(ctx, cG, panX)
-      chime.start(now)
+      chime.start(now + 0.01)
       chime.stop(now + 0.12)
     }
   }
 
-  // Classic 4-note analog bass heartbeat march (drops an octave in VHS slow-mo!)
+  // Tight Galaga-era WSG stepped bass heartbeat pulse (drops an octave in VHS slow-mo)
   playGameMarch(step: number) {
     if (!this.sfxEnabled || document.hidden) return
     const ctx = this.ensureContext()
     if (!ctx || !this.masterGain) return
     const now = ctx.currentTime
-    const notes = [98, 87.31, 82.41, 73.42]
+    const notes = [110, 98, 92.5, 82.41]
     const pitch = this.gameSlow ? 0.56 : 1
     const freq = notes[((step % 4) + 4) % 4] * pitch
 
     const osc = ctx.createOscillator()
     const gain = ctx.createGain()
-    osc.type = 'triangle'
+    this.setWsgWave(osc, 'organ')
     osc.frequency.setValueAtTime(freq, now)
-    osc.frequency.exponentialRampToValueAtTime(freq * 0.86, now + 0.065)
+    osc.frequency.exponentialRampToValueAtTime(freq * 0.88, now + 0.052)
 
     gain.gain.setValueAtTime(0.0001, now)
-    gain.gain.linearRampToValueAtTime(0.085, now + 0.005)
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075)
+    gain.gain.linearRampToValueAtTime(0.068, now + 0.004)
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06)
 
     osc.connect(gain)
     gain.connect(this.masterGain)
     osc.start(now)
-    osc.stop(now + 0.08)
+    osc.stop(now + 0.068)
   }
 
-  // Heavy CRT static crunch when player takes a hit
+  // Gritty 1981 Galaga fighter explosion: stepped LFSR noise burst + stepped WSG rattle + sub drop
   playGamePlayerHit() {
     if (!this.sfxEnabled || document.hidden) return
     const ctx = this.ensureContext()
@@ -1202,69 +1882,179 @@ class VhsAudioEngine {
     const now = ctx.currentTime
     this.emitPulse(1)
 
+    // 1. Stepped LFSR arcade PCB explosion noise
     const burst = ctx.createBufferSource()
-    burst.buffer = this.noiseBuffer
+    burst.buffer = this.arcadeNoiseBuffer ?? this.noiseBuffer
     const lp = ctx.createBiquadFilter()
     lp.type = 'lowpass'
-    lp.frequency.setValueAtTime(1400, now)
-    lp.frequency.exponentialRampToValueAtTime(160, now + 0.34)
+    lp.frequency.setValueAtTime(2400, now)
+    lp.frequency.exponentialRampToValueAtTime(190, now + 0.44)
+    lp.Q.value = 1.4
 
     const g = ctx.createGain()
     g.gain.setValueAtTime(0.0001, now)
-    g.gain.linearRampToValueAtTime(0.22, now + 0.006)
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.36)
+    g.gain.linearRampToValueAtTime(0.21, now + 0.005)
+    g.gain.setValueAtTime(0.16, now + 0.14)
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.46)
 
     burst.connect(lp)
     lp.connect(g)
     g.connect(this.masterGain)
-    burst.start(now, Math.random() * 1.1, 0.38)
+    burst.start(now, Math.random() * 0.8, 0.48)
 
-    const sub = ctx.createOscillator()
-    const subG = ctx.createGain()
-    sub.type = 'sawtooth'
-    sub.frequency.setValueAtTime(140, now)
-    sub.frequency.exponentialRampToValueAtTime(38, now + 0.32)
-    subG.gain.setValueAtTime(0.0001, now)
-    subG.gain.linearRampToValueAtTime(0.14, now + 0.005)
-    subG.gain.exponentialRampToValueAtTime(0.0001, now + 0.34)
-    sub.connect(subG)
-    subG.connect(this.masterGain)
-    sub.start(now)
-    sub.stop(now + 0.35)
+    // 2. Stepped descending WSG rattle
+    const rattle = ctx.createOscillator()
+    const ratG = ctx.createGain()
+    this.setWsgWave(rattle, 'nasal')
+    const rattleFreqs = [260, 185, 220, 140, 165, 98, 72, 48]
+    rattleFreqs.forEach((f, i) => {
+      rattle.frequency.setValueAtTime(f, now + i * 0.045)
+    })
+    ratG.gain.setValueAtTime(0.0001, now)
+    ratG.gain.linearRampToValueAtTime(0.11, now + 0.005)
+    ratG.gain.exponentialRampToValueAtTime(0.0001, now + 0.38)
+    rattle.connect(ratG)
+    ratG.connect(this.masterGain)
+    rattle.start(now)
+    rattle.stop(now + 0.4)
   }
 
-  // Quick ascending retro start chime or descending game-over tape stop
+  // Authentic 2-voice Namco WSG chiptune fanfares (Stage Start, Wave Clear, Game Over)
   playGameStinger(kind: 'start' | 'wave' | 'gameover') {
     if (!this.sfxEnabled || document.hidden) return
     const ctx = this.ensureContext()
     if (!ctx || !this.masterGain) return
     const now = ctx.currentTime
-    const seq =
-      kind === 'start'
-        ? [261.6, 329.6, 392.0, 523.25]
-        : kind === 'wave'
-          ? [329.6, 440, 587.3]
-          : [311.1, 246.9, 196.0, 110.0]
-    const stepDur = kind === 'gameover' ? 0.1 : 0.055
 
+    if (kind === 'start') {
+      // Upbeat 1981 Galaga-inspired 2-voice WSG Stage Start fanfare (original arcade homage)
+      const tempo = 0.088
+      const leadNotes: Array<[number, number, number]> = [
+        // [freqHz, startStep, durSteps]
+        [523.25, 0, 0.85], // C5
+        [659.25, 1, 0.85], // E5
+        [783.99, 2, 0.85], // G5
+        [659.25, 3, 0.85], // E5
+        [880.0, 4, 1.35], // A5
+        [783.99, 5.5, 0.85], // G5
+        [1046.5, 6.5, 2.4], // C6!
+      ]
+      const bassNotes: Array<[number, number, number]> = [
+        [261.63, 0, 1.8], // C4
+        [196.0, 2, 1.8], // G3
+        [220.0, 4, 1.35], // A3
+        [196.0, 5.5, 0.9], // G3
+        [261.63, 6.5, 2.4], // C4
+      ]
+
+      for (const [freq, startStep, durSteps] of leadNotes) {
+        const t = now + startStep * tempo
+        const dur = durSteps * tempo
+        const osc = ctx.createOscillator()
+        const gain = ctx.createGain()
+        this.setWsgWave(osc, 'pulse25')
+        osc.frequency.setValueAtTime(freq, t)
+        gain.gain.setValueAtTime(0.0001, t)
+        gain.gain.linearRampToValueAtTime(0.075, t + 0.004)
+        gain.gain.setValueAtTime(0.062, t + dur * 0.72)
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+        osc.connect(gain)
+        this.connectPanned(ctx, gain, 0.56)
+        osc.start(t)
+        osc.stop(t + dur + 0.02)
+      }
+
+      for (const [freq, startStep, durSteps] of bassNotes) {
+        const t = now + startStep * tempo
+        const dur = durSteps * tempo
+        const osc = ctx.createOscillator()
+        const gain = ctx.createGain()
+        this.setWsgWave(osc, 'organ')
+        osc.frequency.setValueAtTime(freq, t)
+        gain.gain.setValueAtTime(0.0001, t)
+        gain.gain.linearRampToValueAtTime(0.068, t + 0.005)
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+        osc.connect(gain)
+        this.connectPanned(ctx, gain, 0.44)
+        osc.start(t)
+        osc.stop(t + dur + 0.02)
+      }
+      return
+    }
+
+    if (kind === 'wave') {
+      // Crisp 2-voice WSG Stage / Wave Clear arpeggio
+      const lead = [523.25, 659.25, 783.99, 1046.5]
+      const harm = [392.0, 523.25, 659.25, 783.99]
+      const step = 0.056
+      lead.forEach((freq, i) => {
+        const t = now + i * step
+        const dur = i === lead.length - 1 ? 0.18 : step * 1.15
+        const osc = ctx.createOscillator()
+        const g = ctx.createGain()
+        this.setWsgWave(osc, 'pulse25')
+        osc.frequency.setValueAtTime(freq, t)
+        g.gain.setValueAtTime(0.0001, t)
+        g.gain.linearRampToValueAtTime(0.07, t + 0.004)
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+        osc.connect(g)
+        this.connectPanned(ctx, g, 0.58)
+        osc.start(t)
+        osc.stop(t + dur + 0.02)
+
+        const h = ctx.createOscillator()
+        const hG = ctx.createGain()
+        this.setWsgWave(h, 'organ')
+        h.frequency.setValueAtTime(harm[i], t)
+        hG.gain.setValueAtTime(0.0001, t)
+        hG.gain.linearRampToValueAtTime(0.05, t + 0.004)
+        hG.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+        h.connect(hG)
+        this.connectPanned(ctx, hG, 0.42)
+        h.start(t)
+        h.stop(t + dur + 0.02)
+      })
+      return
+    }
+
+    // Game Over: classic descending 2-voice WSG arcade cadence with tape-stop tail
+    const seq = [392.0, 369.99, 329.63, 293.66, 261.63]
+    const bass = [196.0, 185.0, 164.81, 146.83, 130.81]
+    const stepDur = 0.115
     seq.forEach((freq, i) => {
       const t = now + i * stepDur
+      const isLast = i === seq.length - 1
+      const dur = isLast ? 0.36 : stepDur * 1.1
+
       const osc = ctx.createOscillator()
       const gain = ctx.createGain()
-      osc.type = kind === 'gameover' ? 'sawtooth' : 'triangle'
+      this.setWsgWave(osc, 'nasal')
       osc.frequency.setValueAtTime(freq, t)
-      if (kind === 'gameover' && i === seq.length - 1) {
-        osc.frequency.exponentialRampToValueAtTime(52, t + 0.24)
+      if (isLast) {
+        osc.frequency.exponentialRampToValueAtTime(110, t + 0.34)
       }
-      const dur =
-        kind === 'gameover' && i === seq.length - 1 ? 0.26 : stepDur * 1.35
       gain.gain.setValueAtTime(0.0001, t)
-      gain.gain.linearRampToValueAtTime(0.085, t + 0.006)
+      gain.gain.linearRampToValueAtTime(0.075, t + 0.006)
       gain.gain.exponentialRampToValueAtTime(0.0001, t + dur)
       osc.connect(gain)
       gain.connect(this.masterGain!)
       osc.start(t)
       osc.stop(t + dur + 0.02)
+
+      const b = ctx.createOscillator()
+      const bG = ctx.createGain()
+      this.setWsgWave(b, 'organ')
+      b.frequency.setValueAtTime(bass[i], t)
+      if (isLast) {
+        b.frequency.exponentialRampToValueAtTime(55, t + 0.34)
+      }
+      bG.gain.setValueAtTime(0.0001, t)
+      bG.gain.linearRampToValueAtTime(0.068, t + 0.006)
+      bG.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+      b.connect(bG)
+      bG.connect(this.masterGain!)
+      b.start(t)
+      b.stop(t + dur + 0.02)
     })
   }
 }

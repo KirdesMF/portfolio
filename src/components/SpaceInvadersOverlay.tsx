@@ -12,6 +12,7 @@ import { routeTransitionStore } from '../lib/route-transition'
 import { spaceInvaders, spaceInvadersStore } from '../lib/space-invaders'
 import { DEFAULT_PALETTE, PALETTES, setPalette } from '../lib/theme'
 import { runThemeTransition } from '../lib/theme-transition'
+import { vhsAudio } from '../lib/vhs-audio'
 import type { FormEvent } from 'react'
 import type { ArcadeScoreEntry } from '../lib/arcade-scores'
 import type { Palette } from '../lib/theme'
@@ -67,6 +68,32 @@ export function SpaceInvadersOverlay() {
         .catch(() => {})
     }
   }, [gameMode])
+
+  // Drive the 5-track Galaga WSG chiptune music sequencer (title / battle / gameover / top5 / highrank)
+  useEffect(() => {
+    if (gameMode === 'title') {
+      vhsAudio.setGameMusicTrack('title')
+    } else if (gameMode === 'playing') {
+      vhsAudio.setGameMusicTrack(hud.countdown ? 'none' : 'battle')
+    } else if (gameMode === 'gameover') {
+      const isTop1 =
+        hud.score > 0 && (scores.length === 0 || hud.score >= scores[0].score)
+      const isTop5 =
+        hud.score > 0 &&
+        (scores.length < 5 || hud.score >= scores[scores.length - 1].score)
+      vhsAudio.setGameMusicTrack(
+        isTop1 ? 'highrank' : isTop5 ? 'top5' : 'gameover',
+      )
+    } else {
+      vhsAudio.setGameMusicTrack('none')
+    }
+  }, [gameMode, hud.countdown, hud.score, scores])
+
+  useEffect(() => {
+    return () => {
+      vhsAudio.setGameMusicTrack('none')
+    }
+  }, [])
 
   const handleCyclePalette = async () => {
     const idx = PALETTES.indexOf(activePalette)

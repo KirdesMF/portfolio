@@ -388,7 +388,7 @@ const SPRITE_PICKUP_MYSTERY: ReadonlyArray<string> = [
 type EnemyKind = 'commander' | 'butterfly' | 'bee' | 'splitter'
 type EnemyState = 'entering' | 'formation' | 'diving' | 'returning' | 'bonus'
 type EntryPattern = 'topLoop' | 'sideBarrel' | 'crossRibbon'
-type DivePattern = 'escort' | 'corkscrew' | 'hairpin'
+type DivePattern = 'escort' | 'corkscrew' | 'hairpin' | 'tractor'
 type DropKind =
   | Exclude<WeaponKind, 'twin'>
   | 'life'
@@ -424,6 +424,8 @@ interface Enemy {
   diveOffsetX: number
   diveShotCount: number
   hitFlash: number
+  tractorBeam?: number
+  tractorSoundTimer?: number
 }
 
 interface Boss {
@@ -639,6 +641,14 @@ class GalagaEngine {
   private playerInvuln = 0
   private dualFighter = false
   private wingmanEnterProgress = 1
+  private capturedFighter: {
+    captorId: number
+    phase: 'pulling' | 'docked' | 'rescuing'
+    x: number
+    y: number
+    spin: number
+    progress: number
+  } | null = null
   private hasShield = false
   private slowTimer = 0
   private lastSlowHudSec = 0
@@ -691,7 +701,7 @@ class GalagaEngine {
   private dodgeTimer = 0
   private readonly dodgeDuration = 0.32
   private dodgeCooldown = 0
-  private readonly dodgeCooldownMax = 1.35
+  private readonly dodgeCooldownMax = 0.75
   private dodgeDirX = 0
   private dodgeDirY = 0
   private lastTapKey = ''
@@ -842,7 +852,7 @@ class GalagaEngine {
           life: 0.45,
           maxRadius: 0.14,
         })
-        vhsAudio.playGameStinger('start')
+        vhsAudio.playGameExtraLife()
         this.bannerTimer = 1.5
         this.syncHud('SCORE MILESTONE // +1 LIFE')
       } else {
@@ -1243,6 +1253,7 @@ class GalagaEngine {
     this.lives = 3
     this.dualFighter = false
     this.wingmanEnterProgress = 1
+    this.capturedFighter = null
     this.hasShield = false
     this.slowTimer = 0
     this.lastSlowHudSec = 0
@@ -1872,7 +1883,7 @@ class GalagaEngine {
       this.syncHud(`DREADNOUGHT DESTROYED`)
       this.bannerTimer = 1.6
     } else {
-      vhsAudio.playClick(980)
+      vhsAudio.playGameArmorHit(hitX)
       this.syncHud()
     }
   }
@@ -1983,25 +1994,41 @@ class GalagaEngine {
     }
 
     if (leader.kind === 'commander') {
-      startDive(leader, 'escort', this.playerX, 0)
-      const escorts = ready
-        .filter((e) => e.kind === 'butterfly' && e.id !== leader.id)
-        .sort(
-          (a, b) =>
-            Math.hypot(a.x - leader.x, a.y - leader.y) -
-            Math.hypot(b.x - leader.x, b.y - leader.y),
+      const canTractor =
+        !this.dualFighter &&
+        this.lives > 1 &&
+        !this.capturedFighter &&
+        this.subWave > 0 &&
+        !this.enemies.some(
+          (e) => e.alive && e.state === 'diving' && e.divePattern === 'tractor',
         )
-        .slice(0, 2)
-      escorts.forEach((escort, idx) => {
-        startDive(escort, 'escort', this.playerX, idx === 0 ? -0.062 : 0.062)
-      })
+      const tractorChance = this.stage >= 2 ? 0.42 : 0.28
+      if (canTractor && Math.random() < tractorChance) {
+        const hoverX = Math.max(0.2, Math.min(0.8, this.playerX))
+        startDive(leader, 'tractor', hoverX, 0)
+        leader.tractorBeam = 0
+        leader.tractorSoundTimer = 0
+      } else {
+        startDive(leader, 'escort', this.playerX, 0)
+        const escorts = ready
+          .filter((e) => e.kind === 'butterfly' && e.id !== leader.id)
+          .sort(
+            (a, b) =>
+              Math.hypot(a.x - leader.x, a.y - leader.y) -
+              Math.hypot(b.x - leader.x, b.y - leader.y),
+          )
+          .slice(0, 2)
+        escorts.forEach((escort, idx) => {
+          startDive(escort, 'escort', this.playerX, idx === 0 ? -0.062 : 0.062)
+        })
+      }
     } else if (leader.kind === 'butterfly') {
       startDive(leader, 'corkscrew', this.playerX, 0)
     } else {
       startDive(leader, 'hairpin', this.playerX, 0)
     }
 
-    vhsAudio.playClick(620)
+    vhsAudio.playGameDive(leader.x, leader.kind === 'commander')
   }
 
   private evalEntryCurve(e: Enemy, slotX: number, slotY: number) {
@@ -2320,7 +2347,10 @@ class GalagaEngine {
         e.diveTime +=
           slowDt * (0.95 + Math.min(0.45, (this.stage - 1) * 0.07))
         const t = e.diveTime
-        if (e.divePattern === 'escort') {
+        if (e.divePattern === 'tractor') {
+          e.tractorBeam = Math.max(0, (e.tractorBeam ?? 0) - slowDt * 0.8)
+          e.x += Math.sin(t * 2.4) * 0.02 * slowDt
+        } else if (e.divePattern === 'escort') {
           const curve =
             Math.sin(t * 2.8) * 0.14 * e.diveSwoopSign +
             (e.diveTargetX - e.diveStartX) * Math.min(1, t * 0.65)
@@ -2550,8 +2580,9 @@ class GalagaEngine {
 
       if (nextLabel !== this.lastCountdownLabel) {
         this.lastCountdownLabel = nextLabel
-        if (nextLabel === '2') vhsAudio.playClick(920)
-        else if (nextLabel === '1') vhsAudio.playClick(1120)
+        if (nextLabel === '3' || nextLabel === '2' || nextLabel === '1') {
+          vhsAudio.playGameCountdown(nextLabel)
+        }
         if (nextLabel === null) {
           // Countdown finished — drop out of hyper-speed and launch Stage 01!
           this.playerY = targetY
@@ -3000,7 +3031,7 @@ class GalagaEngine {
           this.lives = Math.min(5, this.lives + 1)
           this.addScore(150, drop.x, drop.y, '+1 LIFE')
           this.spawnExplosion(drop.x, drop.y, 14, 1)
-          vhsAudio.playGameStinger('start')
+          vhsAudio.playGameExtraLife()
           this.bannerTimer = 1.35
           this.syncHud('+1 LIFE')
         } else if (drop.kind === 'shield') {
@@ -3030,7 +3061,7 @@ class GalagaEngine {
           }
           this.addScore(250, drop.x, drop.y, 'DUAL FIGHTER')
           this.spawnExplosion(drop.x, drop.y, 16, 1)
-          vhsAudio.playGameStinger('start')
+          vhsAudio.playGameWingman()
           this.bannerTimer = 1.4
           this.syncHud('DUAL FIGHTER ONLINE')
         } else {
@@ -3175,7 +3206,86 @@ class GalagaEngine {
           worldDt * (0.95 + Math.min(0.45, (this.stage - 1) * 0.07))
         const t = e.diveTime
 
-        if (e.divePattern === 'escort') {
+        if (e.divePattern === 'tractor') {
+          const hoverY = 0.54
+          if (t < 1.15) {
+            // Swoop smoothly down to hover point
+            const p = t / 1.15
+            const ease = 1 - Math.pow(1 - p, 2.2)
+            e.x =
+              e.diveStartX +
+              (e.diveTargetX - e.diveStartX) * ease +
+              Math.sin(p * Math.PI) * 0.09 * e.diveSwoopSign
+            e.y = e.diveStartY + (hoverY - e.diveStartY) * ease
+            e.tractorBeam = 0
+          } else if (t < 4.35) {
+            // Hover and project pulsing Galaga tractor beam cone
+            const beamElapsed = t - 1.15
+            e.x = e.diveTargetX + Math.sin(beamElapsed * 5.2) * 0.008
+            e.y = hoverY + Math.sin(beamElapsed * 3.8) * 0.005
+            const openProg = Math.min(1, beamElapsed / 0.42)
+            const closeProg = Math.min(1, (3.2 - beamElapsed) / 0.36)
+            e.tractorBeam = Math.max(0, Math.min(openProg, closeProg))
+
+            e.tractorSoundTimer = (e.tractorSoundTimer ?? 0) - worldDt
+            if (e.tractorBeam > 0.35 && e.tractorSoundTimer <= 0) {
+              e.tractorSoundTimer = 0.34
+              vhsAudio.playGameTractorPulse(e.x)
+            }
+
+            // Check if player starfighter enters the tractor beam cone
+            if (
+              e.tractorBeam > 0.45 &&
+              !this.capturedFighter &&
+              !this.dualFighter &&
+              this.lives > 1 &&
+              this.playerInvuln <= 0 &&
+              this.dodgeTimer <= 0 &&
+              this.invincibleTimer <= 0 &&
+              this.playerY > e.y + 0.03 &&
+              Math.abs(this.playerX - e.x) < 0.072
+            ) {
+              if (this.hasShield) {
+                this.hasShield = false
+                this.playerInvuln = 1.25
+                this.spawnExplosion(this.playerX, this.playerY, 10, 0.9)
+                this.spawnPopup(
+                  this.playerX,
+                  this.playerY - 0.05,
+                  'BEAM DEFLECTED',
+                  true,
+                )
+                vhsAudio.playGameGraze(this.playerX)
+                emitShake(0.35, 0.25)
+                this.syncHud('SHIELD DEFLECTED TRACTOR BEAM')
+              } else {
+                this.capturedFighter = {
+                  captorId: e.id,
+                  phase: 'pulling',
+                  x: this.playerX,
+                  y: this.playerY,
+                  spin: 0,
+                  progress: 0,
+                }
+                this.lives = Math.max(1, this.lives - 1)
+                this.playerInvuln = 2.6
+                this.playerX = 0.5
+                this.beamActive = false
+                vhsAudio.setGameBeam(false)
+                vhsAudio.playGameCapture()
+                emitShake(0.55, 0.5)
+                this.spawnPopup(e.x, e.y + 0.08, 'FIGHTER CAPTURED!', true)
+                this.bannerTimer = 1.65
+                this.syncHud('FIGHTER CAPTURED // SHOOT COMMANDER!')
+                // Retract beam and return to formation with captured ship
+                e.diveTime = Math.max(e.diveTime, 3.95)
+              }
+            }
+          } else {
+            e.tractorBeam = 0
+            e.state = 'returning'
+          }
+        } else if (e.divePattern === 'escort') {
           const curve =
             Math.sin(t * 2.8) * 0.14 * e.diveSwoopSign +
             (e.diveTargetX - e.diveStartX) * Math.min(1, t * 0.65)
@@ -3221,8 +3331,9 @@ class GalagaEngine {
         }
 
         if (
-          (e.diveShotCount === 0 && e.y > 0.3) ||
-          (e.diveShotCount === 1 && e.y > 0.54 && this.stage >= 2)
+          e.divePattern !== 'tractor' &&
+          ((e.diveShotCount === 0 && e.y > 0.3) ||
+            (e.diveShotCount === 1 && e.y > 0.54 && this.stage >= 2))
         ) {
           e.diveShotCount += 1
           const dx = this.playerX - e.x
@@ -3255,6 +3366,7 @@ class GalagaEngine {
           }
         }
       } else if (e.state === 'returning') {
+        e.tractorBeam = 0
         e.x += (slotX - e.x) * Math.min(1, worldDt * 4.2)
         e.y += (slotY - e.y) * Math.min(1, worldDt * 4.2)
         if (Math.hypot(slotX - e.x, slotY - e.y) < 0.015) {
@@ -3278,6 +3390,72 @@ class GalagaEngine {
           this.spawnExplosion(e.x, e.y, 10, 0.9)
           this.damagePlayer()
           if (this.lives <= 0) return
+        }
+      }
+    }
+
+    // Step captured fighter (pulling into Commander -> docked overhead -> spinning down to Dual Fighter rescue)
+    if (this.capturedFighter) {
+      const cf = this.capturedFighter
+      if (cf.phase === 'pulling' || cf.phase === 'docked') {
+        const captor = this.enemies.find(
+          (e) => e.id === cf.captorId && e.alive,
+        )
+        if (!captor) {
+          // Captor destroyed — initiate Dual Fighter Rescue!
+          cf.phase = 'rescuing'
+          cf.progress = 0
+          const rescueBonus = 1000
+          this.addScore(rescueBonus, cf.x, cf.y, 'RESCUED +1000')
+          vhsAudio.playGameRescue()
+          emitShake(0.4, 0.35)
+          this.bannerTimer = 1.6
+          this.syncHud('FIGHTER RESCUED // DUAL FIGHTER!')
+        } else if (cf.phase === 'pulling') {
+          cf.progress = Math.min(1, cf.progress + dt / 0.85)
+          cf.spin += dt * 16
+          const targetX = captor.x
+          const targetY = captor.y - 0.046
+          cf.x += (targetX - cf.x) * Math.min(1, dt * 6.5)
+          cf.y += (targetY - cf.y) * Math.min(1, dt * 6.5)
+          if (cf.progress >= 1) {
+            cf.phase = 'docked'
+            cf.spin = 0
+            cf.x = targetX
+            cf.y = targetY
+          }
+        } else {
+          // Docked piggyback right above the captor Commander
+          cf.x = captor.x
+          cf.y = captor.y - 0.046
+        }
+      } else {
+        // Rescuing: spin smoothly down and dock side-by-side with player ship
+        cf.progress = Math.min(1, cf.progress + dt / 0.92)
+        cf.spin += dt * 11
+        const dockX = Math.min(0.92, this.playerX + 0.038)
+        const dockY = this.playerY
+        const ease = 1 - Math.pow(1 - cf.progress, 2.4)
+        cf.x += (dockX - cf.x) * Math.min(1, dt * (5.5 + ease * 8))
+        cf.y += (dockY - cf.y) * Math.min(1, dt * (5.5 + ease * 8))
+        if (Math.random() < 0.45) {
+          this.puffs.push({
+            x: cf.x + (Math.random() - 0.5) * 0.015,
+            y: cf.y + 0.02,
+            vx: (Math.random() - 0.5) * 0.05,
+            vy: 0.12 + Math.random() * 0.08,
+            radius: 0.012 + Math.random() * 0.01,
+            age: 0,
+            life: 0.24,
+            accent: 0.85,
+          })
+        }
+        if (cf.progress >= 1) {
+          this.dualFighter = true
+          this.wingmanEnterProgress = 1
+          this.spawnExplosion(dockX, dockY, 12, 0.9)
+          this.capturedFighter = null
+          this.syncHud()
         }
       }
     }
@@ -3521,6 +3699,33 @@ class GalagaEngine {
         }
 
         let consumed = false
+        // Friendly fire check: shooting your own docked captured fighter destroys it!
+        if (
+          this.capturedFighter &&
+          this.capturedFighter.phase === 'docked' &&
+          Math.abs(b.x - this.capturedFighter.x) < 0.028 &&
+          Math.abs(b.y - this.capturedFighter.y) < 0.026
+        ) {
+          this.spawnExplosion(
+            this.capturedFighter.x,
+            this.capturedFighter.y,
+            16,
+            1,
+          )
+          this.spawnPopup(
+            this.capturedFighter.x,
+            this.capturedFighter.y - 0.04,
+            'CAPTURED SHIP LOST',
+            true,
+          )
+          vhsAudio.playGameCapturedLost()
+          emitShake(0.45, 0.4)
+          this.capturedFighter = null
+          this.bannerTimer = 1.4
+          this.syncHud('CAPTURED FIGHTER DESTROYED')
+          continue
+        }
+
         for (const e of this.enemies) {
           if (!e.alive) continue
           if (
@@ -3630,7 +3835,7 @@ class GalagaEngine {
     } else {
       e.hitFlash = 1
       this.spawnExplosion(e.x, e.y, 5, 1)
-      vhsAudio.playClick(1320)
+      vhsAudio.playGameArmorHit(e.x)
     }
   }
 
@@ -4116,6 +4321,50 @@ class GalagaEngine {
               : damaged || e.kind === 'commander'
                 ? 0.28
                 : 0.06
+      // Pulsing Galaga Tractor Beam cone when Commander is beaming
+      if (e.tractorBeam && e.tractorBeam > 0.02) {
+        const bx = toX(e.x)
+        const topY = toY(e.y + 0.028)
+        const botY = toY(0.92)
+        const coneH = Math.max(10, botY - topY) * e.tractorBeam
+        const halfTop = unit * 0.014
+        const halfBot = unit * 0.088 * e.tractorBeam
+
+        // Soft volumetric beam cone glow (G + B channels)
+        const beamGrad = ctx.createLinearGradient(bx, topY, bx, topY + coneH)
+        beamGrad.addColorStop(0, `rgba(110, 210, 255, ${0.42 * e.tractorBeam})`)
+        beamGrad.addColorStop(0.65, `rgba(60, 175, 255, ${0.28 * e.tractorBeam})`)
+        beamGrad.addColorStop(1, 'rgba(30, 110, 255, 0.02)')
+        ctx.fillStyle = beamGrad
+        ctx.beginPath()
+        ctx.moveTo(bx - halfTop, topY)
+        ctx.lineTo(bx + halfTop, topY)
+        ctx.lineTo(bx + halfBot, topY + coneH)
+        ctx.lineTo(bx - halfBot, topY + coneH)
+        ctx.closePath()
+        ctx.fill()
+
+        // Scrolling horizontal tractor wave bands (iconic 1981 Galaga rings)
+        const ringCount = 7
+        const scrollPhase = (nowMs * 0.0042) % 1
+        ctx.lineWidth = Math.max(1.8, pxSize * 0.65)
+        for (let i = 0; i < ringCount; i++) {
+          const frac = (i + scrollPhase) / ringCount
+          const ry = topY + frac * coneH
+          const rw = halfTop + (halfBot - halfTop) * frac
+          const alpha =
+            Math.sin(frac * Math.PI) * 0.88 * e.tractorBeam
+          ctx.strokeStyle =
+            i % 2 === 0
+              ? `rgba(165, 255, 255, ${alpha})`
+              : `rgba(110, 190, 255, ${alpha})`
+          ctx.beginPath()
+          ctx.moveTo(bx - rw, ry)
+          ctx.lineTo(bx + rw, ry)
+          ctx.stroke()
+        }
+      }
+
       this.drawBitmap(
         ctx,
         pair[this.animFrame],
@@ -4127,6 +4376,29 @@ class GalagaEngine {
         accent,
         1,
       )
+    }
+
+    // 2b. Captured / Rescuing Starfighter
+    if (this.capturedFighter) {
+      const cf = this.capturedFighter
+      const cx = toX(cf.x)
+      const cy = toY(cf.y)
+      const isRescuing = cf.phase === 'rescuing'
+      ctx.save()
+      ctx.translate(cx, cy)
+      if (cf.spin !== 0) ctx.rotate(cf.spin)
+      this.drawBitmap(
+        ctx,
+        SPRITE_PLAYER,
+        0,
+        0,
+        pxSize * 0.96,
+        isRescuing ? 1.0 : 0.72,
+        isRescuing ? 0.9 : 0.22,
+        isRescuing ? 0.5 : 1.0,
+        1,
+      )
+      ctx.restore()
     }
 
     // 3. Mystery UFO
