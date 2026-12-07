@@ -489,6 +489,17 @@ interface StarStreak {
   phase: number
 }
 
+interface DistantPlanet {
+  x: number
+  y: number
+  radius: number // fraction of min(width, height)
+  depth: number
+  speed: number
+  kind: 'crescent' | 'ringed'
+  ringTilt: number
+  lightAngle: number
+}
+
 interface CloudPuff {
   x: number
   y: number
@@ -594,6 +605,29 @@ class GalagaEngine {
       phase: Math.random() * Math.PI * 2,
     }
   })
+  // Subtle distant planets drifting slowly along the outer sky margins (low luminance so they never compete with gameplay)
+  private planets: Array<DistantPlanet> = [
+    {
+      x: 0.14 + Math.random() * 0.1,
+      y: 0.2 + Math.random() * 0.18,
+      radius: 0.028 + Math.random() * 0.012,
+      depth: 0.2,
+      speed: 0.018,
+      kind: 'ringed',
+      ringTilt: -0.34,
+      lightAngle: -0.75,
+    },
+    {
+      x: 0.78 + Math.random() * 0.12,
+      y: -0.62 - Math.random() * 0.25,
+      radius: 0.022 + Math.random() * 0.011,
+      depth: 0.16,
+      speed: 0.014,
+      kind: 'crescent',
+      ringTilt: 0.28,
+      lightAngle: -0.85,
+    },
+  ]
   private puffs: Array<CloudPuff> = []
   private rings: Array<ShockRing> = []
   private ufo: Ufo = { active: false, x: 0, y: 0.095, dir: 1, speed: 0.24 }
@@ -604,6 +638,7 @@ class GalagaEngine {
   private playerVy = 0
   private playerInvuln = 0
   private dualFighter = false
+  private wingmanEnterProgress = 1
   private hasShield = false
   private slowTimer = 0
   private lastSlowHudSec = 0
@@ -679,6 +714,7 @@ class GalagaEngine {
 
   private score = 0
   private bestScore = 0
+  private nextExtraLifeScore = 50000
   private stage = 1
   private subWave = 1 // 0 = bonus stage, 1..3 = waves, 4 = boss
   private lives = 3
@@ -748,7 +784,7 @@ class GalagaEngine {
     this.dodgeTimer = this.dodgeDuration
     this.dodgeCooldown = this.dodgeCooldownMax
     this.lastDodgeHudPct = 0
-    vhsAudio.playClick(1260)
+    vhsAudio.playGameDodge(this.playerX)
     this.rings.push({
       x: this.playerX,
       y: this.playerY,
@@ -786,6 +822,39 @@ class GalagaEngine {
         label ?? `+${pts}`,
         this.comboMult >= 3 || Boolean(label),
       )
+    }
+
+    // Classic arcade 1-UP score milestone every 50,000 points
+    while (this.score >= this.nextExtraLifeScore) {
+      this.nextExtraLifeScore += 50000
+      if (this.lives < 5) {
+        this.lives += 1
+        this.spawnPopup(
+          this.playerX,
+          this.playerY - 0.055,
+          '1-UP // +1 LIFE',
+          true,
+        )
+        this.rings.push({
+          x: this.playerX,
+          y: this.playerY,
+          age: 0,
+          life: 0.45,
+          maxRadius: 0.14,
+        })
+        vhsAudio.playGameStinger('start')
+        this.bannerTimer = 1.5
+        this.syncHud('SCORE MILESTONE // +1 LIFE')
+      } else {
+        this.score += 500
+        if (this.score > this.bestScore) this.bestScore = this.score
+        this.spawnPopup(
+          this.playerX,
+          this.playerY - 0.055,
+          'MAX LIVES +500',
+          true,
+        )
+      }
     }
   }
 
@@ -1157,7 +1226,7 @@ class GalagaEngine {
     }
     this.ufo.active = false
     this.bannerTimer = 2.0
-    vhsAudio.playDegauss()
+    vhsAudio.playGameBossAlarm()
     emitShake(0.45, 0.5)
     window.dispatchEvent(
       new CustomEvent('vhs:burst', { detail: { strength: 0.65 } }),
@@ -1168,10 +1237,12 @@ class GalagaEngine {
 
   startNewGame() {
     this.score = 0
+    this.nextExtraLifeScore = 50000
     this.stage = 1
     this.subWave = 1
     this.lives = 3
     this.dualFighter = false
+    this.wingmanEnterProgress = 1
     this.hasShield = false
     this.slowTimer = 0
     this.lastSlowHudSec = 0
@@ -1540,30 +1611,50 @@ class GalagaEngine {
     })
   }
 
-  private getShipOrigins(): ReadonlyArray<number> {
+  private getShipPositions(): ReadonlyArray<{ x: number; y: number }> {
     if (this.dualFighter) {
-      return [this.playerX - 0.026, this.playerX + 0.026]
+      const t = Math.max(0, Math.min(1, this.wingmanEnterProgress))
+      const ease = 1 - Math.pow(1 - t, 3)
+      const leftX = this.playerX - 0.026 * ease
+      const rightX = this.playerX + 0.026
+      const wingY = 1.12 + (this.playerY - 1.12) * ease
+      return [
+        { x: leftX, y: this.playerY },
+        { x: rightX, y: wingY },
+      ]
     }
-    return [this.playerX]
+    return [{ x: this.playerX, y: this.playerY }]
+  }
+
+  private getShipOrigins(): ReadonlyArray<number> {
+    return this.getShipPositions()
+      .filter((p) => p.y < 0.99)
+      .map((p) => p.x)
   }
 
   private tryShoot() {
+    if (this.introTimer > 0 || this.stageWarp !== 'none') return
     if (this.shootCooldown > 0) return
     const activePlayerShots = this.bullets.filter((b) => b.fromPlayer).length
     const origins = this.getShipOrigins()
+    // Permanent +10% fire-rate boost per stage cleared (up to +50% at Stage 6), stacking with Overclock 2x
+    const stageTier = Math.min(5, Math.max(0, this.stage - 1))
+    const stageCdScale = 1 / (1 + stageTier * 0.1)
+    const shotSpeedBoost = 1 + stageTier * 0.04
+    const capBonus = Math.floor(stageTier / 2) * 2
     const mult = origins.length * (this.overclockTimer > 0 ? 2 : 1)
-    const cdScale = this.overclockTimer > 0 ? 0.5 : 1
+    const cdScale = stageCdScale * (this.overclockTimer > 0 ? 0.5 : 1)
 
     if (this.weapon === 'spread') {
-      if (activePlayerShots >= 10 * mult) return
+      if (activePlayerShots >= (10 + capBonus) * mult) return
       const angles = [-0.28, -0.14, 0, 0.14, 0.28]
       for (const ox of origins) {
         for (const a of angles) {
           this.bullets.push({
             x: ox + Math.sin(a) * 0.014,
             y: this.playerY - 0.028,
-            vx: Math.sin(a) * 1.15,
-            vy: -Math.cos(a) * 1.32,
+            vx: Math.sin(a) * 1.15 * shotSpeedBoost,
+            vy: -Math.cos(a) * 1.32 * shotSpeedBoost,
             fromPlayer: true,
             kind: 'normal',
             pierce: 0,
@@ -1574,12 +1665,12 @@ class GalagaEngine {
       }
       this.shootCooldown = 0.24 * cdScale
       this.shotsFired += origins.length * 5
-      vhsAudio.playGameLaser()
+      vhsAudio.playGameLaser(this.playerX, true)
       this.consumeWeaponAmmo(1)
     } else if (this.weapon === 'beam') {
       return
     } else if (this.weapon === 'rocket') {
-      if (activePlayerShots >= 6 * mult) return
+      if (activePlayerShots >= (6 + capBonus) * mult) return
       const spread = 0.011
       const launchRocket = this.rocketShotCounter % 3 === 0
       this.rocketShotCounter += 1
@@ -1591,7 +1682,7 @@ class GalagaEngine {
             x: ox - spread,
             y: this.playerY - 0.028,
             vx: 0,
-            vy: -1.38,
+            vy: -1.38 * shotSpeedBoost,
             fromPlayer: true,
             kind: 'normal',
             pierce: 0,
@@ -1602,7 +1693,7 @@ class GalagaEngine {
             x: ox + spread,
             y: this.playerY - 0.028,
             vx: 0,
-            vy: -1.38,
+            vy: -1.38 * shotSpeedBoost,
             fromPlayer: true,
             kind: 'normal',
             pierce: 0,
@@ -1641,14 +1732,14 @@ class GalagaEngine {
       }
       this.shootCooldown = 0.2 * cdScale
       this.shotsFired += origins.length * (launchRocket ? 3 : 2)
-      vhsAudio.playGameLaser()
+      vhsAudio.playGameLaser(this.playerX, false)
       if (launchRocket) {
-        vhsAudio.playClick(340)
+        vhsAudio.playGameRocketLaunch(this.playerX)
         emitShake(0.14, 0.08)
       }
       this.consumeWeaponAmmo(1)
     } else {
-      if (activePlayerShots >= 4 * mult) return
+      if (activePlayerShots >= (4 + capBonus) * mult) return
       const spread = 0.011
       for (const ox of origins) {
         this.bullets.push(
@@ -1656,7 +1747,7 @@ class GalagaEngine {
             x: ox - spread,
             y: this.playerY - 0.028,
             vx: 0,
-            vy: -1.38,
+            vy: -1.38 * shotSpeedBoost,
             fromPlayer: true,
             kind: 'normal',
             pierce: 0,
@@ -1667,7 +1758,7 @@ class GalagaEngine {
             x: ox + spread,
             y: this.playerY - 0.028,
             vx: 0,
-            vy: -1.38,
+            vy: -1.38 * shotSpeedBoost,
             fromPlayer: true,
             kind: 'normal',
             pierce: 0,
@@ -1678,7 +1769,7 @@ class GalagaEngine {
       }
       this.shootCooldown = 0.2 * cdScale
       this.shotsFired += origins.length * 2
-      vhsAudio.playGameLaser()
+      vhsAudio.playGameLaser(this.playerX, false)
     }
 
     for (const ox of origins) {
@@ -1834,6 +1925,7 @@ class GalagaEngine {
     // Dual Fighter absorbs one hit by sacrificing the wingman!
     if (this.dualFighter) {
       this.dualFighter = false
+      this.wingmanEnterProgress = 1
       this.playerInvuln = 1.6
       this.spawnExplosion(this.playerX + 0.025, this.playerY, 14, 1)
       this.spawnPopup(this.playerX, this.playerY - 0.04, 'WINGMAN LOST', true)
@@ -2372,6 +2464,21 @@ class GalagaEngine {
       if (s.x > 1) s.x -= 1
     }
 
+    // Slow deep-space drift for distant planets
+    for (const pl of this.planets) {
+      pl.y += pl.speed * Math.min(2.2, starSpeedMult) * dt
+      if (pl.y > 1.18) {
+        pl.y = -0.25 - Math.random() * 0.45
+        const leftSide = Math.random() < 0.5
+        pl.x = leftSide
+          ? 0.09 + Math.random() * 0.15
+          : 0.76 + Math.random() * 0.15
+        pl.radius = 0.021 + Math.random() * 0.016
+        pl.kind = Math.random() < 0.45 ? 'ringed' : 'crescent'
+        pl.ringTilt = (Math.random() < 0.5 ? -1 : 1) * (0.24 + Math.random() * 0.22)
+      }
+    }
+
     const driftY = mode === 'playing' ? 0.09 : 0.02
     for (const p of this.puffs) {
       p.age += dt
@@ -2626,6 +2733,26 @@ class GalagaEngine {
 
     this.shootCooldown = Math.max(0, this.shootCooldown - dt)
     this.playerInvuln = Math.max(0, this.playerInvuln - dt)
+    if (this.dualFighter && this.wingmanEnterProgress < 1) {
+      this.wingmanEnterProgress = Math.min(
+        1,
+        this.wingmanEnterProgress + dt / 0.72,
+      )
+      const positions = this.getShipPositions()
+      const wing = positions[1]
+      if (wing && wing.y <= 1.04) {
+        this.puffs.push({
+          x: wing.x + (Math.random() - 0.5) * 0.012,
+          y: wing.y + 0.032,
+          vx: (Math.random() - 0.5) * 0.03,
+          vy: 0.28,
+          radius: 0.017,
+          age: 0,
+          life: 0.28,
+          accent: 0.65,
+        })
+      }
+    }
     this.formationTime += worldDt
     this.beamActive = false
 
@@ -2679,6 +2806,9 @@ class GalagaEngine {
         this.playerVy = -0.95
         this.stageWarp = 'flyIn'
         this.spawnChallengingStage()
+        if (this.stage <= 6) {
+          this.spawnPopup(0.5, 0.72, `FIRE RATE MK-${this.stage}`, true)
+        }
         vhsAudio.playGameStinger('wave')
       }
     } else if (this.stageWarp === 'flyIn') {
@@ -2894,7 +3024,10 @@ class GalagaEngine {
           this.bannerTimer = 1.35
           this.syncHud('TAPE SLOW // 0.34×')
         } else if (drop.kind === 'wingman') {
-          this.dualFighter = true
+          if (!this.dualFighter) {
+            this.dualFighter = true
+            this.wingmanEnterProgress = 0
+          }
           this.addScore(250, drop.x, drop.y, 'DUAL FIGHTER')
           this.spawnExplosion(drop.x, drop.y, 16, 1)
           vhsAudio.playGameStinger('start')
@@ -3322,7 +3455,7 @@ class GalagaEngine {
             life: 0.22,
             accent: 0.95,
           })
-          vhsAudio.playClick(780)
+          vhsAudio.playGameSplitterPop(b.x)
           continue
         }
       }
@@ -3414,7 +3547,7 @@ class GalagaEngine {
             this.bumpCombo()
             this.addScore(25, b.x, b.y, 'DEFLECT +25')
             this.spawnExplosion(b.x, b.y, 6, 0.95)
-            vhsAudio.playClick(1640)
+            vhsAudio.playGameGraze(b.x)
             this.syncHud()
             continue
           }
@@ -3423,7 +3556,7 @@ class GalagaEngine {
             this.addScore(25, b.x, b.y, 'GRAZE +25')
             this.degaussCharge = Math.min(100, this.degaussCharge + 5)
             this.spawnExplosion(b.x, b.y, 6, 0.95)
-            vhsAudio.playClick(1560)
+            vhsAudio.playGameGraze(b.x)
             this.syncHud()
             continue
           }
@@ -3453,7 +3586,7 @@ class GalagaEngine {
       maxRadius: 0.11,
     })
     emitShake(0.32, 0.24)
-    vhsAudio.playGameHit(true)
+    vhsAudio.playGameRocketBoom(x)
     const blastR = 0.105
     for (const other of this.enemies) {
       if (!other.alive || other.id === directEnemyId) continue
@@ -3488,7 +3621,11 @@ class GalagaEngine {
               : 0.015
         this.maybeSpawnDrop(e.x, e.y, dropChance)
       }
-      vhsAudio.playGameHit(e.kind === 'commander')
+      vhsAudio.playGameHit(
+        e.kind === 'commander' || e.kind === 'splitter',
+        this.comboMult,
+        e.x,
+      )
       this.syncHud()
     } else {
       e.hitFlash = 1
@@ -3513,7 +3650,7 @@ class GalagaEngine {
         this.syncHud('MYSTERY // +300 BONUS')
       }
       this.spawnExplosion(x, y, 14, 1)
-      vhsAudio.playGameStinger('wave')
+      vhsAudio.playGameMystery(true)
     } else if (roll < 0.18) {
       // Bonus: Extra Life
       if (this.lives < 5) {
@@ -3527,7 +3664,7 @@ class GalagaEngine {
         this.syncHud('MYSTERY // +400 BONUS')
       }
       this.spawnExplosion(x, y, 14, 1)
-      vhsAudio.playGameStinger('start')
+      vhsAudio.playGameMystery(true)
     } else if (roll < 0.28) {
       // Bonus: Random Weapon
       const weapons: ReadonlyArray<Exclude<WeaponKind, 'twin'>> = [
@@ -3550,7 +3687,7 @@ class GalagaEngine {
             : '? +ROCKET'
       this.addScore(100, x, y, label)
       this.spawnExplosion(x, y, 14, 1)
-      vhsAudio.playGameStinger('wave')
+      vhsAudio.playGameMystery(true)
       this.bannerTimer = 1.35
       this.syncHud(`MYSTERY // ${chosen.toUpperCase()} POD`)
     } else if (roll < 0.37) {
@@ -3560,7 +3697,7 @@ class GalagaEngine {
       this.addScore(150, x, y, '? INVINCIBLE')
       this.spawnExplosion(x, y, 16, 1)
       this.rings.push({ x, y, age: 0, life: 0.5, maxRadius: 0.16 })
-      vhsAudio.playGameStinger('start')
+      vhsAudio.playGameMystery(true)
       this.bannerTimer = 1.45
       this.syncHud('MYSTERY // INVINCIBLE 06S')
     } else if (roll < 0.44) {
@@ -3578,7 +3715,7 @@ class GalagaEngine {
       this.addScore(150, x, y, '? MAGNET FIELD')
       this.spawnExplosion(x, y, 14, 1)
       this.rings.push({ x, y, age: 0, life: 0.45, maxRadius: 0.15 })
-      vhsAudio.playGameStinger('wave')
+      vhsAudio.playGameMystery(true)
       this.bannerTimer = 1.4
       this.syncHud('MYSTERY // MAGNET FIELD')
     } else if (roll < 0.62) {
@@ -3587,7 +3724,7 @@ class GalagaEngine {
       this.lastOverclockHudSec = 6
       this.addScore(150, x, y, '? OVERCLOCK 2×')
       this.spawnExplosion(x, y, 14, 1)
-      vhsAudio.playGameStinger('start')
+      vhsAudio.playGameMystery(true)
       this.bannerTimer = 1.4
       this.syncHud('MYSTERY // OVERCLOCK 2× FIRE')
     } else if (roll < 0.72) {
@@ -3596,7 +3733,7 @@ class GalagaEngine {
       this.lastInvertHudSec = 6
       this.spawnPopup(x, y, '? INVERTED', true)
       this.spawnExplosion(x, y, 12, 1)
-      vhsAudio.playGamePlayerHit()
+      vhsAudio.playGameMystery(false)
       emitShake(0.45, 0.35)
       window.dispatchEvent(
         new CustomEvent('vhs:burst', { detail: { strength: 0.55 } }),
@@ -3613,7 +3750,7 @@ class GalagaEngine {
       this.rasterSwapCooldown = 0
       this.spawnPopup(x, y, '? RASTER GLITCH', true)
       this.spawnExplosion(x, y, 12, 1)
-      vhsAudio.playDegauss()
+      vhsAudio.playGameMystery(false)
       emitShake(0.45, 0.35)
       window.dispatchEvent(
         new CustomEvent('vhs:burst', { detail: { strength: 0.65 } }),
@@ -3629,7 +3766,7 @@ class GalagaEngine {
       this.lastFastHudSec = 6
       this.spawnPopup(x, y, '? FAST-FORWARD', true)
       this.spawnExplosion(x, y, 12, 1)
-      vhsAudio.playGamePlayerHit()
+      vhsAudio.playGameMystery(false)
       emitShake(0.4, 0.3)
       window.dispatchEvent(
         new CustomEvent('vhs:burst', { detail: { strength: 0.5 } }),
@@ -3642,7 +3779,7 @@ class GalagaEngine {
       this.lastBlackoutHudSec = 5
       this.spawnPopup(x, y, '? BLACKOUT', true)
       this.spawnExplosion(x, y, 12, 1)
-      vhsAudio.playGamePlayerHit()
+      vhsAudio.playGameMystery(false)
       emitShake(0.45, 0.35)
       window.dispatchEvent(
         new CustomEvent('vhs:burst', { detail: { strength: 0.6 } }),
@@ -3791,6 +3928,61 @@ class GalagaEngine {
 
       ctx.fillStyle = `rgba(${rCol}, ${gCol}, 0, ${alpha})`
       ctx.fillRect(sx - dotSize * 0.5, sy - dotSize * 0.5, dotSize, dotSize)
+    }
+
+    // 0.5. Subtle distant planets (low-luminance airy Bayer crescents & ringed orbs in outer sky)
+    const minDim = Math.min(width, height)
+    for (const pl of this.planets) {
+      if (pl.y < -0.14 || pl.y > 1.14) continue
+      const depthSq = pl.depth * pl.depth
+      const px = (pl.x - camShiftX * depthSq * 1.4) * width
+      const py = (pl.y - camShiftY * depthSq * 1.4) * height
+      const r = Math.max(7, pl.radius * minDim)
+
+      // Back half of planetary ring (drawn behind sphere)
+      if (pl.kind === 'ringed') {
+        ctx.save()
+        ctx.translate(px, py)
+        ctx.rotate(pl.ringTilt)
+        ctx.strokeStyle = 'rgba(54, 72, 0, 0.55)'
+        ctx.lineWidth = Math.max(1.2, r * 0.11)
+        ctx.beginPath()
+        ctx.ellipse(0, 0, r * 1.95, r * 0.44, 0, Math.PI, Math.PI * 2)
+        ctx.stroke()
+        ctx.restore()
+      }
+
+      // Soft directional crescent lighting (low R so it rasterizes into delicate sparse dither)
+      const lx = px + Math.cos(pl.lightAngle) * r * 0.42
+      const ly = py + Math.sin(pl.lightAngle) * r * 0.42
+      const pGrad = ctx.createRadialGradient(lx, ly, r * 0.08, px, py, r)
+      pGrad.addColorStop(0, 'rgba(72, 92, 0, 0.72)')
+      pGrad.addColorStop(0.55, 'rgba(34, 48, 0, 0.52)')
+      pGrad.addColorStop(1, 'rgba(8, 14, 0, 0.18)')
+      ctx.fillStyle = pGrad
+      ctx.beginPath()
+      ctx.arc(px, py, r, 0, Math.PI * 2)
+      ctx.fill()
+
+      // Subtle lit crescent rim on the sun-facing edge
+      ctx.strokeStyle = 'rgba(82, 100, 0, 0.45)'
+      ctx.lineWidth = Math.max(1, r * 0.07)
+      ctx.beginPath()
+      ctx.arc(px, py, r * 0.96, pl.lightAngle - 1.05, pl.lightAngle + 1.05)
+      ctx.stroke()
+
+      // Front half of planetary ring (drawn over sphere)
+      if (pl.kind === 'ringed') {
+        ctx.save()
+        ctx.translate(px, py)
+        ctx.rotate(pl.ringTilt)
+        ctx.strokeStyle = 'rgba(70, 92, 0, 0.68)'
+        ctx.lineWidth = Math.max(1.2, r * 0.11)
+        ctx.beginPath()
+        ctx.ellipse(0, 0, r * 1.95, r * 0.44, 0, 0, Math.PI)
+        ctx.stroke()
+        ctx.restore()
+      }
     }
 
     if (mode === 'title' || mode === 'entering') {
@@ -4090,15 +4282,16 @@ class GalagaEngine {
 
     // 5. Player starfighter(s) + continuous beam
     if (this.lives > 0) {
-      const origins = this.getShipOrigins()
+      const ships = this.getShipPositions()
       const py = toY(this.playerY)
       const invulnFlashSpeed = this.playerInvuln < 0.5 ? 55 : 85
       const invulnVisible =
         this.playerInvuln <= 0 ||
         Math.floor(nowMs / invulnFlashSpeed) % 2 === 0
 
-      for (const ox of origins) {
-        const px = toX(ox)
+      for (const ship of ships) {
+        const px = toX(ship.x)
+        const sy = toY(ship.y)
         if (this.dodgeTimer > 0) {
           const flipProg = 1 - this.dodgeTimer / this.dodgeDuration
           const flipScaleX = Math.max(
@@ -4106,7 +4299,7 @@ class GalagaEngine {
             Math.abs(Math.cos(flipProg * Math.PI * 2)),
           )
           ctx.save()
-          ctx.translate(px, py)
+          ctx.translate(px, sy)
           ctx.scale(flipScaleX, 1.08)
           this.drawBitmap(
             ctx,
@@ -4126,7 +4319,7 @@ class GalagaEngine {
           ctx.beginPath()
           ctx.ellipse(
             px,
-            py,
+            sy,
             pxSize * 7.5 * (0.4 + 0.6 * flipScaleX),
             pxSize * 5.2,
             0,
@@ -4137,7 +4330,7 @@ class GalagaEngine {
         } else if (invulnVisible) {
           const isFlashing = this.playerInvuln > 0
           ctx.save()
-          ctx.translate(px, py)
+          ctx.translate(px, sy)
           if (Math.abs(this.bankAngle) > 0.005) {
             ctx.rotate(this.bankAngle)
           }
@@ -4159,8 +4352,8 @@ class GalagaEngine {
           ctx.restore()
         }
 
-        if (this.beamActive) {
-          const beamYStart = py - pxSize * 4.5
+        if (this.beamActive && ship.y < 0.99) {
+          const beamYStart = sy - pxSize * 4.5
           const pulse = 0.82 + 0.18 * Math.sin(nowMs * 0.04)
           const coreW = Math.max(4, unit * 0.011 * pulse)
           const auraW = coreW * 4.8

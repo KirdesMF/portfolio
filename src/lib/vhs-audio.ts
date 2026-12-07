@@ -759,34 +759,318 @@ class VhsAudioEngine {
     osc.stop(now + 0.13)
   }
 
-  // Analog CRT arcade laser zap
-  playGameLaser() {
+  private connectPanned(
+    ctx: AudioContext,
+    source: AudioNode,
+    panX = 0.5,
+  ) {
+    if (!this.masterGain) return
+    if (typeof ctx.createStereoPanner === 'function') {
+      const panner = ctx.createStereoPanner()
+      const clamped = Math.max(-0.68, Math.min(0.68, (panX - 0.5) * 1.35))
+      panner.pan.value = clamped
+      source.connect(panner)
+      panner.connect(this.masterGain)
+    } else {
+      source.connect(this.masterGain)
+    }
+  }
+
+  // Layered analog CRT arcade laser zap (with stereo pan & subtle micro-pitch variance)
+  playGameLaser(panX = 0.5, spread = false) {
     if (!this.sfxEnabled || document.hidden) return
     const ctx = this.ensureContext()
     if (!ctx || !this.masterGain) return
     const now = ctx.currentTime
+    const jitter = 0.97 + Math.random() * 0.06
+    const pitch = (this.gameSlow ? 0.65 : 1) * jitter
     this.emitPulse(0.65)
 
+    // Primary snappy laser body
     const osc = ctx.createOscillator()
+    const lp = ctx.createBiquadFilter()
     const gain = ctx.createGain()
     osc.type = 'sawtooth'
-    osc.frequency.setValueAtTime(1040, now)
-    osc.frequency.exponentialRampToValueAtTime(240, now + 0.085)
+    osc.frequency.setValueAtTime((spread ? 1280 : 1120) * pitch, now)
+    osc.frequency.exponentialRampToValueAtTime(220 * pitch, now + 0.085)
 
-    const lp = ctx.createBiquadFilter()
     lp.type = 'lowpass'
-    lp.frequency.setValueAtTime(2800, now)
-    lp.frequency.exponentialRampToValueAtTime(600, now + 0.09)
+    lp.frequency.setValueAtTime(3400, now)
+    lp.frequency.exponentialRampToValueAtTime(640, now + 0.09)
+    lp.Q.value = 2.4
 
     gain.gain.setValueAtTime(0.0001, now)
-    gain.gain.linearRampToValueAtTime(0.075, now + 0.004)
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.095)
+    gain.gain.linearRampToValueAtTime(0.068, now + 0.003)
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.092)
 
     osc.connect(lp)
     lp.connect(gain)
-    gain.connect(this.masterGain)
+    this.connectPanned(ctx, gain, panX)
     osc.start(now)
-    osc.stop(now + 0.1)
+    osc.stop(now + 0.098)
+
+    // Crisp high transient chirp (gives that arcade phosphor "pew" attack)
+    const chirp = ctx.createOscillator()
+    const chirpG = ctx.createGain()
+    chirp.type = 'triangle'
+    chirp.frequency.setValueAtTime((spread ? 2240 : 1860) * pitch, now)
+    chirp.frequency.exponentialRampToValueAtTime(520 * pitch, now + 0.036)
+    chirpG.gain.setValueAtTime(0.0001, now)
+    chirpG.gain.linearRampToValueAtTime(0.048, now + 0.002)
+    chirpG.gain.exponentialRampToValueAtTime(0.0001, now + 0.038)
+    chirp.connect(chirpG)
+    this.connectPanned(ctx, chirpG, panX)
+    chirp.start(now)
+    chirp.stop(now + 0.042)
+  }
+
+  // 2-stage rocket launch: rail clunk -> rising filtered noise booster whoosh
+  playGameRocketLaunch(panX = 0.5) {
+    if (!this.sfxEnabled || document.hidden) return
+    const ctx = this.ensureContext()
+    if (!ctx || !this.masterGain || !this.noiseBuffer) return
+    const now = ctx.currentTime
+    const pitch = this.gameSlow ? 0.62 : 1
+    this.emitPulse(0.85)
+
+    // Stage 1: mechanical rail drop thump
+    const thump = ctx.createOscillator()
+    const thumpG = ctx.createGain()
+    thump.type = 'triangle'
+    thump.frequency.setValueAtTime(210 * pitch, now)
+    thump.frequency.exponentialRampToValueAtTime(78 * pitch, now + 0.075)
+    thumpG.gain.setValueAtTime(0.0001, now)
+    thumpG.gain.linearRampToValueAtTime(0.11, now + 0.004)
+    thumpG.gain.exponentialRampToValueAtTime(0.0001, now + 0.085)
+    thump.connect(thumpG)
+    this.connectPanned(ctx, thumpG, panX)
+    thump.start(now)
+    thump.stop(now + 0.09)
+
+    // Stage 2: booster ignition whoosh (syncs with the 0.08s visual ignition kick!)
+    const tIgnite = now + 0.065
+    const noise = ctx.createBufferSource()
+    noise.buffer = this.noiseBuffer
+    const bp = ctx.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.frequency.setValueAtTime(340 * pitch, tIgnite)
+    bp.frequency.exponentialRampToValueAtTime(2400 * pitch, tIgnite + 0.14)
+    bp.frequency.exponentialRampToValueAtTime(680 * pitch, tIgnite + 0.34)
+    bp.Q.value = 1.6
+
+    const nGain = ctx.createGain()
+    nGain.gain.setValueAtTime(0.0001, tIgnite)
+    nGain.gain.linearRampToValueAtTime(0.13, tIgnite + 0.03)
+    nGain.gain.exponentialRampToValueAtTime(0.0001, tIgnite + 0.35)
+
+    noise.connect(bp)
+    bp.connect(nGain)
+    this.connectPanned(ctx, nGain, panX)
+    noise.start(tIgnite, Math.random() * 1.1, 0.38)
+  }
+
+  // Heavy layered AoE rocket explosion (deep sub drop + resonant crunch + debris sizzle)
+  playGameRocketBoom(panX = 0.5) {
+    if (!this.sfxEnabled || document.hidden) return
+    const ctx = this.ensureContext()
+    if (!ctx || !this.masterGain || !this.noiseBuffer) return
+    const now = ctx.currentTime
+    const pitch = this.gameSlow ? 0.56 : 1
+    this.emitPulse(1)
+
+    const sub = ctx.createOscillator()
+    const subG = ctx.createGain()
+    sub.type = 'sine'
+    sub.frequency.setValueAtTime(125 * pitch, now)
+    sub.frequency.exponentialRampToValueAtTime(30 * pitch, now + 0.32)
+    subG.gain.setValueAtTime(0.0001, now)
+    subG.gain.linearRampToValueAtTime(0.22, now + 0.005)
+    subG.gain.exponentialRampToValueAtTime(0.0001, now + 0.34)
+    sub.connect(subG)
+    this.connectPanned(ctx, subG, panX)
+    sub.start(now)
+    sub.stop(now + 0.36)
+
+    const burst = ctx.createBufferSource()
+    burst.buffer = this.noiseBuffer
+    const lp = ctx.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.setValueAtTime(2600 * pitch, now)
+    lp.frequency.exponentialRampToValueAtTime(180 * pitch, now + 0.32)
+    lp.Q.value = 1.8
+
+    const bG = ctx.createGain()
+    bG.gain.setValueAtTime(0.0001, now)
+    bG.gain.linearRampToValueAtTime(0.19, now + 0.006)
+    bG.gain.exponentialRampToValueAtTime(0.0001, now + 0.34)
+    burst.connect(lp)
+    lp.connect(bG)
+    this.connectPanned(ctx, bG, panX)
+    burst.start(now, Math.random() * 1.1, 0.36)
+  }
+
+  // Crisp 3D barrel-roll phase whoosh
+  playGameDodge(panX = 0.5) {
+    if (!this.sfxEnabled || document.hidden) return
+    const ctx = this.ensureContext()
+    if (!ctx || !this.masterGain || !this.noiseBuffer) return
+    const now = ctx.currentTime
+    this.emitPulse(0.6)
+
+    const noise = ctx.createBufferSource()
+    noise.buffer = this.noiseBuffer
+    const bp = ctx.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.frequency.setValueAtTime(360, now)
+    bp.frequency.exponentialRampToValueAtTime(1650, now + 0.09)
+    bp.frequency.exponentialRampToValueAtTime(420, now + 0.22)
+    bp.Q.value = 2.6
+
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.0001, now)
+    g.gain.linearRampToValueAtTime(0.1, now + 0.025)
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.23)
+
+    noise.connect(bp)
+    bp.connect(g)
+    this.connectPanned(ctx, g, panX)
+    noise.start(now, Math.random() * 1.2, 0.25)
+  }
+
+  // High-voltage electric spark when grazing or deflecting a bullet
+  playGameGraze(panX = 0.5) {
+    if (!this.sfxEnabled || document.hidden) return
+    const ctx = this.ensureContext()
+    if (!ctx || !this.masterGain) return
+    const now = ctx.currentTime
+
+    const osc = ctx.createOscillator()
+    const g = ctx.createGain()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(1680, now)
+    osc.frequency.exponentialRampToValueAtTime(2840, now + 0.045)
+    g.gain.setValueAtTime(0.0001, now)
+    g.gain.linearRampToValueAtTime(0.065, now + 0.003)
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.055)
+    osc.connect(g)
+    this.connectPanned(ctx, g, panX)
+    osc.start(now)
+    osc.stop(now + 0.06)
+  }
+
+  // Hollow crystal pop when a splitter shell bursts into slow danmaku orbs
+  playGameSplitterPop(panX = 0.5) {
+    if (!this.sfxEnabled || document.hidden) return
+    const ctx = this.ensureContext()
+    if (!ctx || !this.masterGain) return
+    const now = ctx.currentTime
+    const pitch = this.gameSlow ? 0.6 : 1
+
+    const osc = ctx.createOscillator()
+    const g = ctx.createGain()
+    osc.type = 'triangle'
+    osc.frequency.setValueAtTime(520 * pitch, now)
+    osc.frequency.exponentialRampToValueAtTime(1320 * pitch, now + 0.045)
+    g.gain.setValueAtTime(0.0001, now)
+    g.gain.linearRampToValueAtTime(0.06, now + 0.003)
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.055)
+    osc.connect(g)
+    this.connectPanned(ctx, g, panX)
+    osc.start(now)
+    osc.stop(now + 0.06)
+  }
+
+  // Classic 2-pulse arcade Boss Warning klaxon
+  playGameBossAlarm() {
+    if (!this.sfxEnabled || document.hidden) return
+    const ctx = this.ensureContext()
+    if (!ctx || !this.masterGain) return
+    const now = ctx.currentTime
+    this.emitPulse(1)
+
+    for (let i = 0; i < 2; i++) {
+      const t = now + i * 0.34
+      const osc = ctx.createOscillator()
+      const bp = ctx.createBiquadFilter()
+      const g = ctx.createGain()
+      osc.type = 'sawtooth'
+      osc.frequency.setValueAtTime(340, t)
+      osc.frequency.linearRampToValueAtTime(560, t + 0.14)
+      osc.frequency.linearRampToValueAtTime(320, t + 0.28)
+      bp.type = 'bandpass'
+      bp.frequency.value = 920
+      bp.Q.value = 2.0
+
+      g.gain.setValueAtTime(0.0001, t)
+      g.gain.linearRampToValueAtTime(0.11, t + 0.025)
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.29)
+
+      osc.connect(bp)
+      bp.connect(g)
+      g.connect(this.masterGain)
+      osc.start(t)
+      osc.stop(t + 0.31)
+    }
+  }
+
+  // Mystery "?" drop audio: sparkling bonus arpeggio vs VHS tape-chew malus warble
+  playGameMystery(isBonus: boolean) {
+    if (!this.sfxEnabled || document.hidden) return
+    const ctx = this.ensureContext()
+    if (!ctx || !this.masterGain) return
+    const now = ctx.currentTime
+    this.emitPulse(0.9)
+
+    if (isBonus) {
+      const notes = [523.25, 659.25, 783.99, 987.77, 1046.5]
+      notes.forEach((freq, i) => {
+        const t = now + i * 0.042
+        const osc = ctx.createOscillator()
+        const g = ctx.createGain()
+        osc.type = 'triangle'
+        osc.frequency.setValueAtTime(freq, t)
+        g.gain.setValueAtTime(0.0001, t)
+        g.gain.linearRampToValueAtTime(0.085, t + 0.004)
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12)
+        osc.connect(g)
+        this.connectPanned(ctx, g, 0.3 + i * 0.1)
+        osc.start(t)
+        osc.stop(t + 0.13)
+      })
+    } else {
+      // Malus: descending detuned VHS tape-chew warble
+      const osc = ctx.createOscillator()
+      const lfo = ctx.createOscillator()
+      const lfoG = ctx.createGain()
+      const lp = ctx.createBiquadFilter()
+      const g = ctx.createGain()
+
+      osc.type = 'sawtooth'
+      osc.frequency.setValueAtTime(380, now)
+      osc.frequency.exponentialRampToValueAtTime(98, now + 0.36)
+
+      lfo.type = 'sine'
+      lfo.frequency.value = 26
+      lfoG.gain.value = 34
+      lfo.connect(lfoG)
+      lfoG.connect(osc.frequency)
+
+      lp.type = 'lowpass'
+      lp.frequency.setValueAtTime(1400, now)
+      lp.frequency.exponentialRampToValueAtTime(320, now + 0.36)
+
+      g.gain.setValueAtTime(0.0001, now)
+      g.gain.linearRampToValueAtTime(0.11, now + 0.01)
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.38)
+
+      osc.connect(lp)
+      lp.connect(g)
+      g.connect(this.masterGain)
+      osc.start(now)
+      lfo.start(now)
+      osc.stop(now + 0.4)
+      lfo.stop(now + 0.4)
+    }
   }
 
   setGameSlow(active: boolean) {
@@ -815,8 +1099,8 @@ class VhsAudioEngine {
     this.beamGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.035)
   }
 
-  // Filtered pink-noise thump + resonant pop when an invader dissolves
-  playGameHit(isUfo = false) {
+  // Filtered pink-noise thump + combo-climbing pentatonic harmonic pop when an invader dissolves
+  playGameHit(isUfo = false, combo = 1, panX = 0.5) {
     if (!this.sfxEnabled || document.hidden) return
     const ctx = this.ensureContext()
     if (!ctx || !this.masterGain || !this.noiseBuffer) return
@@ -828,12 +1112,12 @@ class VhsAudioEngine {
     burst.buffer = this.noiseBuffer
     const bp = ctx.createBiquadFilter()
     bp.type = 'bandpass'
-    bp.frequency.setValueAtTime((isUfo ? 1600 : 920) * pitch, now)
+    bp.frequency.setValueAtTime((isUfo ? 1600 : 960) * pitch, now)
     bp.frequency.exponentialRampToValueAtTime(
-      220 * pitch,
+      210 * pitch,
       now + (isUfo ? 0.24 : 0.14),
     )
-    bp.Q.value = 1.2
+    bp.Q.value = 1.3
 
     const burstGain = ctx.createGain()
     burstGain.gain.setValueAtTime(0.0001, now)
@@ -845,15 +1129,15 @@ class VhsAudioEngine {
 
     burst.connect(bp)
     bp.connect(burstGain)
-    burstGain.connect(this.masterGain)
+    this.connectPanned(ctx, burstGain, panX)
     burst.start(now, Math.random() * 1.2, isUfo ? 0.28 : 0.16)
 
     const osc = ctx.createOscillator()
     const oscGain = ctx.createGain()
     osc.type = isUfo ? 'triangle' : 'sine'
-    osc.frequency.setValueAtTime((isUfo ? 660 : 210) * pitch, now)
+    osc.frequency.setValueAtTime((isUfo ? 660 : 215) * pitch, now)
     osc.frequency.exponentialRampToValueAtTime(
-      (isUfo ? 180 : 62) * pitch,
+      (isUfo ? 180 : 58) * pitch,
       now + 0.14,
     )
 
@@ -862,9 +1146,26 @@ class VhsAudioEngine {
     oscGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15)
 
     osc.connect(oscGain)
-    oscGain.connect(this.masterGain)
+    this.connectPanned(ctx, oscGain, panX)
     osc.start(now)
     osc.stop(now + 0.16)
+
+    // Pentatonic combo harmonic sparkle when chaining kills (x2..x8)
+    if (combo >= 2) {
+      const pentatonic = [1, 1.125, 1.25, 1.5, 1.667, 2.0, 2.25, 2.5]
+      const mult = pentatonic[Math.min(pentatonic.length - 1, combo - 1)]
+      const chime = ctx.createOscillator()
+      const cG = ctx.createGain()
+      chime.type = 'triangle'
+      chime.frequency.setValueAtTime(440 * mult * pitch, now)
+      cG.gain.setValueAtTime(0.0001, now)
+      cG.gain.linearRampToValueAtTime(0.055, now + 0.004)
+      cG.gain.exponentialRampToValueAtTime(0.0001, now + 0.11)
+      chime.connect(cG)
+      this.connectPanned(ctx, cG, panX)
+      chime.start(now)
+      chime.stop(now + 0.12)
+    }
   }
 
   // Classic 4-note analog bass heartbeat march (drops an octave in VHS slow-mo!)
