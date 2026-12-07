@@ -1,7 +1,9 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useStore } from '@tanstack/react-store'
-import { PhosphorFlowCanvas } from '../../components/lab/PhosphorFlowCanvas'
-import { ReactionDiffusionCanvas } from '../../components/lab/ReactionDiffusionCanvas'
+import { ElasticTrailsSvg } from '../../components/lab/ElasticTrailsSvg'
+import { LiquidGlassSlider } from '../../components/lab/LiquidGlassSlider'
+import { OrbitalTypeCanvas } from '../../components/lab/OrbitalTypeCanvas'
+import { SineTypeCanvas } from '../../components/lab/SineTypeCanvas'
 import { getLabExperiment } from '../../lib/lab-registry'
 import {
   routeTransitionStore,
@@ -109,15 +111,16 @@ function LabExperimentPage() {
       </div>
 
       <div
+        data-lab-stage="true"
         className={[
           'relative min-h-0 flex-1 overflow-hidden border border-foreground/15',
           isExiting ? 'animate-crt-collapse' : 'animate-crt-unfold',
         ].join(' ')}
       >
-        {experiment.slug === 'reaction-diffusion' && (
-          <ReactionDiffusionCanvas />
-        )}
-        {experiment.slug === 'phosphor-flow' && <PhosphorFlowCanvas />}
+        {experiment.slug === 'sine-type' && <SineTypeCanvas />}
+        {experiment.slug === 'elastic-trails' && <ElasticTrailsSvg />}
+        {experiment.slug === 'liquid-glass' && <LiquidGlassSlider />}
+        {experiment.slug === 'orbital-type' && <OrbitalTypeCanvas />}
       </div>
     </section>
   )

@@ -12,6 +12,10 @@ export function notifyLabCanvasFrame(canvas: HTMLCanvasElement) {
   }
 }
 
+export function isLabCaptureActive() {
+  return activeSink !== null
+}
+
 export interface LabCaptureOptions {
   slug: string
   durationSec: number
@@ -74,36 +78,140 @@ async function uploadDevAsset(slug: string, ext: string, blob: Blob) {
   return (await res.json()) as { path: string; bytes: number }
 }
 
+interface CropRect {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
 function drawCover(
   ctx: CanvasRenderingContext2D,
-  src: HTMLCanvasElement,
+  src: CanvasImageSource,
+  srcW: number,
+  srcH: number,
   width: number,
   height: number,
   bgFill: string,
+  crop?: CropRect,
 ) {
-  if (src.width === 0 || src.height === 0) return
+  if (srcW === 0 || srcH === 0) return
   ctx.globalAlpha = 1
   ctx.fillStyle = bgFill
   ctx.fillRect(0, 0, width, height)
 
-  const srcAspect = src.width / src.height
+  const baseX = crop ? crop.x : 0
+  const baseY = crop ? crop.y : 0
+  const baseW = crop ? crop.w : srcW
+  const baseH = crop ? crop.h : srcH
+  if (baseW <= 0 || baseH <= 0) return
+
+  const srcAspect = baseW / baseH
   const dstAspect = width / height
-  let sx = 0
-  let sy = 0
-  let sw = src.width
-  let sh = src.height
+  let sx = baseX
+  let sy = baseY
+  let sw = baseW
+  let sh = baseH
   if (srcAspect > dstAspect) {
-    sw = src.height * dstAspect
-    sx = (src.width - sw) * 0.5
+    sw = baseH * dstAspect
+    sx = baseX + (baseW - sw) * 0.5
   } else {
-    sh = src.width / dstAspect
-    sy = (src.height - sh) * 0.5
+    sh = baseW / dstAspect
+    sy = baseY + (baseH - sh) * 0.5
   }
   ctx.drawImage(src, sx, sy, sw, sh, 0, 0, width, height)
 }
 
+interface RegionCaptureSession {
+  video: HTMLVideoElement
+  croppedByBrowser: boolean
+  stageEl: HTMLElement | null
+  stop: () => void
+}
+
+async function startDomRegionCapture(): Promise<RegionCaptureSession> {
+  if (
+    typeof navigator === 'undefined' ||
+    !navigator.mediaDevices ||
+    typeof navigator.mediaDevices.getDisplayMedia !== 'function'
+  ) {
+    throw new Error('Tab capture is not supported in this browser')
+  }
+
+  const stream = await navigator.mediaDevices.getDisplayMedia({
+    video: {
+      displaySurface: 'browser',
+      frameRate: { ideal: 30, max: 60 },
+    },
+    audio: false,
+    // Chromium hints: default straight to the current tab
+    preferCurrentTab: true,
+    selfBrowserSurface: 'include',
+  } as DisplayMediaStreamOptions)
+
+  const track = stream.getVideoTracks()[0]
+  const stageEl = document.querySelector<HTMLElement>('[data-lab-stage="true"]')
+  let croppedByBrowser = false
+
+  // Use Chromium Region Capture (CropTarget) when available to isolate only the experiment stage
+  const winWithCrop = window as Window & {
+    CropTarget?: { fromElement: (el: Element) => Promise<unknown> }
+  }
+  const trackWithCrop = track as MediaStreamTrack & {
+    cropTo?: (target: unknown) => Promise<void>
+  }
+  if (
+    stageEl &&
+    winWithCrop.CropTarget &&
+    typeof trackWithCrop.cropTo === 'function'
+  ) {
+    try {
+      const target = await winWithCrop.CropTarget.fromElement(stageEl)
+      await trackWithCrop.cropTo(target)
+      croppedByBrowser = true
+    } catch {
+      // Fall back to manual stage rect cropping below
+    }
+  }
+
+  const video = document.createElement('video')
+  video.srcObject = stream
+  video.muted = true
+  video.playsInline = true
+  await video.play()
+
+  // Wait until at least one decoded frame is ready
+  if (video.readyState < 2 || video.videoWidth === 0) {
+    await new Promise<void>((resolve) => {
+      const onReady = () => {
+        video.removeEventListener('loadeddata', onReady)
+        resolve()
+      }
+      video.addEventListener('loadeddata', onReady)
+    })
+  }
+
+  return {
+    video,
+    croppedByBrowser,
+    stageEl,
+    stop: () => {
+      video.pause()
+      video.srcObject = null
+      for (const t of stream.getTracks()) {
+        t.stop()
+      }
+    },
+  }
+}
+
 /**
- * Records a 640x360 preview clip directly from the active lab canvas.
+ * Records a 640x360 preview clip from the active lab experiment.
+ *
+ * - Canvas / WebGPU experiments stream directly via `notifyLabCanvasFrame`.
+ * - Pure DOM / CSS / SVG experiments (e.g. `backdrop-filter` liquid glass)
+ *   automatically fall back to Region Capture (`getDisplayMedia` + `CropTarget`)
+ *   cropped to `[data-lab-stage="true"]`.
  *
  * When `seamlessLoop` is enabled, buffers the first `overlapSec` (default 0.8s)
  * of frames before starting MediaRecorder, then smoothly cross-fades the final
@@ -156,42 +264,75 @@ export async function recordLabPreview(
     if (e.data.size > 0) chunks.push(e.data)
   }
 
-  const startedAt = performance.now()
+  let startedAt = 0
   const totalMs = durationMs + effectiveOverlapMs
   let recorderStarted = false
   let stopped = false
-
-  const stopAll = () => {
-    if (stopped) return
-    stopped = true
-    activeSink = null
-    if (recorder.state === 'recording') {
-      recorder.stop()
-    }
-  }
+  let receivedCanvasFrame = false
+  let domSession: RegionCaptureSession | null = null
+  let domIntervalId = 0
+  let safetyTimerId = 0
 
   const videoBlob = await new Promise<Blob>((resolve, reject) => {
-    recorder.onerror = () => {
+    const cleanupResources = () => {
       activeSink = null
+      if (domIntervalId) {
+        window.clearInterval(domIntervalId)
+        domIntervalId = 0
+      }
+      if (safetyTimerId) {
+        window.clearTimeout(safetyTimerId)
+        safetyTimerId = 0
+      }
+      if (domSession) {
+        domSession.stop()
+        domSession = null
+      }
+    }
+
+    const stopAll = () => {
+      if (stopped) return
+      stopped = true
+      cleanupResources()
+      if (recorder.state === 'recording') {
+        recorder.stop()
+      } else {
+        reject(new Error('No frames captured'))
+      }
+    }
+
+    recorder.onerror = () => {
+      stopped = true
+      cleanupResources()
       reject(new Error('MediaRecorder error'))
     }
     recorder.onstop = () => {
-      activeSink = null
+      cleanupResources()
       resolve(new Blob(chunks, { type: mimeType || `video/${ext}` }))
     }
 
-    if (effectiveOverlapMs === 0) {
-      recorder.start(100)
-      recorderStarted = true
-    }
-
-    activeSink = (src: HTMLCanvasElement) => {
+    const pushFrame = (
+      src: CanvasImageSource,
+      srcW: number,
+      srcH: number,
+      crop?: CropRect,
+    ) => {
       if (stopped) return
-      const elapsed = performance.now() - startedAt
+      const now = performance.now()
+      if (startedAt === 0) {
+        startedAt = now
+        safetyTimerId = window.setTimeout(stopAll, totalMs + 300)
+        if (effectiveOverlapMs === 0 && !recorderStarted) {
+          recorderStarted = true
+          recorder.start(100)
+        }
+      }
+
+      const elapsed = now - startedAt
 
       if (effectiveOverlapMs > 0 && elapsed < effectiveOverlapMs) {
         // Phase 1: Buffer head frames for seamless tail cross-fade
-        drawCover(ctx, src, width, height, bgFill)
+        drawCover(ctx, src, srcW, srcH, width, height, bgFill, crop)
         const snap = document.createElement('canvas')
         snap.width = width
         snap.height = height
@@ -211,7 +352,7 @@ export async function recordLabPreview(
       }
 
       const recElapsed = elapsed - effectiveOverlapMs
-      drawCover(ctx, src, width, height, bgFill)
+      drawCover(ctx, src, srcW, srcH, width, height, bgFill, crop)
 
       // Grab poster frame ~35% into the recorded clip
       if (!posterTaken && recElapsed >= durationMs * 0.35) {
@@ -259,8 +400,54 @@ export async function recordLabPreview(
       }
     }
 
-    // Safety timer in case canvas stops emitting frames
-    window.setTimeout(stopAll, totalMs + 250)
+    activeSink = (src: HTMLCanvasElement) => {
+      receivedCanvasFrame = true
+      pushFrame(src, src.width, src.height)
+    }
+
+    // If no canvas emits a frame within 250ms, fall back to DOM/CSS Region Capture
+    window.setTimeout(() => {
+      if (receivedCanvasFrame || stopped) return
+      activeSink = null
+      void startDomRegionCapture()
+        .then((session) => {
+          if (stopped) {
+            session.stop()
+            return
+          }
+          domSession = session
+          const pump = () => {
+            if (stopped || !domSession) return
+            const { video, croppedByBrowser, stageEl } = domSession
+            const vw = video.videoWidth
+            const vh = video.videoHeight
+            if (vw === 0 || vh === 0) return
+
+            let crop: CropRect | undefined
+            if (!croppedByBrowser && stageEl) {
+              const rect = stageEl.getBoundingClientRect()
+              const sx = vw / Math.max(1, window.innerWidth)
+              const sy = vh / Math.max(1, window.innerHeight)
+              crop = {
+                x: Math.max(0, rect.left * sx),
+                y: Math.max(0, rect.top * sy),
+                w: Math.min(vw, rect.width * sx),
+                h: Math.min(vh, rect.height * sy),
+              }
+            }
+            pushFrame(video, vw, vh, crop)
+          }
+          pump()
+          domIntervalId = window.setInterval(pump, Math.round(1000 / fps))
+        })
+        .catch((err) => {
+          stopped = true
+          cleanupResources()
+          reject(
+            err instanceof Error ? err : new Error('DOM capture cancelled'),
+          )
+        })
+    }, 250)
   })
 
   // Release temporary head frame buffers

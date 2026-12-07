@@ -1241,6 +1241,8 @@ fn fsComposite(in: VertexOut) -> @location(0) vec4f {
       var hitHover = 0.0;
       var hitLocal = vec2f(0.0, 0.0);
       var hitMediaIdx = -1;
+      var hitSlot = 0.0;
+      var hitRow = 0.0;
 
       for (var r = -1; r <= 1; r++) {
         let fr = f32(r);
@@ -1291,9 +1293,15 @@ fn fsComposite(in: VertexOut) -> @location(0) vec4f {
           hitDist = dCard;
           hitHover = hoverLift;
           hitLocal = scaledLocal;
+          hitSlot = slotIdx;
+          hitRow = fr;
+          let expCount = i32(u.labZoom.w);
+          let cycle = max(3, ((expCount + 1) / 2) * 3);
           let rawId = i32(slotIdx) + (r + 1) * 2;
-          let modId = ((rawId % 6) + 6) % 6;
-          hitMediaIdx = select(-1, modId, modId < i32(u.labZoom.w));
+          let modId = ((rawId % cycle) + cycle) % cycle;
+          let isSpacer = (modId % 3) == 2;
+          let expIdx = modId - modId / 3;
+          hitMediaIdx = select(select(-1, expIdx, expIdx < expCount), -1, isSpacer);
         }
 
         let dShadow = sdRoundedBox(scaledLocal - shadowOffset, halfSize, cornerR);
@@ -1328,6 +1336,41 @@ fn fsComposite(in: VertexOut) -> @location(0) vec4f {
             let atlasUv = vec2f((tileCol + localUv.x) / 4.0, (tileRow + localUv.y) / 2.0);
             let media = textureSampleLevel(labAtlasTex, textSamp, atlasUv, 0.0);
             cardCol = mix(cardCol, media.rgb, media.a);
+          } else {
+            // Seamless rotated 6-spoke asterisk pattern on empty gallery cards
+            let cardSeed = hash21(vec2f(hitSlot + 13.7, hitRow * 31.3 + 5.1));
+            let patAngle = select(-0.32, 0.32, cardSeed > 0.5);
+            let pc = cos(patAngle);
+            let ps = sin(patAngle);
+            let rotP = vec2f(
+              pc * hitLocal.x - ps * hitLocal.y,
+              ps * hitLocal.x + pc * hitLocal.y
+            );
+            let cell = cardH * 0.34;
+            let drift = vec2f(time * 0.012, 0.0);
+            let q = (fract((rotP + drift) / cell) - vec2f(0.5, 0.5)) * cell;
+            let halfLen = cell * 0.37;
+            let halfThick = cell * 0.115;
+            let astR = cell * 0.032;
+            let c60 = 0.5;
+            let s60 = 0.8660254;
+            let q1 = vec2f(c60 * q.x - s60 * q.y, s60 * q.x + c60 * q.y);
+            let q2 = vec2f(c60 * q.x + s60 * q.y, -s60 * q.x + c60 * q.y);
+            let dAst = min(
+              sdRoundedBox(q, vec2f(halfThick, halfLen), astR),
+              min(
+                sdRoundedBox(q1, vec2f(halfThick, halfLen), astR),
+                sdRoundedBox(q2, vec2f(halfThick, halfLen), astR)
+              )
+            );
+            let astAa = 1.4 / max(res.y, 1.0);
+            let astMask = 1.0 - smoothstep(-astAa, astAa, dAst);
+            let astInk = mix(u.fgColor.rgb, u.accentColor.rgb, 0.55 * u.accentColor.w);
+            cardCol = mix(
+              cardCol,
+              astInk,
+              astMask * (mix(0.26, 0.22, isLight) + hitHover * 0.1)
+            );
           }
 
           cardCol = cardCol * scanline * bezelDarken;
@@ -2342,10 +2385,15 @@ export function GpuBackdrop({
             const slotIdx = Math.floor(worldX / strideX + 0.5)
             const localX = worldX - slotIdx * strideX
             if (Math.abs(localX) <= cardW * 0.5) {
+              const expCount = LAB_EXPERIMENTS.length
+              const cycle = Math.max(3, Math.floor((expCount + 1) / 2) * 3)
               const rawId = slotIdx + (r + 1) * 2
-              const modId = ((rawId % 6) + 6) % 6
-              const exp = LAB_EXPERIMENTS[modId]
-              if (exp) return { exp, nx, ny }
+              const modId = ((rawId % cycle) + cycle) % cycle
+              if (modId % 3 !== 2) {
+                const expIdx = modId - Math.floor(modId / 3)
+                const exp = LAB_EXPERIMENTS[expIdx]
+                if (exp) return { exp, nx, ny }
+              }
             }
           }
           return null

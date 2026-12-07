@@ -14,26 +14,52 @@ export interface LabExperiment {
 
 export const LAB_EXPERIMENTS: ReadonlyArray<LabExperiment> = [
   {
-    slug: 'reaction-diffusion',
+    slug: 'sine-type',
     index: '01',
-    title: 'REACTION DIFFUSION',
-    year: '2026',
-    summaryEn: 'Interactive Gray-Scott Turing patterns simulated in WebGPU.',
-    summaryFr: 'Motifs de Turing Gray-Scott interactifs simulés en WebGPU.',
-    videoUrl: `${LAB_MEDIA_BASE}/reaction-diffusion.mp4`,
-    posterUrl: `${LAB_MEDIA_BASE}/reaction-diffusion.webp`,
-  },
-  {
-    slug: 'phosphor-flow',
-    index: '02',
-    title: 'PHOSPHOR FLOW',
+    title: 'SINE TYPE',
     year: '2026',
     summaryEn:
-      'Interactive particle curl-noise flow field with phosphor trails and vortex wells.',
+      'Interactive typography bent along real-time sine waves in WebGPU.',
     summaryFr:
-      'Champ de particules curl-noise interactif avec traînées phosphore et vortex.',
-    videoUrl: `${LAB_MEDIA_BASE}/phosphor-flow.mp4`,
-    posterUrl: `${LAB_MEDIA_BASE}/phosphor-flow.webp`,
+      'Typographie interactive déformée le long d’ondes sinusoïdales en temps réel en WebGPU.',
+    videoUrl: `${LAB_MEDIA_BASE}/sine-type.mp4`,
+    posterUrl: `${LAB_MEDIA_BASE}/sine-type.webp`,
+  },
+  {
+    slug: 'elastic-trails',
+    index: '02',
+    title: 'ELASTIC TRAILS',
+    year: '2026',
+    summaryEn:
+      'Interactive SVG bars built as filled rect paths whose stretched side leaves a solid elastic trail.',
+    summaryFr:
+      'Barres SVG interactives en rectangles remplis dont un seul côté s’étire en laissant une traînée élastique.',
+    videoUrl: `${LAB_MEDIA_BASE}/elastic-trails.mp4`,
+    posterUrl: `${LAB_MEDIA_BASE}/elastic-trails.webp`,
+  },
+  {
+    slug: 'liquid-glass',
+    index: '03',
+    title: 'LIQUID GLASS',
+    year: '2026',
+    summaryEn:
+      'Accessible @ui-sdk/react slider with a macOS-inspired SVG optical glass refraction thumb.',
+    summaryFr:
+      'Slider accessible @ui-sdk/react avec curseur en verre optique réfractif inspiré de macOS.',
+    videoUrl: `${LAB_MEDIA_BASE}/liquid-glass.mp4`,
+    posterUrl: `${LAB_MEDIA_BASE}/liquid-glass.webp`,
+  },
+  {
+    slug: 'orbital-type',
+    index: '04',
+    title: 'ORBITAL TYPE',
+    year: '2026',
+    summaryEn:
+      'Concentric rotating typography rings with staggered radial scale waves rendered in WebGPU.',
+    summaryFr:
+      'Anneaux typographiques concentriques en rotation avec ondes d’échelle radiales décalées en WebGPU.',
+    videoUrl: `${LAB_MEDIA_BASE}/orbital-type.mp4`,
+    posterUrl: `${LAB_MEDIA_BASE}/orbital-type.webp`,
   },
 ]
 
