@@ -14,7 +14,6 @@ import { AudioMeterButton } from '../components/AudioMeterButton'
 import { CopyEmailButton } from '../components/CopyEmailButton'
 import { DevRecorderTrigger } from '../components/DevRecorderWidget'
 import { ElasticBarcode } from '../components/ElasticBarcode'
-import { GlitchGraffiti } from '../components/GlitchGraffiti'
 import { GpuBackdrop } from '../components/GpuBackdrop'
 import { HeadSprite } from '../components/HeadSprite'
 import { LiveClock } from '../components/LiveClock'
@@ -347,7 +346,6 @@ function CrtLayout() {
           })
         }}
       />
-      {isHome && !exitingToGame && <GlitchGraffiti />}
       {!isPlay && !exitingToGame && <MousePosition glitching={glitchSlot === 5} />}
       {!isPlay && !exitingToGame && <WidgetDock />}
 

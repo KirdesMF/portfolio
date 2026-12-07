@@ -3,7 +3,6 @@ import tgpu from 'typegpu'
 import * as d from 'typegpu/data'
 import { cycleArtifact, desktopStore } from '../lib/desktop-store'
 import {
-  hasActiveGpuGraffiti,
   hasAnimatedGpuText,
   isGpuTransitionRunning,
   renderGpuTextCanvas,
@@ -2239,7 +2238,7 @@ export function GpuBackdrop({
               }
             }
           }
-          if (hasActiveGpuGraffiti() || isGpuTransitionRunning()) {
+          if (isGpuTransitionRunning()) {
             textDirty = true
           } else if (hasAnimatedGpuText() && now - lastGlyphAnimDraw >= 83) {
             lastGlyphAnimDraw = now

@@ -29,7 +29,7 @@ const LLMS_TXT = `# KIRDES.ME — Cédric Gourville
 KIRDES.ME is a minimalist retro CRT / VHS interactive portfolio built with:
 - TanStack Start (React 19, SSR) deployed on Cloudflare Workers & D1
 - TypeGPU / WebGPU custom 3D artifacts, depth-parallax smoke, velocity refractive lens, CRT magnet & degauss, and 4 live raster modes (Bayer, Halftone, ASCII, Contour)
-- GPU-warped center-stage text & graffiti layer with semantic DOM fallback
+- GPU-warped center-stage text layer with semantic DOM fallback
 - Tailwind CSS v4 with OKLCH light-dark() themes (including 2-ink Zine & Prism palettes) & SSR cookie persistence
 - Paraglide JS internationalization (English & French)
 - Procedural Web Audio API CRT/VHS sound engine & live oscilloscope signal modulator
