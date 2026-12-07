@@ -523,6 +523,25 @@ html[data-palette='prism'] {
     cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
+@utility play-shine-glow {
+  filter: drop-shadow(
+    0 0 6px color-mix(in oklch, var(--accent) 32%, transparent)
+  );
+}
+
+@utility animate-play-shine-shape {
+  background-image: linear-gradient(
+    110deg,
+    color-mix(in oklch, var(--foreground) 55%, transparent) 36%,
+    var(--foreground) 48%,
+    var(--accent) 52%,
+    color-mix(in oklch, var(--foreground) 55%, transparent) 64%
+  );
+  background-size: 260% 100%;
+  animation: play-shine-sweep calc(3.2s / var(--vhs-speed, 1))
+    cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
 @keyframes vhs-ring-swap-left {
   0%,
   100% {
@@ -653,6 +672,7 @@ html[data-vhs='paused'] .animate-vhs-chevrons,
 html[data-vhs='paused'] .animate-vhs-step-spin,
 html[data-vhs='paused'] .animate-low-life-alert,
 html[data-vhs='paused'] .animate-play-shine,
+html[data-vhs='paused'] .animate-play-shine-shape,
 html[data-vhs='paused'] .animate-vhs-ring-left,
 html[data-vhs='paused'] .animate-vhs-ring-right {
   animation-play-state: paused;
@@ -665,7 +685,8 @@ html[data-vhs='paused'] .animate-vhs-ring-right {
   [class*='animate-hud-'],
   [class*='animate-crt-'],
   .animate-low-life-alert,
-  .animate-play-shine {
+  .animate-play-shine,
+  .animate-play-shine-shape {
     animation: none;
   }
 

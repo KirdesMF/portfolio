@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useStore } from '@tanstack/react-store'
 import { AmbientQuotes } from '../../components/AmbientQuotes'
 import { BioScramble } from '../../components/BioScramble'
-import { StatusScramble } from '../../components/StatusScramble'
+import { ProcessScramble } from '../../components/ProcessScramble'
 import { WelcomeScramble } from '../../components/WelcomeScramble'
 import { gpuTextStore } from '../../lib/gpu-text-layer'
 import { getServerDateInfo } from '../../lib/profile'
@@ -38,23 +38,14 @@ function Home() {
     >
       <AmbientQuotes />
 
-      {/* Multilingual scrambled welcome word centered above the 3D object */}
+      {/* Welcome scramble + bio intro: left of the 3D object on desktop, cleanly below on mobile */}
       <div
         className={[
-          'order-0 mb-5 flex justify-center sm:pointer-events-none sm:absolute sm:top-1/2 sm:left-1/2 sm:mb-0 sm:-translate-x-1/2 sm:-translate-y-[calc(min(10vmin,4.75rem)+5.5rem)]',
+          'order-2 mt-3 flex max-w-60 flex-col items-center gap-2 text-center sm:order-1 sm:col-start-1 sm:mt-0 sm:mr-8 sm:max-w-68 sm:-translate-y-7 sm:items-end sm:justify-self-end sm:text-right md:mr-12',
           gpuTextActive ? 'opacity-0' : '',
         ].join(' ')}
       >
         <WelcomeScramble />
-      </div>
-
-      {/* Static bio intro: left of the 3D object on desktop, cleanly below on mobile */}
-      <div
-        className={[
-          'order-2 mt-3 max-w-60 text-center sm:order-1 sm:col-start-1 sm:mt-0 sm:max-w-72 sm:justify-self-end sm:pr-4 sm:text-right',
-          gpuTextActive ? 'opacity-0' : '',
-        ].join(' ')}
-      >
         <BioScramble />
       </div>
 
@@ -64,9 +55,14 @@ function Home() {
         className="order-1 h-[min(28vmin,8.5rem)] w-[min(28vmin,8.5rem)] shrink-0 sm:hidden"
       />
 
-      {/* Periodic scrambled status: top-right shoulder of the 3D object */}
-      <div className="order-0 mb-3 flex items-start sm:order-2 sm:col-start-3 sm:mb-0 sm:h-[min(20vmin,9.5rem)] sm:justify-self-start sm:pl-4">
-        <StatusScramble />
+      {/* Numbered process list: right of the 3D object on desktop */}
+      <div
+        className={[
+          'hidden sm:order-2 sm:col-start-3 sm:ml-8 sm:flex sm:translate-y-7 sm:justify-self-start md:ml-12',
+          gpuTextActive ? 'opacity-0' : '',
+        ].join(' ')}
+      >
+        <ProcessScramble />
       </div>
     </div>
   )

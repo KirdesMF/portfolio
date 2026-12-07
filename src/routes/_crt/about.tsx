@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useStore } from '@tanstack/react-store'
 import { useEffect, useRef, useState } from 'react'
+import { AsteriskIcon } from '../../components/AsteriskIcon'
 import { HeadSprite } from '../../components/HeadSprite'
 import { desktopStore } from '../../lib/desktop-store'
 import { gpuTextStore, notifyGpuTextDirty } from '../../lib/gpu-text-layer'
@@ -362,11 +363,7 @@ function AboutPage() {
             data-gpu-ink=""
             className="inline-flex h-[clamp(1.25rem,min(5.6vw,5.4vh),3.2rem)] w-[clamp(1.25rem,min(5.6vw,5.4vh),3.2rem)] shrink-0 items-center justify-center text-ink"
           >
-            <svg viewBox="0 0 40 40" className="h-full w-full" stroke="currentColor" strokeWidth="4.2">
-              <line x1="20" y1="3" x2="20" y2="37" />
-              <line x1="5" y1="11.5" x2="35" y2="28.5" />
-              <line x1="35" y1="11.5" x2="5" y2="28.5" />
-            </svg>
+            <AsteriskIcon className="h-full w-full" />
           </span>
           <span data-gpu-line="" className={WORD_CLASS}>
             {m.about_is()}

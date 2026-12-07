@@ -9,6 +9,7 @@ import {
 } from '@tanstack/react-router'
 import { useStore } from '@tanstack/react-store'
 import { useEffect, useState } from 'react'
+import { AsteriskIcon } from '../components/AsteriskIcon'
 import { AudioMeterButton } from '../components/AudioMeterButton'
 import { CopyEmailButton } from '../components/CopyEmailButton'
 import { DevRecorderTrigger } from '../components/DevRecorderWidget'
@@ -24,6 +25,7 @@ import { PaletteToggle } from '../components/PaletteToggle'
 import { PlayTransportButton } from '../components/PlayTransportButton'
 import { RasterToggle } from '../components/RasterToggle'
 import { RedactedScramble } from '../components/RedactedScramble'
+import { ScrambleMarquee } from '../components/ScrambleMarquee'
 import { SineWaveButton } from '../components/SineWaveButton'
 import { TapeCounter } from '../components/TapeCounter'
 import { ThemeToggle } from '../components/ThemeToggle'
@@ -64,6 +66,8 @@ const COORDINATES = '48.0199° N, 3.5130° E'
 const CHEVRON_SLOTS = Array.from({ length: 18 }, (_, i) => i - 1)
 const ROLE_MARQUEE_TEXT =
   'SOFTWARE ENGINEER · DESIGN ENGINEER · FULLSTACK ENGINEER · CREATIVE DEVELOPER · '
+const AVAILABILITY_MARQUEE_TEXT =
+  'OPEN TO WORK · FREELANCE / FULL-TIME · REMOTE / ON SITE · AVAILABILITY: NOW · '
 
 function getConditionLabel(condition: WeatherCondition | null) {
   switch (condition) {
@@ -251,6 +255,7 @@ function CrtLayout() {
     Object.values(s.widgets).some(Boolean),
   )
   const [glitchSlot, setGlitchSlot] = useState<number | null>(null)
+  const [brandHovered, setBrandHovered] = useState(false)
 
   useHotkey('S', () => toggleWidget('osc'), { enabled: !isPlay })
   useHotkey('Escape', closeFocusedWidget, {
@@ -371,13 +376,26 @@ function CrtLayout() {
           <div className="flex flex-col items-start gap-1.5 text-left sm:gap-3">
             <HudLine index={0}>
               <div className="flex items-center gap-2.5">
-                <h1 className="text-hud font-medium uppercase tracking-widest sm:text-xs">
+                <h1 className="font-switzer text-hud font-medium uppercase tracking-widest sm:text-xs">
                   <Link
                     to="/"
                     onClick={(e) => handleNavClick(e, '/', isHome)}
+                    onMouseEnter={() => setBrandHovered(true)}
+                    onMouseLeave={() => setBrandHovered(false)}
+                    onFocus={() => setBrandHovered(true)}
+                    onBlur={() => setBrandHovered(false)}
                     className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch inline-flex items-center gap-2 transition-opacity hover:opacity-80"
                   >
-                    <span className="animate-boil text-ink">KIRDES.ME</span>
+                    <span className="sr-only">Cédric Gourville</span>
+                    <span className="animate-boil inline-flex shrink-0">
+                      <AsteriskIcon className="animate-vhs-step-spin h-2.5 w-2.5 text-accent sm:h-3 sm:w-3" />
+                    </span>
+                    <RedactedScramble
+                      idleText="CED. GRVL"
+                      hoverText="CEDRIC GOURVILLE"
+                      revealed={brandHovered}
+                      className="animate-boil whitespace-nowrap text-ink"
+                    />
                     <span
                       aria-hidden="true"
                       className="inline-flex h-2 w-10 shrink-0 overflow-hidden text-accent/35 [mask-image:linear-gradient(90deg,transparent,black_14%,black_86%,transparent)] sm:h-2.5 sm:w-12"
@@ -658,8 +676,15 @@ function CrtLayout() {
               <HudLine index={0} exiting={isExiting} pageOnly>
                 <HeadSprite className="h-9 w-9 shrink-0 opacity-75 sm:h-[46px] sm:w-[46px]" />
               </HudLine>
+              <HudLine index={1} exiting={isExiting} pageOnly>
+                <ScrambleMarquee
+                  text={AVAILABILITY_MARQUEE_TEXT}
+                  ariaLabel="Open to work, freelance or full-time, remote or on site, availability: now"
+                  className="w-32 text-3xs uppercase tracking-wider text-ink sm:w-44 sm:text-2xs"
+                />
+              </HudLine>
               <div className="animate-boil flex flex-col items-end gap-0.5 text-right text-3xs uppercase tracking-wider sm:gap-1 sm:text-2xs">
-                <HudLine index={1} exiting={isExiting} pageOnly>
+                <HudLine index={2} exiting={isExiting} pageOnly>
                   <span className="block whitespace-nowrap tabular-nums text-foreground/85">
                     {getConditionLabel(homeData.weather?.condition ?? null)} ·{' '}
                     {homeData.weather
@@ -667,11 +692,11 @@ function CrtLayout() {
                       : '--°C'}
                   </span>
                 </HudLine>
-                <HudLine index={2} exiting={isExiting} pageOnly>
+                <HudLine index={3} exiting={isExiting} pageOnly>
                   <LiveClock />
                 </HudLine>
                 <HudLine
-                  index={3}
+                  index={4}
                   exiting={isExiting}
                   pageOnly
                   className="hidden sm:block"
@@ -680,7 +705,7 @@ function CrtLayout() {
                     {COORDINATES}
                   </span>
                 </HudLine>
-                <HudLine index={4} exiting={isExiting} pageOnly>
+                <HudLine index={5} exiting={isExiting} pageOnly>
                   <span
                     aria-label={`Total visits: ${homeData.visits}`}
                     className="block whitespace-nowrap tabular-nums text-foreground/45"
@@ -689,7 +714,7 @@ function CrtLayout() {
                     {String(homeData.visits).padStart(5, '0')}
                   </span>
                 </HudLine>
-                <HudLine index={5} exiting={isExiting} pageOnly>
+                <HudLine index={6} exiting={isExiting} pageOnly>
                   <a
                     href="/llms.txt"
                     className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch whitespace-nowrap text-foreground/45 transition-colors hover:text-foreground"
@@ -697,34 +722,13 @@ function CrtLayout() {
                     LLMS.TXT
                   </a>
                 </HudLine>
-                <HudLine index={6} exiting={isExiting} pageOnly>
+                <HudLine index={7} exiting={isExiting} pageOnly>
                   <Link
                     to="/play"
                     onClick={(e) => handleNavClick(e, '/play', isPlay)}
                     className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch inline-flex items-center gap-1.5 whitespace-nowrap uppercase transition-opacity hover:opacity-100"
                   >
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 96 36"
-                      className="h-2.5 w-6 shrink-0 text-foreground/65 transition-colors group-hover:text-foreground"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="3.2"
-                    >
-                      <circle
-                        cx="30"
-                        cy="18"
-                        r="13"
-                        className="animate-vhs-ring-left"
-                      />
-                      <circle cx="48" cy="18" r="13" />
-                      <circle
-                        cx="66"
-                        cy="18"
-                        r="13"
-                        className="animate-vhs-ring-right"
-                      />
-                    </svg>
+                    <AsteriskIcon shine className="h-2.5 w-2.5 shrink-0" />
                     <span className="animate-play-shine font-medium">
                       GALAGAXX
                     </span>

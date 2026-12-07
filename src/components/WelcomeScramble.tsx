@@ -136,7 +136,7 @@ export function WelcomeScramble() {
         data-gpu-text="block"
         className={[
           gpuActive ? '' : 'animate-boil',
-          'w-64 select-none whitespace-nowrap text-center text-2xs uppercase tracking-[0.26em] text-foreground/60 sm:text-xs',
+          'w-full select-none whitespace-nowrap text-center text-2xs uppercase tracking-[0.26em] text-foreground/60 sm:text-right sm:text-xs',
         ].join(' ')}
       >
         {display}

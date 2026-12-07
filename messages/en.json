@@ -64,5 +64,11 @@
   "about_email_copied": "COPIED",
   "about_reach_prefix": "REACH ME VIA",
   "about_reach_mid": "OR ON",
-  "about_reach_and": "AND"
+  "about_reach_and": "AND",
+  "process_1": "DISCOVER",
+  "process_2": "DESIGN",
+  "process_3": "BUILD",
+  "process_4": "POLISH",
+  "process_5": "SHIP",
+  "process_tagline": "FROM THE FIRST PIXEL TO THE LAST"
 }
