@@ -19,7 +19,7 @@ const SEO_COPY = {
   en: {
     title: 'KIRDES.ME — Cédric Gourville | Software & Design Engineer',
     description:
-      'Cédric Gourville (kirdes) — Design-minded software engineer based in France crafting fullstack web & mobile apps with mindful, interactive motion.',
+      'Cédric Gourville (kirdes) — Design-minded software engineer based in France crafting fullstack web & mobile apps, interactive motion, and AI agent workflows.',
     ogLocale: 'en_US',
     ogLocaleAlternate: 'fr_FR',
     ogImageAlt:
@@ -29,7 +29,7 @@ const SEO_COPY = {
   fr: {
     title: 'KIRDES.ME — Cédric Gourville | Ingénieur Software & Design',
     description:
-      'Cédric Gourville (kirdes) — Ingénieur logiciel basé en France, concevant des apps web & mobiles fullstack avec un motion soigné et interactif.',
+      'Cédric Gourville (kirdes) — Ingénieur logiciel à sensibilité design basé en France, concevant des apps web & mobiles fullstack, du motion interactif et des workflows d’agents IA.',
     ogLocale: 'fr_FR',
     ogLocaleAlternate: 'en_US',
     ogImageAlt:
@@ -65,6 +65,7 @@ const STRUCTURED_DATA = JSON.stringify({
         'Design Engineering',
         'Frontend Architecture',
         'Interactive Motion',
+        'AI Agent Orchestration',
       ],
       sameAs: Object.values(REDIRECTS),
     },

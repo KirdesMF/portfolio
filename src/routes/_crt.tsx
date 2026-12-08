@@ -49,24 +49,16 @@ import { m } from '../paraglide/messages.js'
 import type { MouseEvent, ReactNode } from 'react'
 import type { WeatherCondition } from '../lib/weather'
 
-const NAV_LINKS = [
-  { to: '/', label: 'HOME' },
-  { to: '/about', label: 'ABOUT' },
-  { to: '/lab', label: 'LAB' },
-] as const
-
 const SOCIAL_LINKS = [
   { href: '/github', label: 'GITHUB' },
   { href: '/x', label: 'X.COM' },
   { href: '/linkedin', label: 'LINKEDIN' },
 ] as const
 
-const COORDINATES = '48.0199° N, 3.5130° E'
+const TIMEZONE_LABEL = 'FRANCE · CET (UTC+1)'
 const CHEVRON_SLOTS = Array.from({ length: 18 }, (_, i) => i - 1)
 const ROLE_MARQUEE_TEXT =
-  'SOFTWARE ENGINEER · DESIGN ENGINEER · FULLSTACK ENGINEER · CREATIVE DEVELOPER · '
-const AVAILABILITY_MARQUEE_TEXT =
-  'OPEN TO WORK · FREELANCE / FULL-TIME · REMOTE / ON SITE · AVAILABILITY: NOW · '
+  'DESIGN & SOFTWARE ENGINEER · FULLSTACK · AI AGENT ORCHESTRATION · '
 
 function getConditionLabel(condition: WeatherCondition | null) {
   switch (condition) {
@@ -100,7 +92,7 @@ function CursorToggleButton() {
       onClick={toggleMousePos}
       className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch hidden cursor-pointer select-none items-center gap-1.5 text-2xs uppercase tabular-nums tracking-wider text-foreground/45 transition-colors hover:text-foreground pointer-fine:flex"
     >
-      <span className="text-foreground/35">CURSOR</span>
+      <span className="text-foreground/35">{m.hud_cursor()}</span>
       <span
         className={showMousePos ? 'text-foreground/65' : 'text-foreground/30'}
       >
@@ -135,20 +127,28 @@ function HudLine({
   )
 }
 
-function DossierSpec({ age, exiting }: { age: number; exiting: boolean }) {
+function DossierSpec({
+  yearsExp,
+  exiting,
+}: {
+  yearsExp: number
+  exiting: boolean
+}) {
   return (
     <dl className="flex flex-col items-start gap-1 text-2xs uppercase tracking-wider">
       <HudLine index={1} exiting={exiting} pageOnly>
         <div className="animate-boil flex flex-wrap items-baseline gap-x-1">
-          <dt className="text-foreground/35">NAME:</dt>
-          <dd className="text-foreground/65">CEDRIC GOURVILLE</dd>
+          <dt className="text-foreground/35">{m.dossier_name()}</dt>
+          <dd className="text-foreground/65">CÉDRIC GOURVILLE</dd>
         </div>
       </HudLine>
       <HudLine index={2} exiting={exiting} pageOnly>
         <div className="flex items-baseline gap-x-1">
-          <dt className="animate-boil shrink-0 text-foreground/35">ROLE:</dt>
+          <dt className="animate-boil shrink-0 text-foreground/35">
+            {m.dossier_role()}
+          </dt>
           <dd
-            aria-label="Software Engineer, Design Engineer, Fullstack Engineer, Creative Developer"
+            aria-label="Design & Software Engineer, Fullstack, AI Agent Orchestration"
             className="w-40 overflow-hidden whitespace-nowrap text-foreground/65 [mask-image:linear-gradient(90deg,transparent,black_8%,black_92%,transparent)]"
           >
             <span
@@ -167,21 +167,24 @@ function DossierSpec({ age, exiting }: { age: number; exiting: boolean }) {
       <div className="animate-boil flex flex-col items-start gap-1">
         <HudLine index={3} exiting={exiting} pageOnly>
           <div className="flex flex-wrap items-baseline gap-x-1">
-            <dt className="text-foreground/35">AGE:</dt>
-            <dd className="tabular-nums text-foreground/65">{age}</dd>
+            <dt className="text-foreground/35">{m.dossier_exp()}</dt>
+            <dd className="tabular-nums text-foreground/65">
+              {yearsExp}
+              {m.dossier_exp_suffix()}
+            </dd>
           </div>
         </HudLine>
         <HudLine index={4} exiting={exiting} pageOnly>
           <div className="flex flex-wrap items-baseline gap-x-1">
-            <dt className="text-foreground/35">LOCATION:</dt>
-            <dd className="text-foreground/65">FRANCE</dd>
+            <dt className="text-foreground/35">{m.dossier_location()}</dt>
+            <dd className="text-foreground/65">FRANCE · CET</dd>
           </div>
         </HudLine>
         <HudLine index={5} exiting={exiting} pageOnly>
           <div className="flex items-baseline gap-x-1 whitespace-nowrap">
-            <dt className="text-foreground/35">PREV:</dt>
+            <dt className="text-foreground/35">{m.dossier_prev()}</dt>
             <dd className="text-foreground/65">
-              FRONTEND AT{' '}
+              {m.dossier_prev_role()}{' '}
               <a
                 href="https://www.assessfirst.com"
                 target="_blank"
@@ -194,8 +197,29 @@ function DossierSpec({ age, exiting }: { age: number; exiting: boolean }) {
           </div>
         </HudLine>
         <HudLine index={6} exiting={exiting} pageOnly>
+          <div className="flex items-baseline gap-x-1 whitespace-nowrap">
+            <dt className="text-foreground/35">{m.dossier_shipped()}</dt>
+            <dd className="text-foreground/65">
+              <a
+                href="https://annuaire-tih.fr"
+                target="_blank"
+                rel="noreferrer"
+                className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch transition-colors hover:text-foreground"
+              >
+                ANNUAIRE-TIH.FR ↗
+              </a>
+            </dd>
+          </div>
+        </HudLine>
+        <HudLine index={7} exiting={exiting} pageOnly>
           <div className="flex flex-wrap items-baseline gap-x-1">
-            <dt className="text-foreground/35">EXPLORING:</dt>
+            <dt className="text-foreground/35">{m.dossier_focus()}</dt>
+            <dd className="text-foreground/65">{m.dossier_focus_value()}</dd>
+          </div>
+        </HudLine>
+        <HudLine index={8} exiting={exiting} pageOnly>
+          <div className="flex flex-wrap items-baseline gap-x-1">
+            <dt className="text-foreground/35">{m.dossier_exploring()}</dt>
             <dd className="text-foreground/65">
               <a
                 href="https://rive.app"
@@ -209,11 +233,11 @@ function DossierSpec({ age, exiting }: { age: number; exiting: boolean }) {
             </dd>
           </div>
         </HudLine>
-        <HudLine index={7} exiting={exiting} pageOnly>
+        <HudLine index={9} exiting={exiting} pageOnly>
           <div className="flex flex-wrap items-baseline gap-x-1">
-            <dt className="text-foreground/35">BUILDING:</dt>
+            <dt className="text-foreground/35">{m.dossier_building()}</dt>
             <dd>
-              <RedactedScramble />
+              <RedactedScramble hoverText={m.dossier_coming_soon()} />
             </dd>
           </div>
         </HudLine>
@@ -228,17 +252,26 @@ export const Route = createFileRoute('/_crt')({
 
 function CrtLayout() {
   const homeMatch = useMatch({ from: '/_crt/', shouldThrow: false })
+  const projectsMatch = useMatch({ from: '/_crt/projects', shouldThrow: false })
   const aboutMatch = useMatch({ from: '/_crt/about', shouldThrow: false })
   const labMatch = useMatch({ from: '/_crt/lab', shouldThrow: false })
   const labIndexMatch = useMatch({ from: '/_crt/lab/', shouldThrow: false })
   const playMatch = useMatch({ from: '/_crt/play', shouldThrow: false })
   const isHome = Boolean(homeMatch)
+  const isProjects = Boolean(projectsMatch)
   const isAbout = Boolean(aboutMatch)
   const isLab = Boolean(labMatch)
   const isLabIndex = Boolean(labIndexMatch)
   const isPlay = Boolean(playMatch)
   const homeData = homeMatch?.loaderData
   const aboutData = aboutMatch?.loaderData
+
+  const navLinks = [
+    { to: '/' as const, label: m.nav_home() },
+    { to: '/about' as const, label: m.nav_about() },
+    { to: '/projects' as const, label: m.nav_projects() },
+    { to: '/lab' as const, label: m.nav_lab() },
+  ]
 
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const navigate = useNavigate()
@@ -269,7 +302,7 @@ function CrtLayout() {
 
   const handleNavClick = (
     e: MouseEvent<HTMLAnchorElement>,
-    to: '/' | '/about' | '/lab' | '/play',
+    to: '/' | '/projects' | '/about' | '/lab' | '/play',
     active: boolean,
   ) => {
     if (
@@ -333,7 +366,7 @@ function CrtLayout() {
     <main
       className={[
         'relative flex flex-col justify-between p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-8',
-        isAbout || isLab || isPlay ? 'h-dvh overflow-hidden' : 'min-h-dvh',
+        isProjects || isAbout || isLab || isPlay ? 'h-dvh overflow-hidden' : 'min-h-dvh',
       ].join(' ')}
     >
       <GpuBackdrop
@@ -374,7 +407,7 @@ function CrtLayout() {
           <div className="flex flex-col items-start gap-1.5 text-left sm:gap-3">
             <HudLine index={0}>
               <div className="flex items-center gap-2.5">
-                <h1 className="font-switzer text-hud font-medium uppercase tracking-widest sm:text-xs">
+                <h1 className="text-3xs font-medium uppercase tracking-widest sm:text-2xs">
                   <Link
                     to="/"
                     onClick={(e) => handleNavClick(e, '/', isHome)}
@@ -382,15 +415,15 @@ function CrtLayout() {
                     onMouseLeave={() => setBrandHovered(false)}
                     onFocus={() => setBrandHovered(true)}
                     onBlur={() => setBrandHovered(false)}
-                    className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch inline-flex items-center gap-2 transition-opacity hover:opacity-80"
+                    className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch inline-flex items-center gap-1.5 transition-opacity hover:opacity-80"
                   >
                     <span className="sr-only">Cédric Gourville</span>
                     <span className="animate-boil inline-flex shrink-0">
-                      <AsteriskIcon className="animate-vhs-step-spin h-2.5 w-2.5 text-accent sm:h-3 sm:w-3" />
+                      <AsteriskIcon className="animate-vhs-step-spin h-2 w-2 text-accent sm:h-2.5 sm:w-2.5" />
                     </span>
                     <RedactedScramble
-                      idleText="CED. GRVL"
-                      hoverText="CEDRIC GOURVILLE"
+                      idleText="CÉDRIC GOURVILLE"
+                      hoverText="KIRDES.ME"
                       revealed={brandHovered}
                       className="animate-boil whitespace-nowrap text-ink"
                     />
@@ -463,7 +496,10 @@ function CrtLayout() {
                 aria-label="Profile specifications"
                 className="hidden lg:block lg:absolute lg:top-full lg:left-0 lg:mt-4"
               >
-                <DossierSpec age={aboutData.age} exiting={isExiting} />
+                <DossierSpec
+                  yearsExp={Math.max(1, aboutData.year - 2019)}
+                  exiting={isExiting}
+                />
               </aside>
             )}
           </div>
@@ -474,13 +510,15 @@ function CrtLayout() {
           aria-label="Primary"
           className="animate-boil col-start-2 row-start-1 flex flex-col items-end justify-self-end gap-0.5 text-3xs uppercase tracking-widest sm:flex-row sm:items-center sm:justify-self-center sm:gap-5 sm:text-2xs"
         >
-          {NAV_LINKS.map(({ to, label }, i) => {
+          {navLinks.map(({ to, label }, i) => {
             const active =
               (to === '/' && isHome) ||
+              (to === '/projects' && isProjects) ||
               (to === '/about' && isAbout) ||
               (to === '/lab' && isLab)
             const exact =
               (to === '/' && isHome) ||
+              (to === '/projects' && isProjects) ||
               (to === '/about' && isAbout) ||
               (to === '/lab' && isLabIndex)
             return (
@@ -587,7 +625,7 @@ function CrtLayout() {
           className={`pointer-events-none fixed top-1/2 right-3 z-10 hidden -translate-y-1/2 sm:block ${pageAnimClass}`}
         >
           <span className="animate-boil vertical-rl block rotate-180 whitespace-nowrap text-3xs uppercase tabular-nums tracking-widest text-foreground/40">
-            © {homeData.year} CEDRIC GOURVILLE
+            © {homeData.year} CÉDRIC GOURVILLE
           </span>
         </aside>
       )}
@@ -678,8 +716,8 @@ function CrtLayout() {
               </HudLine>
               <HudLine index={1} exiting={isExiting} pageOnly>
                 <ScrambleMarquee
-                  text={AVAILABILITY_MARQUEE_TEXT}
-                  ariaLabel="Open to work, freelance or full-time, remote or on site, availability: now"
+                  text={m.availability_marquee()}
+                  ariaLabel={m.availability_marquee()}
                   className="w-32 text-3xs uppercase tracking-wider text-ink sm:w-44 sm:text-2xs"
                 />
               </HudLine>
@@ -702,15 +740,17 @@ function CrtLayout() {
                   className="hidden sm:block"
                 >
                   <span className="block whitespace-nowrap tabular-nums text-foreground/45">
-                    {COORDINATES}
+                    {TIMEZONE_LABEL}
                   </span>
                 </HudLine>
                 <HudLine index={5} exiting={isExiting} pageOnly>
                   <span
-                    aria-label={`Total visits: ${homeData.visits}`}
+                    aria-label={`${m.hud_visits()}: ${homeData.visits}`}
                     className="block whitespace-nowrap tabular-nums text-foreground/45"
                   >
-                    <span className="mr-1.5 text-foreground/30">VISITS</span>
+                    <span className="mr-1.5 text-foreground/30">
+                      {m.hud_visits()}
+                    </span>
                     {String(homeData.visits).padStart(5, '0')}
                   </span>
                 </HudLine>

@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { m } from '../paraglide/messages.js'
 
 const EMAIL = 'hello@kirdes.me'
-const AVAILABLE_TEXT = 'AVAILABLE'
-const COPIED_TEXT = 'COPIED'
-const SCRAMBLE_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ/:·-'
+const SCRAMBLE_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ/:·-@.'
 const FRAME_MS = 28
 const HOLD_MS = 1800
 
@@ -78,7 +77,7 @@ export function CopyEmailButton() {
   const handleEnter = () => {
     hoveredRef.current = true
     if (!copiedRef.current) {
-      scrambleTo(AVAILABLE_TEXT)
+      scrambleTo(EMAIL)
     }
   }
 
@@ -105,10 +104,10 @@ export function CopyEmailButton() {
 
     clearAllTimers()
     copiedRef.current = true
-    scrambleTo(COPIED_TEXT, () => {
+    scrambleTo(m.email_copied(), () => {
       timeoutRef.current = window.setTimeout(() => {
         copiedRef.current = false
-        scrambleTo(hoveredRef.current ? AVAILABLE_TEXT : '')
+        scrambleTo(hoveredRef.current ? EMAIL : '')
       }, HOLD_MS)
     })
   }

@@ -302,6 +302,8 @@ function PosterRoleScramble({
 }
 
 function AboutPage() {
+  const { year } = Route.useLoaderData()
+  const yearsExp = Math.max(1, year - 2019)
   const gpuTextActive = useStore(gpuTextStore, (s) => s.active)
   const locale = getLocale()
   const isFr = locale === 'fr'
@@ -341,10 +343,10 @@ function AboutPage() {
           gpuTextActive ? 'opacity-0' : '',
         ].join(' ')}
       >
-        {/* Line 1: CEDRIC AKA KIRDES * IS A / EST UN */}
+        {/* Line 1: CÉDRIC AKA KIRDES * IS A / EST UN */}
         <div data-gpu-row="0" className={ROW_CLASS}>
           <span data-gpu-line="" className={WORD_CLASS}>
-            CEDRIC
+            CÉDRIC
           </span>
           <span
             data-gpu-line=""
@@ -666,6 +668,40 @@ function AboutPage() {
           .
         </span>
       </nav>
+
+      {/* Compact experience summary on mobile/tablet where the desktop DossierSpec is hidden */}
+      <p className="pointer-events-auto flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-center text-3xs uppercase tracking-wider text-foreground/50 lg:hidden">
+        <span>
+          {m.dossier_prev()}{' '}
+          <a
+            href="https://www.assessfirst.com"
+            target="_blank"
+            rel="noreferrer"
+            className="text-ink/80 underline-offset-2 hover:underline"
+          >
+            {m.dossier_prev_role()} ASSESSFIRST
+          </a>
+        </span>
+        <span aria-hidden="true">·</span>
+        <span>
+          {m.dossier_shipped()}{' '}
+          <a
+            href="https://annuaire-tih.fr"
+            target="_blank"
+            rel="noreferrer"
+            className="text-ink/80 underline-offset-2 hover:underline"
+          >
+            ANNUAIRE-TIH.FR ↗
+          </a>
+        </span>
+        <span aria-hidden="true">·</span>
+        <span className="tabular-nums">
+          {yearsExp}
+          {m.dossier_exp_suffix()}
+        </span>
+        <span aria-hidden="true">·</span>
+        <span>{m.dossier_focus_value()}</span>
+      </p>
     </section>
   )
 }

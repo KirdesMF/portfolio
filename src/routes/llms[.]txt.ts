@@ -3,21 +3,25 @@ import { REDIRECTS } from '../lib/redirects'
 
 const LLMS_TXT = `# KIRDES.ME — Cédric Gourville
 
-> Design-minded software engineer based in France. Crafting fullstack web & mobile apps with mindful, interactive motion.
+> Design-minded software engineer based in France. Crafting fullstack web & mobile apps, interactive motion, and AI agent workflows.
 
 ## About
 
 - Name: Cédric Gourville (kirdes)
-- Role: Software Engineer / Design Engineer / Fullstack Engineer / Creative Developer
-- Experience: Previously Frontend Engineer at AssessFirst (https://www.assessfirst.com)
-- Exploring: Rive (https://rive.app), interactive motion, gaming
-- Location: France (Europe/Paris timezone)
-- Status: Open to work — freelance or full-time, remote
+- Role: Software & Design Engineer (Fullstack, Frontend Architecture, Creative Development)
+- Experience: 6+ years exploring and shipping on the web (since 2019); previously Frontend Engineer at AssessFirst (https://www.assessfirst.com); built the entire Annuaire-TIH.fr platform end-to-end (https://annuaire-tih.fr)
+- Focus: Design engineering, interactive motion, AI agent orchestration & tooling
+- Exploring: Rive (https://rive.app), gamedev
+- Location: France (Europe/Paris, CET/CEST)
+- Status: Open to work — freelance or full-time, remote or on-site
 - Languages: English, French
 
 ## Links
 
 - Website: https://kirdes.me
+- Selected Projects: https://kirdes.me/projects
+- Lab (Interactive Experiments): https://kirdes.me/lab
+- About: https://kirdes.me/about
 - Signal Galaga (Arcade): https://kirdes.me/play
 - GitHub: ${REDIRECTS['/github']}
 - X (Twitter): ${REDIRECTS['/x']}

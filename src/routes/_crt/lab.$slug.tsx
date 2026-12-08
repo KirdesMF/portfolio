@@ -4,12 +4,13 @@ import { ElasticTrailsSvg } from '../../components/lab/ElasticTrailsSvg'
 import { LiquidGlassSlider } from '../../components/lab/LiquidGlassSlider'
 import { OrbitalTypeCanvas } from '../../components/lab/OrbitalTypeCanvas'
 import { SineTypeCanvas } from '../../components/lab/SineTypeCanvas'
-import { getLabExperiment } from '../../lib/lab-registry'
+import { LAB_EXPERIMENTS, getLabExperiment } from '../../lib/lab-registry'
 import {
   routeTransitionStore,
   triggerRouteTransition,
 } from '../../lib/route-transition'
 import { vhsAudio } from '../../lib/vhs-audio'
+import { m } from '../../paraglide/messages.js'
 import { getLocale } from '../../paraglide/runtime.js'
 
 const SITE_URL = 'https://kirdes.me'
@@ -81,6 +82,19 @@ function LabExperimentPage() {
 
   const isFr = getLocale() === 'fr'
   const summary = isFr ? experiment.summaryFr : experiment.summaryEn
+  const currentIdx = LAB_EXPERIMENTS.findIndex((item) => item.slug === slug)
+  const prevExp =
+    LAB_EXPERIMENTS[
+      (currentIdx - 1 + LAB_EXPERIMENTS.length) % LAB_EXPERIMENTS.length
+    ]
+  const nextExp = LAB_EXPERIMENTS[(currentIdx + 1) % LAB_EXPERIMENTS.length]
+
+  const goToExperiment = (targetSlug: string) => {
+    vhsAudio.playWidget(true)
+    triggerRouteTransition(() => {
+      void navigate({ to: '/lab/$slug', params: { slug: targetSlug } })
+    })
+  }
 
   return (
     <section
@@ -89,19 +103,42 @@ function LabExperimentPage() {
     >
       <header
         className={[
-          'flex flex-col gap-1.5',
+          'flex flex-col gap-2',
           isExiting ? 'animate-hud-out' : 'animate-hud-in',
         ].join(' ')}
         style={{ animationDelay: isExiting ? '0ms' : '150ms' }}
       >
-        <div className="flex items-center gap-2 text-3xs uppercase tracking-[0.2em] text-ink sm:text-2xs">
-          <span className="tabular-nums text-ink/40">
-            {experiment.index}
-          </span>
-          <h2 className="font-normal">{experiment.title}</h2>
-          <span className="tabular-nums text-ink/40">
-            // {experiment.year}
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-3xs uppercase tracking-[0.2em] text-ink sm:text-2xs">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={goBack}
+              className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer text-ink/55 transition-colors hover:text-ink"
+            >
+              ← {m.lab_back()}
+            </button>
+            <span className="text-ink/25" aria-hidden="true">
+              /
+            </span>
+            <span className="tabular-nums text-ink/40">
+              {experiment.index}
+            </span>
+            <h2 className="font-normal">{experiment.title}</h2>
+            <span className="tabular-nums text-ink/40">
+              // {experiment.year}
+            </span>
+          </div>
+
+          <ul className="flex flex-wrap items-center gap-1.5">
+            {experiment.tags.map((tag) => (
+              <li
+                key={tag}
+                className="border border-ink/15 px-1.5 py-0.5 text-3xs tracking-wider text-ink/60"
+              >
+                {tag}
+              </li>
+            ))}
+          </ul>
         </div>
 
         <p className="font-switzer max-w-[58ch] text-xs leading-relaxed text-ink/65">
@@ -113,6 +150,30 @@ function LabExperimentPage() {
       {experiment.slug === 'elastic-trails' && <ElasticTrailsSvg />}
       {experiment.slug === 'liquid-glass' && <LiquidGlassSlider />}
       {experiment.slug === 'orbital-type' && <OrbitalTypeCanvas />}
+
+      <nav
+        aria-label="Experiment navigation"
+        className={[
+          'flex items-center justify-between text-3xs uppercase tracking-[0.2em] text-ink/55 sm:text-2xs',
+          isExiting ? 'animate-hud-out' : 'animate-hud-in',
+        ].join(' ')}
+        style={{ animationDelay: isExiting ? '0ms' : '220ms' }}
+      >
+        <button
+          type="button"
+          onClick={() => goToExperiment(prevExp.slug)}
+          className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer transition-colors hover:text-ink"
+        >
+          ← {m.lab_prev()} · {prevExp.title}
+        </button>
+        <button
+          type="button"
+          onClick={() => goToExperiment(nextExp.slug)}
+          className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer transition-colors hover:text-ink"
+        >
+          {nextExp.title} · {m.lab_next()} →
+        </button>
+      </nav>
     </section>
   )
 }

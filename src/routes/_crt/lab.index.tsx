@@ -12,8 +12,8 @@ export const Route = createFileRoute('/_crt/lab/')({
       ? 'LAB — KIRDES.ME | Expériences & Démos'
       : 'LAB — KIRDES.ME | Experiments & Demos'
     const description = isFr
-      ? 'Expériences interactives, shaders WebGPU, Rive et études de motion par Cédric Gourville (kirdes).'
-      : 'Interactive experiments, WebGPU shaders, Rive, and motion studies by Cédric Gourville (kirdes).'
+      ? 'Expériences interactives, shaders WebGPU, SVG et études de motion par Cédric Gourville (kirdes).'
+      : 'Interactive experiments, WebGPU shaders, SVG, and motion studies by Cédric Gourville (kirdes).'
     const canonical = isFr ? `${SITE_URL}/fr/lab` : `${SITE_URL}/lab`
 
     return {
