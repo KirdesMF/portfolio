@@ -13,9 +13,8 @@ import { AsteriskIcon } from '../components/AsteriskIcon'
 import { AudioMeterButton } from '../components/AudioMeterButton'
 import { CopyEmailButton } from '../components/CopyEmailButton'
 import { DevRecorderTrigger } from '../components/DevRecorderWidget'
-import { ElasticBarcode } from '../components/ElasticBarcode'
 import { GpuBackdrop } from '../components/GpuBackdrop'
-import { HeadSprite } from '../components/HeadSprite'
+import { LabMarqueeGallery } from '../components/LabMarqueeGallery'
 import { LiveClock } from '../components/LiveClock'
 import { LocaleToggle } from '../components/LocaleToggle'
 import { MagnetChargeHint } from '../components/MagnetChargeHint'
@@ -57,8 +56,6 @@ const SOCIAL_LINKS = [
 
 const TIMEZONE_LABEL = 'FRANCE · CET (UTC+1)'
 const CHEVRON_SLOTS = Array.from({ length: 18 }, (_, i) => i - 1)
-const ROLE_MARQUEE_TEXT =
-  'DESIGN & SOFTWARE ENGINEER · FULLSTACK · AI AGENT ORCHESTRATION · '
 
 function getConditionLabel(condition: WeatherCondition | null) {
   switch (condition) {
@@ -127,149 +124,23 @@ function HudLine({
   )
 }
 
-function DossierSpec({
-  yearsExp,
-  exiting,
-}: {
-  yearsExp: number
-  exiting: boolean
-}) {
-  return (
-    <dl className="flex flex-col items-start gap-1 text-2xs uppercase tracking-wider">
-      <HudLine index={1} exiting={exiting} pageOnly>
-        <div className="animate-boil flex flex-wrap items-baseline gap-x-1">
-          <dt className="text-foreground/35">{m.dossier_name()}</dt>
-          <dd className="text-foreground/65">CÉDRIC GOURVILLE</dd>
-        </div>
-      </HudLine>
-      <HudLine index={2} exiting={exiting} pageOnly>
-        <div className="flex items-baseline gap-x-1">
-          <dt className="animate-boil shrink-0 text-foreground/35">
-            {m.dossier_role()}
-          </dt>
-          <dd
-            aria-label="Design & Software Engineer, Fullstack, AI Agent Orchestration"
-            className="w-40 overflow-hidden whitespace-nowrap text-foreground/65 [mask-image:linear-gradient(90deg,transparent,black_8%,black_92%,transparent)]"
-          >
-            <span
-              aria-hidden="true"
-              style={{
-                animationDuration: 'calc(18s / var(--vhs-speed, 1))',
-              }}
-              className="animate-vhs-marquee inline-flex w-max will-change-transform"
-            >
-              <span className="pr-1">{ROLE_MARQUEE_TEXT}</span>
-              <span className="pr-1">{ROLE_MARQUEE_TEXT}</span>
-            </span>
-          </dd>
-        </div>
-      </HudLine>
-      <div className="animate-boil flex flex-col items-start gap-1">
-        <HudLine index={3} exiting={exiting} pageOnly>
-          <div className="flex flex-wrap items-baseline gap-x-1">
-            <dt className="text-foreground/35">{m.dossier_exp()}</dt>
-            <dd className="tabular-nums text-foreground/65">
-              {yearsExp}
-              {m.dossier_exp_suffix()}
-            </dd>
-          </div>
-        </HudLine>
-        <HudLine index={4} exiting={exiting} pageOnly>
-          <div className="flex flex-wrap items-baseline gap-x-1">
-            <dt className="text-foreground/35">{m.dossier_location()}</dt>
-            <dd className="text-foreground/65">FRANCE · CET</dd>
-          </div>
-        </HudLine>
-        <HudLine index={5} exiting={exiting} pageOnly>
-          <div className="flex items-baseline gap-x-1 whitespace-nowrap">
-            <dt className="text-foreground/35">{m.dossier_prev()}</dt>
-            <dd className="text-foreground/65">
-              {m.dossier_prev_role()}{' '}
-              <a
-                href="https://www.assessfirst.com"
-                target="_blank"
-                rel="noreferrer"
-                className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch transition-colors hover:text-foreground"
-              >
-                ASSESSFIRST
-              </a>
-            </dd>
-          </div>
-        </HudLine>
-        <HudLine index={6} exiting={exiting} pageOnly>
-          <div className="flex items-baseline gap-x-1 whitespace-nowrap">
-            <dt className="text-foreground/35">{m.dossier_shipped()}</dt>
-            <dd className="text-foreground/65">
-              <a
-                href="https://annuaire-tih.fr"
-                target="_blank"
-                rel="noreferrer"
-                className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch transition-colors hover:text-foreground"
-              >
-                ANNUAIRE-TIH.FR ↗
-              </a>
-            </dd>
-          </div>
-        </HudLine>
-        <HudLine index={7} exiting={exiting} pageOnly>
-          <div className="flex flex-wrap items-baseline gap-x-1">
-            <dt className="text-foreground/35">{m.dossier_focus()}</dt>
-            <dd className="text-foreground/65">{m.dossier_focus_value()}</dd>
-          </div>
-        </HudLine>
-        <HudLine index={8} exiting={exiting} pageOnly>
-          <div className="flex flex-wrap items-baseline gap-x-1">
-            <dt className="text-foreground/35">{m.dossier_exploring()}</dt>
-            <dd className="text-foreground/65">
-              <a
-                href="https://rive.app"
-                target="_blank"
-                rel="noreferrer"
-                className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch transition-colors hover:text-foreground"
-              >
-                RIVE
-              </a>{' '}
-              / GAMEDEV
-            </dd>
-          </div>
-        </HudLine>
-        <HudLine index={9} exiting={exiting} pageOnly>
-          <div className="flex flex-wrap items-baseline gap-x-1">
-            <dt className="text-foreground/35">{m.dossier_building()}</dt>
-            <dd>
-              <RedactedScramble hoverText={m.dossier_coming_soon()} />
-            </dd>
-          </div>
-        </HudLine>
-      </div>
-    </dl>
-  )
-}
-
 export const Route = createFileRoute('/_crt')({
   component: CrtLayout,
 })
 
 function CrtLayout() {
   const homeMatch = useMatch({ from: '/_crt/', shouldThrow: false })
-  const projectsMatch = useMatch({ from: '/_crt/projects', shouldThrow: false })
-  const aboutMatch = useMatch({ from: '/_crt/about', shouldThrow: false })
   const labMatch = useMatch({ from: '/_crt/lab', shouldThrow: false })
   const labIndexMatch = useMatch({ from: '/_crt/lab/', shouldThrow: false })
   const playMatch = useMatch({ from: '/_crt/play', shouldThrow: false })
   const isHome = Boolean(homeMatch)
-  const isProjects = Boolean(projectsMatch)
-  const isAbout = Boolean(aboutMatch)
   const isLab = Boolean(labMatch)
   const isLabIndex = Boolean(labIndexMatch)
   const isPlay = Boolean(playMatch)
   const homeData = homeMatch?.loaderData
-  const aboutData = aboutMatch?.loaderData
 
   const navLinks = [
     { to: '/' as const, label: m.nav_home() },
-    { to: '/about' as const, label: m.nav_about() },
-    { to: '/projects' as const, label: m.nav_projects() },
     { to: '/lab' as const, label: m.nav_lab() },
   ]
 
@@ -302,7 +173,7 @@ function CrtLayout() {
 
   const handleNavClick = (
     e: MouseEvent<HTMLAnchorElement>,
-    to: '/' | '/projects' | '/about' | '/lab' | '/play',
+    to: '/' | '/lab' | '/play',
     active: boolean,
   ) => {
     if (
@@ -366,7 +237,7 @@ function CrtLayout() {
     <main
       className={[
         'relative flex flex-col justify-between p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-8',
-        isProjects || isAbout || isLab || isPlay ? 'h-dvh overflow-hidden' : 'min-h-dvh',
+        isLab || isPlay ? 'h-dvh overflow-hidden' : 'min-h-dvh',
       ].join(' ')}
     >
       <GpuBackdrop
@@ -490,18 +361,6 @@ function CrtLayout() {
                 </HudLine>
               </nav>
             )}
-
-            {isAbout && aboutData && (
-              <aside
-                aria-label="Profile specifications"
-                className="hidden lg:block lg:absolute lg:top-full lg:left-0 lg:mt-4"
-              >
-                <DossierSpec
-                  yearsExp={Math.max(1, aboutData.year - 2019)}
-                  exiting={isExiting}
-                />
-              </aside>
-            )}
           </div>
         </div>
 
@@ -513,13 +372,9 @@ function CrtLayout() {
           {navLinks.map(({ to, label }, i) => {
             const active =
               (to === '/' && isHome) ||
-              (to === '/projects' && isProjects) ||
-              (to === '/about' && isAbout) ||
               (to === '/lab' && isLab)
             const exact =
               (to === '/' && isHome) ||
-              (to === '/projects' && isProjects) ||
-              (to === '/about' && isAbout) ||
               (to === '/lab' && isLabIndex)
             return (
               <HudLine key={to} index={i + 1}>
@@ -712,7 +567,7 @@ function CrtLayout() {
           {isHome && homeData && (
             <div className="flex flex-col items-end gap-1.5 sm:gap-2">
               <HudLine index={0} exiting={isExiting} pageOnly>
-                <HeadSprite className="h-9 w-9 shrink-0 opacity-75 sm:h-[46px] sm:w-[46px]" />
+                <LabMarqueeGallery />
               </HudLine>
               <HudLine index={1} exiting={isExiting} pageOnly>
                 <ScrambleMarquee
@@ -776,16 +631,6 @@ function CrtLayout() {
                 </HudLine>
               </div>
             </div>
-          )}
-          {isAbout && (
-            <HudLine
-              index={1}
-              exiting={isExiting}
-              pageOnly
-              className="hidden sm:block"
-            >
-              <ElasticBarcode code="17708101985" />
-            </HudLine>
           )}
         </div>
           </footer>

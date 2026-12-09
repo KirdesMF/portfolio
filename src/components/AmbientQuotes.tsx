@@ -145,7 +145,6 @@ export function AmbientQuotes() {
     m.quote_10(),
     m.quote_11(),
     m.quote_12(),
-    m.quote_13(),
     '// SOFTWARE ENGINEER',
     '// DESIGN ENGINEER',
     '// FULLSTACK ENGINEER',

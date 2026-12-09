@@ -14,10 +14,8 @@ import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as CrtIndexRouteImport } from './routes/_crt/index'
-import { Route as CrtAboutRouteImport } from './routes/_crt/about'
 import { Route as CrtLabRouteImport } from './routes/_crt/lab'
 import { Route as CrtPlayRouteImport } from './routes/_crt/play'
-import { Route as CrtProjectsRouteImport } from './routes/_crt/projects'
 import { Route as CrtLabIndexRouteImport } from './routes/_crt/lab.index'
 import { Route as CrtLabSlugRouteImport } from './routes/_crt/lab.$slug'
 
@@ -45,11 +43,6 @@ const CrtIndexRoute = CrtIndexRouteImport.update({
   path: '/',
   getParentRoute: () => CrtRoute,
 } as any)
-const CrtAboutRoute = CrtAboutRouteImport.update({
-  id: '/about',
-  path: '/about',
-  getParentRoute: () => CrtRoute,
-} as any)
 const CrtLabRoute = CrtLabRouteImport.update({
   id: '/lab',
   path: '/lab',
@@ -58,11 +51,6 @@ const CrtLabRoute = CrtLabRouteImport.update({
 const CrtPlayRoute = CrtPlayRouteImport.update({
   id: '/play',
   path: '/play',
-  getParentRoute: () => CrtRoute,
-} as any)
-const CrtProjectsRoute = CrtProjectsRouteImport.update({
-  id: '/projects',
-  path: '/projects',
   getParentRoute: () => CrtRoute,
 } as any)
 const CrtLabIndexRoute = CrtLabIndexRouteImport.update({
@@ -81,10 +69,8 @@ export interface FileRoutesByFullPath {
   '/llms.txt': typeof LlmsDottxtRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/about': typeof CrtAboutRoute
   '/lab': typeof CrtLabRouteWithChildren
   '/play': typeof CrtPlayRoute
-  '/projects': typeof CrtProjectsRoute
   '/lab/$slug': typeof CrtLabSlugRoute
   '/lab/': typeof CrtLabIndexRoute
 }
@@ -92,9 +78,7 @@ export interface FileRoutesByTo {
   '/llms.txt': typeof LlmsDottxtRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/about': typeof CrtAboutRoute
   '/play': typeof CrtPlayRoute
-  '/projects': typeof CrtProjectsRoute
   '/': typeof CrtIndexRoute
   '/lab/$slug': typeof CrtLabSlugRoute
   '/lab': typeof CrtLabIndexRoute
@@ -105,10 +89,8 @@ export interface FileRoutesById {
   '/llms.txt': typeof LlmsDottxtRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/_crt/about': typeof CrtAboutRoute
   '/_crt/lab': typeof CrtLabRouteWithChildren
   '/_crt/play': typeof CrtPlayRoute
-  '/_crt/projects': typeof CrtProjectsRoute
   '/_crt/': typeof CrtIndexRoute
   '/_crt/lab/$slug': typeof CrtLabSlugRoute
   '/_crt/lab/': typeof CrtLabIndexRoute
@@ -120,10 +102,8 @@ export interface FileRouteTypes {
     | '/llms.txt'
     | '/robots.txt'
     | '/sitemap.xml'
-    | '/about'
     | '/lab'
     | '/play'
-    | '/projects'
     | '/lab/$slug'
     | '/lab/'
   fileRoutesByTo: FileRoutesByTo
@@ -131,9 +111,7 @@ export interface FileRouteTypes {
     | '/llms.txt'
     | '/robots.txt'
     | '/sitemap.xml'
-    | '/about'
     | '/play'
-    | '/projects'
     | '/'
     | '/lab/$slug'
     | '/lab'
@@ -143,10 +121,8 @@ export interface FileRouteTypes {
     | '/llms.txt'
     | '/robots.txt'
     | '/sitemap.xml'
-    | '/_crt/about'
     | '/_crt/lab'
     | '/_crt/play'
-    | '/_crt/projects'
     | '/_crt/'
     | '/_crt/lab/$slug'
     | '/_crt/lab/'
@@ -196,13 +172,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CrtIndexRouteImport
       parentRoute: typeof CrtRoute
     }
-    '/_crt/about': {
-      id: '/_crt/about'
-      path: '/about'
-      fullPath: '/about'
-      preLoaderRoute: typeof CrtAboutRouteImport
-      parentRoute: typeof CrtRoute
-    }
     '/_crt/lab': {
       id: '/_crt/lab'
       path: '/lab'
@@ -215,13 +184,6 @@ declare module '@tanstack/react-router' {
       path: '/play'
       fullPath: '/play'
       preLoaderRoute: typeof CrtPlayRouteImport
-      parentRoute: typeof CrtRoute
-    }
-    '/_crt/projects': {
-      id: '/_crt/projects'
-      path: '/projects'
-      fullPath: '/projects'
-      preLoaderRoute: typeof CrtProjectsRouteImport
       parentRoute: typeof CrtRoute
     }
     '/_crt/lab/': {
@@ -255,18 +217,14 @@ const CrtLabRouteWithChildren =
   CrtLabRoute._addFileChildren(CrtLabRouteChildren)
 
 interface CrtRouteChildren {
-  CrtAboutRoute: typeof CrtAboutRoute
   CrtLabRoute: typeof CrtLabRouteWithChildren
   CrtPlayRoute: typeof CrtPlayRoute
-  CrtProjectsRoute: typeof CrtProjectsRoute
   CrtIndexRoute: typeof CrtIndexRoute
 }
 
 const CrtRouteChildren: CrtRouteChildren = {
-  CrtAboutRoute: CrtAboutRoute,
   CrtLabRoute: CrtLabRouteWithChildren,
   CrtPlayRoute: CrtPlayRoute,
-  CrtProjectsRoute: CrtProjectsRoute,
   CrtIndexRoute: CrtIndexRoute,
 }
 

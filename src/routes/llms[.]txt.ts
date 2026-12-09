@@ -19,9 +19,7 @@ const LLMS_TXT = `# KIRDES.ME — Cédric Gourville
 ## Links
 
 - Website: https://kirdes.me
-- Selected Projects: https://kirdes.me/projects
 - Lab (Interactive Experiments): https://kirdes.me/lab
-- About: https://kirdes.me/about
 - Signal Galaga (Arcade): https://kirdes.me/play
 - GitHub: ${REDIRECTS['/github']}
 - X (Twitter): ${REDIRECTS['/x']}

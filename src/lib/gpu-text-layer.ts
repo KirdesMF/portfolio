@@ -21,7 +21,13 @@ interface CachedAnimatedGlyph {
   ink: boolean
 }
 
-const ANIMATED_GLYPH_KINDS = new Set(['chevrons', 'head', 'asterisk', 'rings'])
+const ANIMATED_GLYPH_KINDS = new Set([
+  'chevrons',
+  'diagbars',
+  'head',
+  'asterisk',
+  'rings',
+])
 let cachedAnimatedGlyphs: Array<CachedAnimatedGlyph> = []
 
 export interface GpuDirtyRect {
@@ -719,6 +725,34 @@ function drawPosterGlyph(
       ctx.closePath()
       ctx.fill()
     }
+  } else if (kind === 'diagbars') {
+    const s = Math.min(w, h)
+    const x0 = cx - s * 0.5
+    const y0 = cy - s * 0.5
+    const step = s * 0.36
+    const barW = s * 0.19
+    const travel = ((simTime * 0.6) % 1) * step
+
+    // Subtle square frame
+    ctx.save()
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha * 0.4))
+    ctx.lineWidth = 1
+    ctx.strokeRect(x0 + 0.5, y0 + 0.5, s - 1, s - 1)
+    ctx.restore()
+
+    // Clipped diagonal flowing bars inside the square
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(x0 + 1.5, y0 + 1.5, s - 3, s - 3)
+    ctx.clip()
+
+    ctx.translate(cx, cy)
+    ctx.rotate(-Math.PI / 4)
+    const span = s * 1.6
+    for (let x = -span + travel; x <= span; x += step) {
+      ctx.fillRect(x - barW * 0.5, -span, barW, span * 2)
+    }
+    ctx.restore()
   } else if (kind === 'head') {
     const sheet = getGpuHeadMaskCanvas()
     if (sheet) {
