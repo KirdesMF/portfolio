@@ -61,9 +61,7 @@ export function RedactedScramble({
         tick += 1
         const progress = Math.min(1, tick / totalTicks)
         const resolvedCount = Math.floor(progress * endLen)
-        const currentLen = Math.round(
-          startLen + (endLen - startLen) * progress,
-        )
+        const currentLen = Math.round(startLen + (endLen - startLen) * progress)
 
         let next = ''
         for (let i = 0; i < currentLen; i++) {

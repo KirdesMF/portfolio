@@ -274,8 +274,9 @@ function renderTextToCanvas(
 
   // Slight tracking expansion keeps deformed letters breathing nicely in troughs
   if ('letterSpacing' in ctx) {
-    ;(ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing =
-      `${Math.round(fontSize * 0.025)}px`
+    ;(
+      ctx as CanvasRenderingContext2D & { letterSpacing: string }
+    ).letterSpacing = `${Math.round(fontSize * 0.025)}px`
   }
 
   ctx.fillText(display, TEX_W * 0.5, TEX_H * 0.91)
@@ -312,7 +313,6 @@ export function SineTypeCanvas() {
 
   const selectPreset = (idx: number) => {
     const p = PRESETS[idx]
-    if (!p) return
     setPresetIdx(idx)
     setAmpVal(p.amp)
     setFreqVal(p.freq)
@@ -351,11 +351,13 @@ export function SineTypeCanvas() {
     controlRef.current.text = value
     controlRef.current.textDirty = true
     if (typeof document !== 'undefined' && 'fonts' in document) {
-      void document.fonts.load(`900 120px 'Swissposters'`, value).then((loaded) => {
-        if (loaded.length > 0) {
-          controlRef.current.textDirty = true
-        }
-      })
+      void document.fonts
+        .load(`900 120px 'Swissposters'`, value)
+        .then((loaded) => {
+          if (loaded.length > 0) {
+            controlRef.current.textDirty = true
+          }
+        })
     }
   }
 
@@ -414,9 +416,7 @@ export function SineTypeCanvas() {
           alphaMode: 'premultiplied',
         })
 
-        const uniformBuffer = root
-          .createBuffer(WaveUniforms)
-          .$usage('uniform')
+        const uniformBuffer = root.createBuffer(WaveUniforms).$usage('uniform')
 
         // 8 floats (32 bytes) per CurveSample * 201 samples * 3 ribbons
         const sampleFloats = SAMPLES_PER_RIBBON * MAX_RIBBONS * 8
@@ -555,7 +555,10 @@ export function SineTypeCanvas() {
 
         // Explicitly trigger Swissposters download since no DOM element on /lab uses it
         void Promise.all([
-          document.fonts.load(`900 120px 'Swissposters'`, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'),
+          document.fonts.load(
+            `900 120px 'Swissposters'`,
+            'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+          ),
           document.fonts.ready,
         ]).then(() => {
           if (!disposed) {
@@ -602,9 +605,7 @@ export function SineTypeCanvas() {
               let y =
                 centerOffset +
                 c.amp * Math.sin(x * c.freq + phase) +
-                c.harmonic *
-                  c.amp *
-                  Math.sin(x * c.freq * 2.0 - phase * 1.35)
+                c.harmonic * c.amp * Math.sin(x * c.freq * 2.0 - phase * 1.35)
 
               // Gentle localized elastic wave response near hovering pointer
               if (pointer.active && !pointer.down) {
@@ -651,11 +652,13 @@ export function SineTypeCanvas() {
               const curvature =
                 i === 0 || i === SAMPLES_PER_RIBBON - 1
                   ? 0
-                  : ((tx * 0.5) * ddy - (ty * 0.5) * ddx) /
+                  : (tx * 0.5 * ddy - ty * 0.5 * ddx) /
                     Math.max(0.0001, stepLen * stepLen * stepLen)
 
               const uArc =
-                0.5 + (arc[i] - totalArc * 0.5) / Math.max(0.001, textArcSpan) + scrollU
+                0.5 +
+                (arc[i] - totalArc * 0.5) / Math.max(0.001, textArcSpan) +
+                scrollU
 
               const off = baseFloatIdx + i * 8
               sampleData[off] = xCurr
@@ -762,14 +765,21 @@ export function SineTypeCanvas() {
         const observer = new MutationObserver(refreshTheme)
         observer.observe(document.documentElement, {
           attributes: true,
-          attributeFilter: ['data-theme', 'data-palette', 'data-vhs', 'data-vhs-speed'],
+          attributeFilter: [
+            'data-theme',
+            'data-palette',
+            'data-vhs',
+            'data-vhs-speed',
+          ],
         })
         darkMedia.addEventListener('change', refreshTheme)
 
         const updatePointer = (e: PointerEvent) => {
           const rect = canvas.getBoundingClientRect()
-          pointer.x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1
-          pointer.y = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1
+          pointer.x =
+            ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1
+          pointer.y =
+            ((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1
         }
 
         const onPointerDown = (e: PointerEvent) => {
@@ -832,7 +842,9 @@ export function SineTypeCanvas() {
         window.addEventListener('keydown', onKeyDown)
         canvas.addEventListener('pointerdown', onPointerDown)
         canvas.addEventListener('pointermove', onPointerMove, { passive: true })
-        canvas.addEventListener('pointerleave', onPointerLeave, { passive: true })
+        canvas.addEventListener('pointerleave', onPointerLeave, {
+          passive: true,
+        })
         window.addEventListener('pointerup', onPointerUp, { passive: true })
         window.addEventListener('pointercancel', onPointerUp, { passive: true })
 

@@ -42,7 +42,10 @@ function sdRoundedBox(
  * Generates an optical convex-pill displacement map (R = dx, G = dy) and
  * matching Fresnel rim specular map as PNG data URLs for the SVG filter.
  */
-function generateLiquidGlassMaps(width: number, height: number): {
+function generateLiquidGlassMaps(
+  width: number,
+  height: number,
+): {
   displacementUrl: string
   specularUrl: string
 } {
@@ -76,7 +79,13 @@ function generateLiquidGlassMaps(width: number, height: number): {
 
   // Smooth convex glass height profile: flat crystal center, curved refractive bezel
   const heightAt = (x: number, y: number) => {
-    const dist = sdRoundedBox(x - halfW, y - halfH, halfW - 1, halfH - 1, cornerR)
+    const dist = sdRoundedBox(
+      x - halfW,
+      y - halfH,
+      halfW - 1,
+      halfH - 1,
+      cornerR,
+    )
     if (dist >= 0) return 0
     const inset = Math.min(1, -dist / bevel)
     // Squircle/convex profile: steeper slope near the glass edge, flat in center

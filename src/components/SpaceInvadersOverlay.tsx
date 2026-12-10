@@ -256,7 +256,8 @@ export function SpaceInvadersOverlay() {
                   )}
                   {hud.invincibleTimer > 0 && (
                     <span className="animate-pulse text-accent">
-                      · INVINCIBLE {String(hud.invincibleTimer).padStart(2, '0')}S
+                      · INVINCIBLE{' '}
+                      {String(hud.invincibleTimer).padStart(2, '0')}S
                     </span>
                   )}
                   {hud.magnetTimer > 0 && (
@@ -461,11 +462,14 @@ export function SpaceInvadersOverlay() {
           </div>
         )}
 
-        {gameMode === 'playing' && !paused && !hud.countdown && hud.waveBanner && (
-          <div className="font-mono text-xs font-medium uppercase tracking-[0.28em] text-foreground/90 sm:text-sm">
-            {hud.waveBanner}
-          </div>
-        )}
+        {gameMode === 'playing' &&
+          !paused &&
+          !hud.countdown &&
+          hud.waveBanner && (
+            <div className="font-mono text-xs font-medium uppercase tracking-[0.28em] text-foreground/90 sm:text-sm">
+              {hud.waveBanner}
+            </div>
+          )}
 
         {gameMode === 'gameover' && (
           <div
@@ -595,7 +599,9 @@ export function SpaceInvadersOverlay() {
             onClick={() => spaceInvaders.triggerDegaussBomb()}
             className={[
               'border border-foreground/25 px-3 py-2 backdrop-blur-[2px] transition-opacity disabled:opacity-35',
-              degaussReady ? 'border-accent/60 text-accent' : 'text-foreground/45',
+              degaussReady
+                ? 'border-accent/60 text-accent'
+                : 'text-foreground/45',
             ].join(' ')}
           >
             {degaussReady ? 'DEGAUSS' : `DG ${hud.degaussCharge}%`}

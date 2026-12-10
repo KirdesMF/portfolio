@@ -26,17 +26,15 @@ const SPRING_PRESETS: ReadonlyArray<SpringPreset> = [
   { id: 'crisp', label: 'CRISP', k: 520, d: 40 },
 ]
 
-const STATE_GEOMETRY: Record<
-  IslandState,
-  { w: number; h: number; r: number }
-> = {
-  idle: { w: 304, h: 48, r: 24 },
-  deploying: { w: 344, h: 92, r: 22 },
-  deployed: { w: 256, h: 48, r: 24 },
-  recording: { w: 324, h: 52, r: 26 },
-  'confirm-delete': { w: 332, h: 102, r: 22 },
-  deleted: { w: 288, h: 48, r: 24 },
-}
+const STATE_GEOMETRY: Record<IslandState, { w: number; h: number; r: number }> =
+  {
+    idle: { w: 304, h: 48, r: 24 },
+    deploying: { w: 344, h: 92, r: 22 },
+    deployed: { w: 256, h: 48, r: 24 },
+    recording: { w: 324, h: 52, r: 26 },
+    'confirm-delete': { w: 332, h: 102, r: 22 },
+    deleted: { w: 288, h: 48, r: 24 },
+  }
 
 const DEPLOY_STAGES = ['BUNDLING ASSETS', 'PUSHING TO EDGE', 'VERIFYING SSL']
 
@@ -116,7 +114,10 @@ export function ActionIsland() {
       const dt = Math.min(0.032, Math.max(0.001, (now - lastNow) / 1000))
       lastNow = now
 
-      if (document.hidden || document.documentElement.dataset.vhs === 'paused') {
+      if (
+        document.hidden ||
+        document.documentElement.dataset.vhs === 'paused'
+      ) {
         return
       }
 
@@ -220,7 +221,10 @@ export function ActionIsland() {
   useEffect(() => {
     if (islandState !== 'recording' || recPaused) return
     const id = window.setInterval(() => {
-      if (document.hidden || document.documentElement.dataset.vhs === 'paused') {
+      if (
+        document.hidden ||
+        document.documentElement.dataset.vhs === 'paused'
+      ) {
         return
       }
       setRecSec((s) => s + 0.1)

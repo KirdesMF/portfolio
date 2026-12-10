@@ -121,7 +121,10 @@ export const submitArcadeScore = createServerFn({ method: 'POST' })
         0,
         Math.min(MAX_SCORE, Math.floor(Number(data.score) || 0)),
       )
-      const stage = Math.max(1, Math.min(99, Math.floor(Number(data.stage) || 1)))
+      const stage = Math.max(
+        1,
+        Math.min(99, Math.floor(Number(data.stage) || 1)),
+      )
       return {
         initials: sanitizeInitials(data.initials),
         score,
@@ -179,7 +182,9 @@ export const submitArcadeScore = createServerFn({ method: 'POST' })
       }
     }
 
-    const recentMem = (memoryRateLog.get(ipHash) ?? []).filter((t) => t > cutoff)
+    const recentMem = (memoryRateLog.get(ipHash) ?? []).filter(
+      (t) => t > cutoff,
+    )
     if (recentMem.length >= MAX_SUBMISSIONS_PER_WINDOW) {
       return fetchTopScores(null)
     }

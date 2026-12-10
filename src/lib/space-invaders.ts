@@ -1523,10 +1523,7 @@ class GalagaEngine {
       const gain = e.pointerType === 'touch' ? 1.18 : 1
       this.pointerNormX = Math.max(
         0.06,
-        Math.min(
-          0.94,
-          this.pointerNormX + (dClientX * dirSign * gain) / playW,
-        ),
+        Math.min(0.94, this.pointerNormX + (dClientX * dirSign * gain) / playW),
       )
       this.pointerNormY = Math.max(
         0.38,
@@ -1595,7 +1592,10 @@ class GalagaEngine {
         kind = 'life'
       } else if (roll < mysteryChance + lifeChance + shieldChance) {
         kind = 'shield'
-      } else if (roll < mysteryChance + lifeChance + shieldChance + slowChance) {
+      } else if (
+        roll <
+        mysteryChance + lifeChance + shieldChance + slowChance
+      ) {
         kind = 'slow'
       } else if (
         roll <
@@ -1844,7 +1844,12 @@ class GalagaEngine {
       this.boss.leftTurretHp = Math.max(0, this.boss.leftTurretHp - dmg)
       if (this.boss.leftTurretHp <= 0) {
         this.bumpCombo()
-        this.addScore(400, this.boss.x - 0.065, this.boss.y + 0.02, 'TURRET +400')
+        this.addScore(
+          400,
+          this.boss.x - 0.065,
+          this.boss.y + 0.02,
+          'TURRET +400',
+        )
         this.spawnExplosion(this.boss.x - 0.065, this.boss.y + 0.02, 14, 1)
         emitShake(0.55, 0.55)
         vhsAudio.playGameHit(true)
@@ -1853,7 +1858,12 @@ class GalagaEngine {
       this.boss.rightTurretHp = Math.max(0, this.boss.rightTurretHp - dmg)
       if (this.boss.rightTurretHp <= 0) {
         this.bumpCombo()
-        this.addScore(400, this.boss.x + 0.065, this.boss.y + 0.02, 'TURRET +400')
+        this.addScore(
+          400,
+          this.boss.x + 0.065,
+          this.boss.y + 0.02,
+          'TURRET +400',
+        )
         this.spawnExplosion(this.boss.x + 0.065, this.boss.y + 0.02, 14, 1)
         emitShake(0.55, 0.55)
         vhsAudio.playGameHit(true)
@@ -2101,8 +2111,7 @@ class GalagaEngine {
     }
 
     const enraged = b.hp < b.maxHp * 0.5
-    const swaySpeed =
-      b.beamTimer > 0 ? 0.35 : enraged ? 1.55 : 1.0
+    const swaySpeed = b.beamTimer > 0 ? 0.35 : enraged ? 1.55 : 1.0
     b.movePhase += dt * swaySpeed
     const targetX = 0.5 + Math.sin(b.movePhase) * 0.26
     const targetY = b.targetY + Math.sin(b.movePhase * 2.0) * 0.028
@@ -2123,10 +2132,7 @@ class GalagaEngine {
     // Active sweeping vertical Boss Plasma Beam (player can barrel-roll straight through it!)
     if (b.beamTimer > 0) {
       b.beamTimer = Math.max(0, b.beamTimer - dt)
-      if (
-        this.playerY > b.y &&
-        Math.abs(this.playerX - b.x) < 0.042
-      ) {
+      if (this.playerY > b.y && Math.abs(this.playerX - b.x) < 0.042) {
         if (this.dodgeTimer > 0) {
           this.bumpCombo()
           this.addScore(50, this.playerX, this.playerY - 0.04, 'BEAM GRAZE')
@@ -2211,7 +2217,10 @@ class GalagaEngine {
         vhsAudio.playClick(460)
       } else if (pattern === 0) {
         const baseCount = enraged ? 7 : 5
-        const count = Math.min(11, baseCount + Math.floor((this.stage - 1) * 1.5))
+        const count = Math.min(
+          11,
+          baseCount + Math.floor((this.stage - 1) * 1.5),
+        )
         for (let i = 0; i < count; i++) {
           const frac = i / (count - 1) - 0.5
           const ang = frac * 1.25
@@ -2344,8 +2353,7 @@ class GalagaEngine {
         e.x += (slotX - e.x) * Math.min(1, slowDt * 8)
         e.y += (slotY - e.y) * Math.min(1, slowDt * 8)
       } else if (e.state === 'diving') {
-        e.diveTime +=
-          slowDt * (0.95 + Math.min(0.45, (this.stage - 1) * 0.07))
+        e.diveTime += slowDt * (0.95 + Math.min(0.45, (this.stage - 1) * 0.07))
         const t = e.diveTime
         if (e.divePattern === 'tractor') {
           e.tractorBeam = Math.max(0, (e.tractorBeam ?? 0) - slowDt * 0.8)
@@ -2402,7 +2410,7 @@ class GalagaEngine {
             e.state = 'returning'
           }
         }
-      } else if (e.state === 'returning') {
+      } else {
         e.x += (slotX - e.x) * Math.min(1, slowDt * 4.2)
         e.y += (slotY - e.y) * Math.min(1, slowDt * 4.2)
         if (Math.hypot(slotX - e.x, slotY - e.y) < 0.015) {
@@ -2505,7 +2513,8 @@ class GalagaEngine {
           : 0.76 + Math.random() * 0.15
         pl.radius = 0.021 + Math.random() * 0.016
         pl.kind = Math.random() < 0.45 ? 'ringed' : 'crescent'
-        pl.ringTilt = (Math.random() < 0.5 ? -1 : 1) * (0.24 + Math.random() * 0.22)
+        pl.ringTilt =
+          (Math.random() < 0.5 ? -1 : 1) * (0.24 + Math.random() * 0.22)
       }
     }
 
@@ -2650,7 +2659,9 @@ class GalagaEngine {
         if (this.rasterSwapCooldown <= 0) {
           this.rasterSwapCooldown = 0.44
           const cur = desktopStore.state.rasterIndex
-          const next = (cur + 1 + Math.floor(Math.random() * (RASTER_MODES.length - 1))) % RASTER_MODES.length
+          const next =
+            (cur + 1 + Math.floor(Math.random() * (RASTER_MODES.length - 1))) %
+            RASTER_MODES.length
           setRasterIndex(next, true)
           window.dispatchEvent(
             new CustomEvent('vhs:burst', { detail: { strength: 0.32 } }),
@@ -2771,7 +2782,7 @@ class GalagaEngine {
       )
       const positions = this.getShipPositions()
       const wing = positions[1]
-      if (wing && wing.y <= 1.04) {
+      if (wing.y <= 1.04) {
         this.puffs.push({
           x: wing.x + (Math.random() - 0.5) * 0.012,
           y: wing.y + 0.032,
@@ -2940,7 +2951,7 @@ class GalagaEngine {
       if (firing && this.weapon === 'beam' && this.dodgeTimer <= 0) {
         this.beamActive = true
         this.consumeWeaponAmmo(dt * (this.overclockTimer > 0 ? 11 : 22))
-        if (this.weapon !== 'beam') {
+        if ((this.weapon as string) !== 'beam') {
           this.beamActive = false
         }
         this.beamTickTimer -= dt
@@ -3133,8 +3144,7 @@ class GalagaEngine {
       this.syncHud(this.subWave < 3 ? 'INCOMING WAVE' : 'BOSS APPROACHING')
     }
 
-    const ratio =
-      this.enemies.length > 0 ? aliveCount / this.enemies.length : 1
+    const ratio = this.enemies.length > 0 ? aliveCount / this.enemies.length : 1
     const animInterval = Math.max(0.16, 0.22 + ratio * 0.24)
     this.animTimer += worldDt
     if (this.animTimer >= animInterval) {
@@ -3202,8 +3212,7 @@ class GalagaEngine {
         e.x += (slotX - e.x) * Math.min(1, worldDt * 8)
         e.y += (slotY - e.y) * Math.min(1, worldDt * 8)
       } else if (e.state === 'diving') {
-        e.diveTime +=
-          worldDt * (0.95 + Math.min(0.45, (this.stage - 1) * 0.07))
+        e.diveTime += worldDt * (0.95 + Math.min(0.45, (this.stage - 1) * 0.07))
         const t = e.diveTime
 
         if (e.divePattern === 'tractor') {
@@ -3365,7 +3374,7 @@ class GalagaEngine {
             e.state = 'returning'
           }
         }
-      } else if (e.state === 'returning') {
+      } else {
         e.tractorBeam = 0
         e.x += (slotX - e.x) * Math.min(1, worldDt * 4.2)
         e.y += (slotY - e.y) * Math.min(1, worldDt * 4.2)
@@ -3398,9 +3407,7 @@ class GalagaEngine {
     if (this.capturedFighter) {
       const cf = this.capturedFighter
       if (cf.phase === 'pulling' || cf.phase === 'docked') {
-        const captor = this.enemies.find(
-          (e) => e.id === cf.captorId && e.alive,
-        )
+        const captor = this.enemies.find((e) => e.id === cf.captorId && e.alive)
         if (!captor) {
           // Captor destroyed — initiate Dual Fighter Rescue!
           cf.phase = 'rescuing'
@@ -3548,7 +3555,12 @@ class GalagaEngine {
             b.targetBoss = next.boss
           }
         }
-        if (targetX === null && b.targetBoss && this.boss.active && this.boss.deathTimer <= 0) {
+        if (
+          targetX === null &&
+          b.targetBoss &&
+          this.boss.active &&
+          this.boss.deathTimer <= 0
+        ) {
           targetX = this.boss.x
           targetY = this.boss.y
         }
@@ -3601,8 +3613,7 @@ class GalagaEngine {
           const baseAngle = Math.PI * 0.5 + (Math.random() - 0.5) * 0.35
           const fanArc = Math.min(Math.PI * 1.65, 1.35 + splitCount * 0.24)
           for (let i = 0; i < splitCount; i++) {
-            const frac =
-              splitCount > 1 ? i / (splitCount - 1) - 0.5 : 0
+            const frac = splitCount > 1 ? i / (splitCount - 1) - 0.5 : 0
             const ang = baseAngle + frac * fanArc
             spawnedBullets.push({
               x: b.x,
@@ -3819,11 +3830,7 @@ class GalagaEngine {
       if (e.kind === 'commander') emitShake(0.22, 0.18)
       if (e.state !== 'bonus') {
         const dropChance =
-          e.kind === 'commander'
-            ? 0.18
-            : e.state === 'diving'
-              ? 0.07
-              : 0.015
+          e.kind === 'commander' ? 0.18 : e.state === 'diving' ? 0.07 : 0.015
         this.maybeSpawnDrop(e.x, e.y, dropChance)
       }
       vhsAudio.playGameHit(
@@ -4105,7 +4112,7 @@ class GalagaEngine {
     for (const s of this.stars) {
       const depthSq = s.depth * s.depth
       const pxNorm = (((s.x - camShiftX * depthSq) % 1) + 1) % 1
-      const pyNorm = (((s.y - camShiftY * depthSq) % 1.1) + 1.1) % 1.1 - 0.05
+      const pyNorm = ((((s.y - camShiftY * depthSq) % 1.1) + 1.1) % 1.1) - 0.05
       const sx = pxNorm * width
       const sy = pyNorm * height
       const dotSize = Math.max(1, baseDotSize * s.size)
@@ -4196,11 +4203,7 @@ class GalagaEngine {
       const cols = 7
       for (let r = 0; r < 3; r++) {
         const sprite =
-          r === 0
-            ? SPRITE_COMMANDER
-            : r === 1
-              ? SPRITE_BUTTERFLY
-              : SPRITE_BEE
+          r === 0 ? SPRITE_COMMANDER : r === 1 ? SPRITE_BUTTERFLY : SPRITE_BEE
         const frame = Math.floor(t * 2.2 + r) % 2
         for (let c = 0; c < cols; c++) {
           const nx =
@@ -4252,9 +4255,7 @@ class GalagaEngine {
       // Glowing wing turret beacons while intact
       for (const side of [-1, 1] as const) {
         const intact =
-          side === -1
-            ? this.boss.leftTurretHp > 0
-            : this.boss.rightTurretHp > 0
+          side === -1 ? this.boss.leftTurretHp > 0 : this.boss.rightTurretHp > 0
         if (!intact) continue
         const tx = toX(this.boss.x + side * 0.065)
         const ty = toY(this.boss.y + 0.025)
@@ -4333,7 +4334,10 @@ class GalagaEngine {
         // Soft volumetric beam cone glow (G + B channels)
         const beamGrad = ctx.createLinearGradient(bx, topY, bx, topY + coneH)
         beamGrad.addColorStop(0, `rgba(110, 210, 255, ${0.42 * e.tractorBeam})`)
-        beamGrad.addColorStop(0.65, `rgba(60, 175, 255, ${0.28 * e.tractorBeam})`)
+        beamGrad.addColorStop(
+          0.65,
+          `rgba(60, 175, 255, ${0.28 * e.tractorBeam})`,
+        )
         beamGrad.addColorStop(1, 'rgba(30, 110, 255, 0.02)')
         ctx.fillStyle = beamGrad
         ctx.beginPath()
@@ -4352,8 +4356,7 @@ class GalagaEngine {
           const frac = (i + scrollPhase) / ringCount
           const ry = topY + frac * coneH
           const rw = halfTop + (halfBot - halfTop) * frac
-          const alpha =
-            Math.sin(frac * Math.PI) * 0.88 * e.tractorBeam
+          const alpha = Math.sin(frac * Math.PI) * 0.88 * e.tractorBeam
           ctx.strokeStyle =
             i % 2 === 0
               ? `rgba(165, 255, 255, ${alpha})`
@@ -4558,8 +4561,7 @@ class GalagaEngine {
       const py = toY(this.playerY)
       const invulnFlashSpeed = this.playerInvuln < 0.5 ? 55 : 85
       const invulnVisible =
-        this.playerInvuln <= 0 ||
-        Math.floor(nowMs / invulnFlashSpeed) % 2 === 0
+        this.playerInvuln <= 0 || Math.floor(nowMs / invulnFlashSpeed) % 2 === 0
 
       for (const ship of ships) {
         const px = toX(ship.x)
@@ -4699,7 +4701,9 @@ class GalagaEngine {
         const sx = toX(this.playerX)
         const sy = py
         const fastPulse = 0.72 + 0.28 * Math.sin(nowMs * 0.028)
-        const invRx = (this.dualFighter ? pxSize * 18.5 : pxSize * 11.2) * (0.94 + 0.08 * fastPulse)
+        const invRx =
+          (this.dualFighter ? pxSize * 18.5 : pxSize * 11.2) *
+          (0.94 + 0.08 * fastPulse)
         const invRy = pxSize * 9.6 * (0.94 + 0.08 * fastPulse)
 
         ctx.save()
@@ -4718,7 +4722,9 @@ class GalagaEngine {
       if (this.magnetTimer > 0) {
         const sx = toX(this.playerX)
         const sy = py
-        const magR = (this.dualFighter ? pxSize * 20 : pxSize * 14) + Math.sin(nowMs * 0.012) * pxSize * 1.5
+        const magR =
+          (this.dualFighter ? pxSize * 20 : pxSize * 14) +
+          Math.sin(nowMs * 0.012) * pxSize * 1.5
         ctx.save()
         ctx.translate(sx, sy)
         ctx.rotate(nowMs * 0.004)
@@ -4768,7 +4774,11 @@ class GalagaEngine {
           tx = toX(locked.x)
           ty = toY(locked.y)
         }
-      } else if (b.targetBoss && this.boss.active && this.boss.deathTimer <= 0) {
+      } else if (
+        b.targetBoss &&
+        this.boss.active &&
+        this.boss.deathTimer <= 0
+      ) {
         tx = toX(this.boss.x)
         ty = toY(this.boss.y)
         baseHalf = pxSize * 16.5

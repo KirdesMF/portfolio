@@ -54,10 +54,7 @@ export const Route = createFileRoute('/_crt/lab/$slug')({
 function LabExperimentPage() {
   const { slug } = Route.useParams()
   const navigate = useNavigate()
-  const isExiting = useStore(
-    routeTransitionStore,
-    (s) => s.phase === 'exiting',
-  )
+  const isExiting = useStore(routeTransitionStore, (s) => s.phase === 'exiting')
   const experiment = getLabExperiment(slug)
 
   const goBack = () => {
@@ -124,9 +121,7 @@ function LabExperimentPage() {
             <span className="text-ink/25" aria-hidden="true">
               /
             </span>
-            <span className="tabular-nums text-ink/40">
-              {experiment.index}
-            </span>
+            <span className="tabular-nums text-ink/40">{experiment.index}</span>
             <h2 className="font-normal">{experiment.title}</h2>
             <span className="tabular-nums text-ink/40">
               // {experiment.year}

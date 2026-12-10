@@ -121,7 +121,6 @@ export function ElasticTrailsSvg() {
 
   const selectMode = (idx: number) => {
     const m = MODES[idx]
-    if (!m) return
     setModeIdx(idx)
     modeRef.current = m
     vhsAudio.playClick(940 + idx * 65)
@@ -186,7 +185,7 @@ export function ElasticTrailsSvg() {
         captureCanvas.height = 360
         captureCtx = captureCanvas.getContext('2d')
       }
-      if (!captureCtx || !captureCanvas) return
+      if (!captureCtx) return
 
       const styles = getComputedStyle(svg)
       const ink = styles.color || '#ffffff'
@@ -211,7 +210,12 @@ export function ElasticTrailsSvg() {
       captureCtx.fillStyle = ink
       for (let i = 0; i < bars.length; i++) {
         const s = states[i]
-        const dStr = buildFilledRectPath(bars[i], s.offset, s.lagOffset, s.bendY)
+        const dStr = buildFilledRectPath(
+          bars[i],
+          s.offset,
+          s.lagOffset,
+          s.bendY,
+        )
         captureCtx.fill(new Path2D(dStr))
       }
       captureCtx.restore()
@@ -243,7 +247,10 @@ export function ElasticTrailsSvg() {
       if (strumActive && !reducedMotion.matches) {
         strumT += dt
         const interval = 0.065
-        while (strumNextBar < bars.length && strumT >= strumNextBar * interval) {
+        while (
+          strumNextBar < bars.length &&
+          strumT >= strumNextBar * interval
+        ) {
           const idx =
             strumDir > 0 ? strumNextBar : bars.length - 1 - strumNextBar
           const s = states[idx]
@@ -303,7 +310,8 @@ export function ElasticTrailsSvg() {
           )
           s.vel = 0
           if (mode.echoLag > 0) {
-            s.lagOffset += (s.offset - s.lagOffset) * Math.min(1, dt * mode.echoLag)
+            s.lagOffset +=
+              (s.offset - s.lagOffset) * Math.min(1, dt * mode.echoLag)
           } else {
             s.lagOffset = 0
           }
@@ -325,7 +333,8 @@ export function ElasticTrailsSvg() {
             Math.min(maxStretch, s.offset + s.vel * dt),
           )
           if (mode.echoLag > 0) {
-            s.lagOffset += (s.offset - s.lagOffset) * Math.min(1, dt * mode.echoLag)
+            s.lagOffset +=
+              (s.offset - s.lagOffset) * Math.min(1, dt * mode.echoLag)
           } else {
             s.lagOffset = 0
           }

@@ -7,7 +7,7 @@
 - [x] **Harden visit counter & reset D1 count** — hardened in `src/lib/visits.ts` (browser/scanner filtering + daily hashed-IP D1 dedup) and reset remote `kirdes-visits` D1 count to `0`
 - [ ] **Lab experiments** — build remaining experiments for `/lab` slots (3–6+), capture seamless loops with the `DEV` recorder, and migrate media to R2 (`LAB_MEDIA_BASE`)
 - [ ] **Rive animation character** — design & integrate interactive Rive character
-- [ ] **Review code** — full audit of routes, shaders, server functions, accessibility, i18n (`en`/`fr`), and dead code cleanup
+- [x] **Review code** — fixed all 21 `oxlint` errors, formatted with `oxfmt`, verified 65/65 `en`/`fr` i18n key parity, and removed 5 unused components
 - [ ] **Performance** — profile CPU/GPU/memory across desktop & mobile, keep fans quiet, optimize bundle size, video decoding, and initial load
 - [ ] **Mobile & touch UX pass** — test touch drag/inertia on `/lab`, magnet hold, experiment canvas touch input, and HUD spacing on small viewports
 - [x] **SEO, OG images & sitemap** — dynamically generated `/lab/$slug` (`en` + `fr` with `hreflang`) in `src/routes/sitemap[.]xml.ts` from `LAB_EXPERIMENTS`

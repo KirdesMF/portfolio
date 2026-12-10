@@ -11,10 +11,7 @@ import {
   updateAnimatedPosterGlyphs,
 } from '../lib/gpu-text-layer'
 import { LAB_EXPERIMENTS } from '../lib/lab-registry'
-import {
-  EXIT_DURATION_MS,
-  routeTransitionStore,
-} from '../lib/route-transition'
+import { EXIT_DURATION_MS, routeTransitionStore } from '../lib/route-transition'
 import { spaceInvaders } from '../lib/space-invaders'
 import { vhsAudio } from '../lib/vhs-audio'
 import { publishMagnetCharge, readVhsSignal } from '../lib/vhs-signal'
@@ -1632,7 +1629,8 @@ export function GpuBackdrop({
         }
 
         const onLabMediaUpdated = (e: Event) => {
-          const slug = (e as CustomEvent<{ slug?: string }>).detail?.slug
+          const detail = (e as CustomEvent<{ slug?: string } | null>).detail
+          const slug = detail?.slug
           if (!slug || !labMediaInit) return
           const slot = labMediaSlots.find((s) => s.slug === slug)
           const exp = LAB_EXPERIMENTS.find((item) => item.slug === slug)
@@ -1703,7 +1701,10 @@ export function GpuBackdrop({
             bgBindGroup = device.createBindGroup({
               layout: bgPipeline.getBindGroupLayout(0),
               entries: [
-                { binding: 0, resource: { buffer: root.unwrap(uniformBuffer) } },
+                {
+                  binding: 0,
+                  resource: { buffer: root.unwrap(uniformBuffer) },
+                },
                 { binding: 6, resource: gameTexture.createView() },
                 { binding: 7, resource: textSampler },
               ],
@@ -1816,7 +1817,11 @@ export function GpuBackdrop({
 
         // Lab optical glass 3-row scroll, drag inertia & staggered entrance state
         let labActive = showLabGridRef.current ? 1 : 0
-        let labEnter = showLabGridRef.current ? (reducedMotion.matches ? 1 : 0) : 0
+        let labEnter = showLabGridRef.current
+          ? reducedMotion.matches
+            ? 1
+            : 0
+          : 0
         let labScrollPos = 0
         let labScrollTarget = 0
         let labScrollVel = 0
@@ -1940,7 +1945,11 @@ export function GpuBackdrop({
               lastLabVideoUpload = nowMs
               for (const slot of labMediaSlots) {
                 const v = slot.video
-                if (v.readyState >= 2 && v.videoWidth > 0 && v.videoHeight > 0) {
+                if (
+                  v.readyState >= 2 &&
+                  v.videoWidth > 0 &&
+                  v.videoHeight > 0
+                ) {
                   const tileX = (slot.index % 4) * LAB_TILE_W
                   const tileY = Math.floor(slot.index / 4) * LAB_TILE_H
                   const w = Math.min(LAB_TILE_W, v.videoWidth)
@@ -1959,7 +1968,7 @@ export function GpuBackdrop({
             }
           }
 
-          if (!bgBindGroup || !compBindGroup || !bgView) return
+          if (!bgBindGroup) return
           const encoder = device.createCommandEncoder()
           // Pass 1: half-res (0.5x CSS px) procedural smoke + 3D artifact (1/9th fragment cost)
           const bgPass = encoder.beginRenderPass({
@@ -2066,9 +2075,7 @@ export function GpuBackdrop({
                 : ship.fastActive
                   ? 1.55
                   : 1.0
-              targetCloudVel = ship.warping
-                ? 2.5
-                : (1.0 + thrustMod) * speedMod
+              targetCloudVel = ship.warping ? 2.5 : (1.0 + thrustMod) * speedMod
               const playW = Math.min(width, height * 1.45)
               const offsetX = (width - playW) * 0.5
               targetCursorX = (offsetX + ship.x * playW) / Math.max(1, width)
@@ -2295,7 +2302,7 @@ export function GpuBackdrop({
           if (!rafId) drawOnce()
         }
         void document.fonts.ready.then(onFontsLoaded)
-        document.fonts.addEventListener?.('loadingdone', onFontsLoaded)
+        document.fonts.addEventListener('loadingdone', onFontsLoaded)
 
         const refreshState = () => {
           fg = readCssRgb('--foreground')
@@ -2414,7 +2421,7 @@ export function GpuBackdrop({
               if (modId % 3 !== 2) {
                 const expIdx = modId - Math.floor(modId / 3)
                 const exp = LAB_EXPERIMENTS[expIdx]
-                if (exp) return { exp, nx, ny }
+                return { exp, nx, ny }
               }
             }
           }
@@ -2559,7 +2566,10 @@ export function GpuBackdrop({
           }
           if (labDragging && e.pointerId === magnetPointerId) {
             const now = performance.now()
-            const stridePx = Math.max(140, (width < 640 ? 0.282 : 0.324) * height)
+            const stridePx = Math.max(
+              140,
+              (width < 640 ? 0.282 : 0.324) * height,
+            )
             labScrollTarget =
               labDragStartTarget + (e.clientX - labDragStartX) / stridePx
             const stepDt = Math.max(0.004, (now - labDragLastTime) / 1000)
@@ -2888,7 +2898,8 @@ export function GpuBackdrop({
           syncLoop(true)
         }
         const onGameDegauss = (e: Event) => {
-          const detail = (e as CustomEvent<{ x?: number; y?: number }>).detail
+          const detail = (e as CustomEvent<{ x?: number; y?: number } | null>)
+            .detail
           magnetX = typeof detail?.x === 'number' ? detail.x : 0.5
           magnetY = typeof detail?.y === 'number' ? detail.y : 0.85
           degaussPower = 1
@@ -2903,7 +2914,7 @@ export function GpuBackdrop({
         }
         const onGameShake = (e: Event) => {
           const detail = (
-            e as CustomEvent<{ intensity?: number; flash?: number }>
+            e as CustomEvent<{ intensity?: number; flash?: number } | null>
           ).detail
           if (typeof detail?.intensity === 'number') {
             gameShakeEnergy = Math.min(
@@ -2975,7 +2986,7 @@ export function GpuBackdrop({
             time: 0,
           })
           unsubscribeTextDirty()
-          document.fonts.removeEventListener?.('loadingdone', onFontsLoaded)
+          document.fonts.removeEventListener('loadingdone', onFontsLoaded)
           setGpuTextActive(false)
           bgTexture?.destroy()
           gameTexture?.destroy()

@@ -352,9 +352,15 @@ export function DevRecorderTrigger() {
                 aria-live="polite"
                 className="border-t border-foreground/12 pt-2 text-[9px] leading-relaxed text-foreground/65"
               >
-                <div>SAVED {lastResult.videoPath} ({formatKb(lastResult.videoBytes)})</div>
+                <div>
+                  SAVED {lastResult.videoPath} (
+                  {formatKb(lastResult.videoBytes)})
+                </div>
                 {lastResult.posterPath && (
-                  <div>SAVED {lastResult.posterPath} ({formatKb(lastResult.posterBytes)})</div>
+                  <div>
+                    SAVED {lastResult.posterPath} (
+                    {formatKb(lastResult.posterBytes)})
+                  </div>
                 )}
               </div>
             )}

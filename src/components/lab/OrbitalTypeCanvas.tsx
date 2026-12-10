@@ -270,8 +270,7 @@ function rgbDiffers(
   b: [number, number, number],
 ): boolean {
   return (
-    Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) >
-    0.08
+    Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) > 0.08
   )
 }
 
@@ -701,11 +700,17 @@ export function OrbitalTypeCanvas() {
           const maxShiftY = height * 0.24
           controlRef.current.targetCenterOffsetX = Math.max(
             -maxShiftX,
-            Math.min(maxShiftX, pointer.startOffX + (e.clientX - pointer.startX)),
+            Math.min(
+              maxShiftX,
+              pointer.startOffX + (e.clientX - pointer.startX),
+            ),
           )
           controlRef.current.targetCenterOffsetY = Math.max(
             -maxShiftY,
-            Math.min(maxShiftY, pointer.startOffY + (e.clientY - pointer.startY)),
+            Math.min(
+              maxShiftY,
+              pointer.startOffY + (e.clientY - pointer.startY),
+            ),
           )
         }
 
@@ -798,12 +803,7 @@ export function OrbitalTypeCanvas() {
             fgColor: d.vec4f(fg[0], fg[1], fg[2], hasAccent),
             accentColor: d.vec4f(accent[0], accent[1], accent[2], isLight),
             anim: d.vec4f(wavePhase, rotPhase, ctrl.spiralArms, ctrl.waveFreq),
-            style: d.vec4f(
-              ctrl.sharpness,
-              ctrl.altSpin ? 1 : 0,
-              0.03,
-              1.05,
-            ),
+            style: d.vec4f(ctrl.sharpness, ctrl.altSpin ? 1 : 0, 0.03, 1.05),
             center: d.vec4f(
               width * 0.5 + ctrl.centerOffsetX,
               height * 0.5 + ctrl.centerOffsetY,

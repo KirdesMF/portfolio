@@ -290,7 +290,9 @@ export function setGameRouteMode(mode: GameMode) {
   if (mode !== 'off') {
     closeFocusedWidget()
   }
-  desktopStore.setState((s) => (s.gameMode === mode ? s : { ...s, gameMode: mode }))
+  desktopStore.setState((s) =>
+    s.gameMode === mode ? s : { ...s, gameMode: mode },
+  )
   window.dispatchEvent(new CustomEvent('vhs:game-mode'))
 }
 

@@ -132,8 +132,8 @@ interface RegionCaptureSession {
 async function startDomRegionCapture(): Promise<RegionCaptureSession> {
   if (
     typeof navigator === 'undefined' ||
-    !navigator.mediaDevices ||
-    typeof navigator.mediaDevices.getDisplayMedia !== 'function'
+    typeof (navigator.mediaDevices as MediaDevices | undefined)
+      ?.getDisplayMedia !== 'function'
   ) {
     throw new Error('Tab capture is not supported in this browser')
   }
@@ -248,7 +248,7 @@ export async function recordLabPreview(
   ctx.fillRect(0, 0, width, height)
 
   const headFrames: Array<HTMLCanvasElement> = []
-  let posterBlob: Blob | null = null
+  let posterBlob: Blob | null = null as Blob | null
   let posterTaken = false
 
   const { mimeType, ext } = pickRecorderMime()

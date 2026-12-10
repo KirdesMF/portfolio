@@ -23,10 +23,7 @@ export const Route = createFileRoute('/_crt/')({
 
 function Home() {
   const { year } = Route.useLoaderData()
-  const isExiting = useStore(
-    routeTransitionStore,
-    (s) => s.phase === 'exiting',
-  )
+  const isExiting = useStore(routeTransitionStore, (s) => s.phase === 'exiting')
 
   return (
     <div

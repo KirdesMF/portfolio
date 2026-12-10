@@ -110,9 +110,7 @@ export const getVisitCount = createServerFn({ method: 'GET' }).handler(
 
           const isNewIpToday = (hashRes?.meta?.changes ?? 0) > 0
           if (isNewIpToday) {
-            const next = await db
-              .prepare(INCREMENT_SQL)
-              .first<number>('count')
+            const next = await db.prepare(INCREMENT_SQL).first<number>('count')
             return typeof next === 'number' && Number.isFinite(next) ? next : 1
           }
         }

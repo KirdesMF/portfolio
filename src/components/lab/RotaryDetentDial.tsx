@@ -47,7 +47,10 @@ const MODE_PRESETS: ReadonlyArray<ModePreset> = [
     id: 'bpm',
     label: 'TEMPO',
     accent: 'oklch(0.68 0.19 24)',
-    format: (t) => ({ value: Math.round(60 + t * 120).toString(), unit: 'BPM' }),
+    format: (t) => ({
+      value: Math.round(60 + t * 120).toString(),
+      unit: 'BPM',
+    }),
   },
 ]
 
@@ -137,7 +140,10 @@ export function RotaryDetentDial() {
       const dt = Math.min(0.032, Math.max(0.001, (now - lastNow) / 1000))
       lastNow = now
 
-      if (document.hidden || document.documentElement.dataset.vhs === 'paused') {
+      if (
+        document.hidden ||
+        document.documentElement.dataset.vhs === 'paused'
+      ) {
         return
       }
 
@@ -161,7 +167,8 @@ export function RotaryDetentDial() {
           const nearest = Math.round(scaled)
           const diff = scaled - nearest
           // Soft magnetic detent resistance
-          const magnetized = nearest + diff * 0.58 + Math.sin(diff * Math.PI) * 0.12
+          const magnetized =
+            nearest + diff * 0.58 + Math.sin(diff * Math.PI) * 0.12
           target = clamp01(magnetized / steps)
         }
         const springAcc = (target - p.val) * 320 - p.vel * 26
@@ -205,9 +212,7 @@ export function RotaryDetentDial() {
         setSnapPulse(0)
       }
 
-      setDisplayVal((prev) =>
-        Math.abs(prev - p.val) > 0.0004 ? p.val : prev,
-      )
+      setDisplayVal((prev) => (Math.abs(prev - p.val) > 0.0004 ? p.val : prev))
     }
 
     rafId = window.requestAnimationFrame(tick)
@@ -260,11 +265,7 @@ export function RotaryDetentDial() {
     const p = physRef.current
     const steps = stepsRef.current
     const dir = e.deltaY < 0 ? 1 : -1
-    const stepSize = e.shiftKey
-      ? 0.01
-      : steps > 0
-        ? 1 / steps
-        : 0.035
+    const stepSize = e.shiftKey ? 0.01 : steps > 0 ? 1 / steps : 0.035
     const next = clamp01(p.raw + dir * stepSize)
     p.raw = next
     p.vel = dir * 1.4
@@ -403,7 +404,13 @@ export function RotaryDetentDial() {
                 />
                 <stop offset="100%" stopColor="var(--background)" />
               </radialGradient>
-              <filter id="led-glow" x="-30%" y="-30%" width="160%" height="160%">
+              <filter
+                id="led-glow"
+                x="-30%"
+                y="-30%"
+                width="160%"
+                height="160%"
+              >
                 <feGaussianBlur stdDeviation="2.6" result="blur" />
                 <feMerge>
                   <feMergeNode in="blur" />

@@ -90,8 +90,7 @@ export function triggerRouteTransition(
     window.dispatchEvent(new CustomEvent('vhs:theme-wave'))
   }
 
-  const exitMs =
-    intent === 'to-game' ? GAME_EXIT_DURATION_MS : EXIT_DURATION_MS
+  const exitMs = intent === 'to-game' ? GAME_EXIT_DURATION_MS : EXIT_DURATION_MS
 
   exitTimerId = window.setTimeout(() => {
     navigate()

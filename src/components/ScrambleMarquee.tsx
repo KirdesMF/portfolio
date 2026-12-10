@@ -30,11 +30,7 @@ function tokenize(text: string): Array<Token> {
   return parts.map((part) => ({
     text: part,
     kind:
-      part === '·'
-        ? 'asterisk'
-        : /[A-Za-z0-9]/.test(part)
-          ? 'word'
-          : 'other',
+      part === '·' ? 'asterisk' : /[A-Za-z0-9]/.test(part) ? 'word' : 'other',
   }))
 }
 

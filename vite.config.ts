@@ -19,10 +19,7 @@ function labCaptureDevPlugin(): Plugin {
         const url = new URL(req.url ?? '', 'http://localhost')
         const slug = url.searchParams.get('slug') ?? ''
         const ext = url.searchParams.get('ext') ?? ''
-        if (
-          !/^[a-z0-9-]+$/.test(slug) ||
-          !/^(mp4|webm|webp)$/.test(ext)
-        ) {
+        if (!/^[a-z0-9-]+$/.test(slug) || !/^(mp4|webm|webp)$/.test(ext)) {
           res.statusCode = 400
           res.end(JSON.stringify({ error: 'Invalid slug or ext' }))
           return

@@ -1,6 +1,6 @@
 import { useStore } from '@tanstack/react-store'
-import type { ReactNode } from 'react'
 import { routeTransitionStore } from '../../lib/route-transition'
+import type { ReactNode } from 'react'
 
 interface LabStageProps {
   ariaLabel: string
@@ -9,10 +9,7 @@ interface LabStageProps {
 }
 
 export function LabStage({ ariaLabel, children, controls }: LabStageProps) {
-  const isExiting = useStore(
-    routeTransitionStore,
-    (s) => s.phase === 'exiting',
-  )
+  const isExiting = useStore(routeTransitionStore, (s) => s.phase === 'exiting')
 
   return (
     <div

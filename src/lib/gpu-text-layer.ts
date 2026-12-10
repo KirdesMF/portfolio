@@ -183,7 +183,8 @@ function applyFontFromStyle(
   ctx: CanvasRenderingContext2D,
   cs: CSSStyleDeclaration,
 ) {
-  const style = cs.fontStyle && cs.fontStyle !== 'normal' ? `${cs.fontStyle} ` : ''
+  const style =
+    cs.fontStyle && cs.fontStyle !== 'normal' ? `${cs.fontStyle} ` : ''
   const weight = cs.fontWeight || '400'
   const size = cs.fontSize || '10px'
   const family =
@@ -371,8 +372,16 @@ export function renderGpuTextCanvas(
           Math.min(1, (boxAlpha || 0.75) * explicitOpacity),
         )
         ctx.strokeStyle = '#ffffff'
-        ctx.lineWidth = Math.max(1.5, Number.parseFloat(boxCs.borderTopWidth) || 1.5)
-        ctx.strokeRect(r.left + 0.75, r.top + 0.75, r.width - 1.5, r.height - 1.5)
+        ctx.lineWidth = Math.max(
+          1.5,
+          Number.parseFloat(boxCs.borderTopWidth) || 1.5,
+        )
+        ctx.strokeRect(
+          r.left + 0.75,
+          r.top + 0.75,
+          r.width - 1.5,
+          r.height - 1.5,
+        )
         ctx.restore()
       }
 
@@ -417,7 +426,13 @@ export function renderGpuTextCanvas(
         ctx.beginPath()
         if (shape === 'circle') {
           const rad = Math.min(r.width, r.height) * 0.5
-          ctx.arc(r.left + r.width * 0.5, r.top + r.height * 0.5, rad, 0, Math.PI * 2)
+          ctx.arc(
+            r.left + r.width * 0.5,
+            r.top + r.height * 0.5,
+            rad,
+            0,
+            Math.PI * 2,
+          )
         } else {
           const rad = Math.min(r.height * 0.28, 12)
           ctx.roundRect(r.left, r.top, r.width, r.height, rad)
@@ -443,7 +458,9 @@ export function renderGpuTextCanvas(
             ctx.textAlign = 'center'
             ctx.textBaseline = 'middle'
             ctx.fillText(
-              bCs.textTransform === 'uppercase' ? rawText.toUpperCase() : rawText,
+              bCs.textTransform === 'uppercase'
+                ? rawText.toUpperCase()
+                : rawText,
               r.left + r.width * 0.5,
               r.top + r.height * 0.53,
             )
@@ -463,9 +480,7 @@ export function renderGpuTextCanvas(
         if (lineAlpha <= 0.01) continue
 
         const text =
-          lineCs.textTransform === 'uppercase'
-            ? rawText.toUpperCase()
-            : rawText
+          lineCs.textTransform === 'uppercase' ? rawText.toUpperCase() : rawText
 
         ctx.save()
         const rowClip = applyPosterRowTransition(ctx, lineEl, rect)
@@ -709,8 +724,14 @@ function drawPosterGlyph(
     for (let i = -1; i < count; i++) {
       const x = r.left + i * step + travel - step
       const midX = x + 3.2 * scale
-      const distLeft = Math.min(1, Math.max(0, (midX - r.left) / Math.max(1, fadeW)))
-      const distRight = Math.min(1, Math.max(0, (r.right - midX) / Math.max(1, fadeW)))
+      const distLeft = Math.min(
+        1,
+        Math.max(0, (midX - r.left) / Math.max(1, fadeW)),
+      )
+      const distRight = Math.min(
+        1,
+        Math.max(0, (r.right - midX) / Math.max(1, fadeW)),
+      )
       const edgeFade = Math.min(distLeft, distRight)
       if (edgeFade <= 0.01) continue
 

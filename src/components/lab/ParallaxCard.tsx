@@ -33,7 +33,7 @@ const BASE_CAM_Z = 1.72
 const MIN_FIT_ASPECT = 0.92
 
 const MAX_TILT_X = 0.42
-const MAX_TILT_Y = 0.50
+const MAX_TILT_Y = 0.5
 const SPRING_K = 185
 const SPRING_D = 18
 
@@ -348,12 +348,9 @@ export function ParallaxCard() {
   const [depthIdx, setDepthIdx] = useState(1)
   const [exploded, setExploded] = useState(false)
   const [holoEnabled, setHoloEnabled] = useState(true)
-  const [layerMask, setLayerMask] = useState<[boolean, boolean, boolean, boolean]>([
-    true,
-    true,
-    true,
-    true,
-  ])
+  const [layerMask, setLayerMask] = useState<
+    [boolean, boolean, boolean, boolean]
+  >([true, true, true, true])
 
   const controlRef = useRef({
     depthScale: DEPTH_PRESETS[1].scale,
@@ -398,7 +395,7 @@ export function ParallaxCard() {
     let cleanup: (() => void) | null = null
 
     const init = async () => {
-      let bitmaps: ImageBitmap[] = []
+      let bitmaps: Array<ImageBitmap> = []
       try {
         const [tgpuRoot, loadedBitmaps] = await Promise.all([
           tgpu.init(),
@@ -478,7 +475,10 @@ export function ParallaxCard() {
           BASE_CAM_Z,
           BASE_CAM_Z * (MIN_FIT_ASPECT / Math.max(aspect, 0.42)),
         )
-        return Math.max(1.25, Math.min(3.4, fitZ + zoomOffset + explodeAmt * 0.72))
+        return Math.max(
+          1.25,
+          Math.min(3.4, fitZ + zoomOffset + explodeAmt * 0.72),
+        )
       }
 
       const resize = () => {

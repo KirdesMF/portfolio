@@ -250,7 +250,9 @@ function CrtLayout() {
           })
         }}
       />
-      {!isPlay && !exitingToGame && <MousePosition glitching={glitchSlot === 5} />}
+      {!isPlay && !exitingToGame && (
+        <MousePosition glitching={glitchSlot === 5} />
+      )}
       {!isPlay && !exitingToGame && <WidgetDock />}
 
       {/* Persistent top row (slides out smoothly before /play enters) */}
@@ -269,204 +271,207 @@ function CrtLayout() {
             inert={exitingToGame}
             className="animate-vhs-cut-in grid grid-cols-2 items-start gap-x-3 gap-y-2 sm:grid-cols-[1fr_auto_1fr]"
           >
-        <div
-          className={[
-            'relative min-w-0 justify-self-start',
-            glitchSlot === 0 ? 'animate-vhs-glitch' : '',
-          ].join(' ')}
-        >
-          <div className="flex flex-col items-start gap-1.5 text-left sm:gap-3">
-            <HudLine index={0}>
-              <div className="flex items-center gap-2.5">
-                <h1 className="text-3xs font-medium uppercase tracking-widest sm:text-2xs">
-                  <Link
-                    to="/"
-                    onClick={(e) => handleNavClick(e, '/', isHome)}
-                    onMouseEnter={() => setBrandHovered(true)}
-                    onMouseLeave={() => setBrandHovered(false)}
-                    onFocus={() => setBrandHovered(true)}
-                    onBlur={() => setBrandHovered(false)}
-                    className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch inline-flex items-center gap-1.5 transition-opacity hover:opacity-80"
-                  >
-                    <span className="sr-only">Cédric Gourville</span>
-                    <span className="animate-boil inline-flex shrink-0">
-                      <AsteriskIcon className="animate-vhs-step-spin h-2 w-2 text-accent sm:h-2.5 sm:w-2.5" />
-                    </span>
-                    <RedactedScramble
-                      idleText="CÉDRIC GOURVILLE"
-                      hoverText="KIRDES.DEV"
-                      revealed={brandHovered}
-                      className="animate-boil whitespace-nowrap text-ink"
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="inline-flex h-2 w-10 shrink-0 overflow-hidden text-accent/35 [mask-image:linear-gradient(90deg,transparent,black_14%,black_86%,transparent)] sm:h-2.5 sm:w-12"
-                    >
-                      <svg
-                        viewBox="0 0 80 10"
-                        className="animate-vhs-chevrons h-full w-[200%] shrink-0 will-change-transform"
-                        preserveAspectRatio="none"
-                        fill="currentColor"
-                      >
-                        {CHEVRON_SLOTS.map((i) => {
-                          const x = i * 5
-                          return (
-                            <polygon
-                              key={i}
-                              points={`${x},1 ${x + 3.2},1 ${x + 6.4},5 ${x + 3.2},9 ${x},9 ${x + 3.2},5`}
-                            />
-                          )
-                        })}
-                      </svg>
-                    </span>
-                  </Link>
-                </h1>
-                {import.meta.env.DEV && isLab && <DevRecorderTrigger />}
-              </div>
-            </HudLine>
-
-            {isHome && (
-              <nav
-                aria-label="Social"
-                className="animate-boil flex flex-col items-start gap-0.5 text-3xs uppercase tracking-wider sm:gap-1 sm:text-2xs"
-              >
-                {SOCIAL_LINKS.map(({ href, label }, i) => (
-                  <HudLine key={href} index={i + 1} exiting={isExiting} pageOnly>
-                    <a
-                      href={href}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch text-foreground/55 transition-colors hover:text-foreground"
-                    >
-                      <span>{label}</span>
-                      <span
-                        aria-hidden="true"
-                        className="hidden text-foreground/40 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none sm:ml-1 sm:inline"
-                      >
-                        [
-                        <span className="inline-block transition-transform duration-150 group-hover:translate-x-px group-hover:-translate-y-px motion-reduce:transition-none">
-                          ↗
-                        </span>
-                        ]
-                      </span>
-                    </a>
-                  </HudLine>
-                ))}
-                <HudLine
-                  index={SOCIAL_LINKS.length + 1}
-                  exiting={isExiting}
-                  pageOnly
-                >
-                  <CopyEmailButton />
-                </HudLine>
-              </nav>
-            )}
-          </div>
-        </div>
-
-        {/* Top-center on desktop, upright vertical right-aligned stack on mobile */}
-        <nav
-          aria-label="Primary"
-          className="animate-boil col-start-2 row-start-1 flex flex-col items-end justify-self-end gap-0.5 text-3xs uppercase tracking-widest sm:flex-row sm:items-center sm:justify-self-center sm:gap-5 sm:text-2xs"
-        >
-          {navLinks.map(({ to, label }, i) => {
-            const active =
-              (to === '/' && isHome) ||
-              (to === '/lab' && isLab)
-            const exact =
-              (to === '/' && isHome) ||
-              (to === '/lab' && isLabIndex)
-            return (
-              <HudLine key={to} index={i + 1}>
-                <Link
-                  to={to}
-                  onClick={(e) => handleNavClick(e, to, exact)}
-                  aria-current={active ? 'page' : undefined}
-                  className={[
-                    'group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch transition-colors',
-                    active
-                      ? 'text-ink'
-                      : 'text-ink/45 hover:text-ink',
-                  ].join(' ')}
-                >
-                  {active ? (
-                    <span className="inline-flex items-center gap-1">
-                      <span>[</span>
-                      <svg
-                        aria-hidden="true"
-                        viewBox="0 0 16 16"
-                        className="animate-vhs-step-spin h-2 w-2 shrink-0 text-accent"
-                        stroke="currentColor"
-                        strokeWidth="1.9"
-                        strokeLinecap="butt"
-                      >
-                        <line x1="8" y1="1.5" x2="8" y2="14.5" />
-                        <line x1="2.4" y1="4.75" x2="13.6" y2="11.25" />
-                        <line x1="13.6" y1="4.75" x2="2.4" y2="11.25" />
-                      </svg>
-                      <span>{label}</span>
-                      <span>]</span>
-                    </span>
-                  ) : (
-                    <span>{label}</span>
-                  )}
-                </Link>
-              </HudLine>
-            )
-          })}
-        </nav>
-
-        <div className="hidden shrink-0 flex-col items-end gap-2 justify-self-end sm:col-start-3 sm:row-start-1 sm:flex">
-          <div className={glitchSlot === 1 ? 'animate-vhs-glitch' : undefined}>
-            <div className="animate-boil flex flex-col items-end gap-1 text-right">
-              <HudLine index={0} className="hidden sm:block">
-                <div className="flex items-center gap-2 sm:gap-2.5">
-                  <PlayTransportButton />
-                  <SineWaveButton />
-                </div>
-              </HudLine>
-              <HudLine index={1} className="hidden sm:block">
-                <TapeCounter />
-              </HudLine>
-              {isHome && (
-                <HudLine
-                  index={2}
-                  exiting={isExiting}
-                  pageOnly
-                  className="hidden sm:block"
-                >
-                  <ViewportStats />
-                </HudLine>
-              )}
-              <HudLine index={3}>
-                <AudioMeterButton />
-              </HudLine>
-              {isHome && (
-                <HudLine
-                  index={4}
-                  exiting={isExiting}
-                  pageOnly
-                  className="hidden sm:block"
-                >
-                  <ZoomControl />
-                </HudLine>
-              )}
-              <HudLine index={5}>
-                <CursorToggleButton />
-              </HudLine>
-            </div>
-          </div>
-          {isHome && (
-            <HudLine
-              index={6}
-              exiting={isExiting}
-              pageOnly
-              className="hidden sm:block"
+            <div
+              className={[
+                'relative min-w-0 justify-self-start',
+                glitchSlot === 0 ? 'animate-vhs-glitch' : '',
+              ].join(' ')}
             >
-              <WireframeArtifact externalGlitch={glitchSlot === 4} />
-            </HudLine>
-          )}
-        </div>
+              <div className="flex flex-col items-start gap-1.5 text-left sm:gap-3">
+                <HudLine index={0}>
+                  <div className="flex items-center gap-2.5">
+                    <h1 className="text-3xs font-medium uppercase tracking-widest sm:text-2xs">
+                      <Link
+                        to="/"
+                        onClick={(e) => handleNavClick(e, '/', isHome)}
+                        onMouseEnter={() => setBrandHovered(true)}
+                        onMouseLeave={() => setBrandHovered(false)}
+                        onFocus={() => setBrandHovered(true)}
+                        onBlur={() => setBrandHovered(false)}
+                        className="hover:animate-vhs-glitch focus-visible:animate-vhs-glitch inline-flex items-center gap-1.5 transition-opacity hover:opacity-80"
+                      >
+                        <span className="sr-only">Cédric Gourville</span>
+                        <span className="animate-boil inline-flex shrink-0">
+                          <AsteriskIcon className="animate-vhs-step-spin h-2 w-2 text-accent sm:h-2.5 sm:w-2.5" />
+                        </span>
+                        <RedactedScramble
+                          idleText="CÉDRIC GOURVILLE"
+                          hoverText="KIRDES.DEV"
+                          revealed={brandHovered}
+                          className="animate-boil whitespace-nowrap text-ink"
+                        />
+                        <span
+                          aria-hidden="true"
+                          className="inline-flex h-2 w-10 shrink-0 overflow-hidden text-accent/35 [mask-image:linear-gradient(90deg,transparent,black_14%,black_86%,transparent)] sm:h-2.5 sm:w-12"
+                        >
+                          <svg
+                            viewBox="0 0 80 10"
+                            className="animate-vhs-chevrons h-full w-[200%] shrink-0 will-change-transform"
+                            preserveAspectRatio="none"
+                            fill="currentColor"
+                          >
+                            {CHEVRON_SLOTS.map((i) => {
+                              const x = i * 5
+                              return (
+                                <polygon
+                                  key={i}
+                                  points={`${x},1 ${x + 3.2},1 ${x + 6.4},5 ${x + 3.2},9 ${x},9 ${x + 3.2},5`}
+                                />
+                              )
+                            })}
+                          </svg>
+                        </span>
+                      </Link>
+                    </h1>
+                    {import.meta.env.DEV && isLab && <DevRecorderTrigger />}
+                  </div>
+                </HudLine>
+
+                {isHome && (
+                  <nav
+                    aria-label="Social"
+                    className="animate-boil flex flex-col items-start gap-0.5 text-3xs uppercase tracking-wider sm:gap-1 sm:text-2xs"
+                  >
+                    {SOCIAL_LINKS.map(({ href, label }, i) => (
+                      <HudLine
+                        key={href}
+                        index={i + 1}
+                        exiting={isExiting}
+                        pageOnly
+                      >
+                        <a
+                          href={href}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch text-foreground/55 transition-colors hover:text-foreground"
+                        >
+                          <span>{label}</span>
+                          <span
+                            aria-hidden="true"
+                            className="hidden text-foreground/40 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none sm:ml-1 sm:inline"
+                          >
+                            [
+                            <span className="inline-block transition-transform duration-150 group-hover:translate-x-px group-hover:-translate-y-px motion-reduce:transition-none">
+                              ↗
+                            </span>
+                            ]
+                          </span>
+                        </a>
+                      </HudLine>
+                    ))}
+                    <HudLine
+                      index={SOCIAL_LINKS.length + 1}
+                      exiting={isExiting}
+                      pageOnly
+                    >
+                      <CopyEmailButton />
+                    </HudLine>
+                  </nav>
+                )}
+              </div>
+            </div>
+
+            {/* Top-center on desktop, upright vertical right-aligned stack on mobile */}
+            <nav
+              aria-label="Primary"
+              className="animate-boil col-start-2 row-start-1 flex flex-col items-end justify-self-end gap-0.5 text-3xs uppercase tracking-widest sm:flex-row sm:items-center sm:justify-self-center sm:gap-5 sm:text-2xs"
+            >
+              {navLinks.map(({ to, label }, i) => {
+                const active =
+                  (to === '/' && isHome) || (to === '/lab' && isLab)
+                const exact =
+                  (to === '/' && isHome) || (to === '/lab' && isLabIndex)
+                return (
+                  <HudLine key={to} index={i + 1}>
+                    <Link
+                      to={to}
+                      onClick={(e) => handleNavClick(e, to, exact)}
+                      aria-current={active ? 'page' : undefined}
+                      className={[
+                        'group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch transition-colors',
+                        active ? 'text-ink' : 'text-ink/45 hover:text-ink',
+                      ].join(' ')}
+                    >
+                      {active ? (
+                        <span className="inline-flex items-center gap-1">
+                          <span>[</span>
+                          <svg
+                            aria-hidden="true"
+                            viewBox="0 0 16 16"
+                            className="animate-vhs-step-spin h-2 w-2 shrink-0 text-accent"
+                            stroke="currentColor"
+                            strokeWidth="1.9"
+                            strokeLinecap="butt"
+                          >
+                            <line x1="8" y1="1.5" x2="8" y2="14.5" />
+                            <line x1="2.4" y1="4.75" x2="13.6" y2="11.25" />
+                            <line x1="13.6" y1="4.75" x2="2.4" y2="11.25" />
+                          </svg>
+                          <span>{label}</span>
+                          <span>]</span>
+                        </span>
+                      ) : (
+                        <span>{label}</span>
+                      )}
+                    </Link>
+                  </HudLine>
+                )
+              })}
+            </nav>
+
+            <div className="hidden shrink-0 flex-col items-end gap-2 justify-self-end sm:col-start-3 sm:row-start-1 sm:flex">
+              <div
+                className={glitchSlot === 1 ? 'animate-vhs-glitch' : undefined}
+              >
+                <div className="animate-boil flex flex-col items-end gap-1 text-right">
+                  <HudLine index={0} className="hidden sm:block">
+                    <div className="flex items-center gap-2 sm:gap-2.5">
+                      <PlayTransportButton />
+                      <SineWaveButton />
+                    </div>
+                  </HudLine>
+                  <HudLine index={1} className="hidden sm:block">
+                    <TapeCounter />
+                  </HudLine>
+                  {isHome && (
+                    <HudLine
+                      index={2}
+                      exiting={isExiting}
+                      pageOnly
+                      className="hidden sm:block"
+                    >
+                      <ViewportStats />
+                    </HudLine>
+                  )}
+                  <HudLine index={3}>
+                    <AudioMeterButton />
+                  </HudLine>
+                  {isHome && (
+                    <HudLine
+                      index={4}
+                      exiting={isExiting}
+                      pageOnly
+                      className="hidden sm:block"
+                    >
+                      <ZoomControl />
+                    </HudLine>
+                  )}
+                  <HudLine index={5}>
+                    <CursorToggleButton />
+                  </HudLine>
+                </div>
+              </div>
+              {isHome && (
+                <HudLine
+                  index={6}
+                  exiting={isExiting}
+                  pageOnly
+                  className="hidden sm:block"
+                >
+                  <WireframeArtifact externalGlitch={glitchSlot === 4} />
+                </HudLine>
+              )}
+            </div>
           </header>
         </div>
       )}
@@ -501,138 +506,139 @@ function CrtLayout() {
             inert={exitingToGame}
             className="flex items-end justify-between gap-3 sm:gap-6"
           >
-        <div
-          className={[
-            'min-w-0',
-            glitchSlot === 2 ? 'animate-vhs-glitch' : '',
-          ].join(' ')}
-        >
-          <div className="flex flex-col items-start gap-0.5 sm:gap-1">
-            <div className="animate-boil flex flex-col items-start gap-0.5 sm:gap-1">
-              <HudLine index={0} className="sm:hidden">
-                <AudioMeterButton />
-              </HudLine>
-              {isHome && (
-                <HudLine index={0} exiting={isExiting} pageOnly>
-                  <MagnetChargeHint />
-                </HudLine>
-              )}
-              <div className="mt-0.5 flex flex-col items-start gap-0.5 sm:mt-1 sm:gap-1">
-                <HudLine index={1}>
-                  <LocaleToggle />
-                </HudLine>
-                <HudLine index={2}>
-                  <ThemeToggle />
-                </HudLine>
-                <HudLine index={3}>
-                  <PaletteToggle />
-                </HudLine>
-                <HudLine index={4}>
-                  <RasterToggle />
-                </HudLine>
-              </div>
-            </div>
-            <HudLine index={5}>
-              <span
-                aria-hidden="true"
-                className="mt-1 inline-flex h-2 w-16 shrink-0 overflow-hidden text-foreground/35 [mask-image:linear-gradient(90deg,transparent,black_12%,black_88%,transparent)] sm:mt-1.5 sm:h-2.5 sm:w-20"
-              >
-                <svg
-                  viewBox="0 0 80 10"
-                  className="animate-vhs-chevrons h-full w-[200%] shrink-0 will-change-transform"
-                  preserveAspectRatio="none"
-                  fill="currentColor"
-                >
-                  {CHEVRON_SLOTS.map((i) => {
-                    const x = i * 5
-                    return (
-                      <polygon
-                        key={i}
-                        points={`${x + 2.6},1 ${x + 5.6},1 ${x + 3},9 ${x},9`}
-                      />
-                    )
-                  })}
-                </svg>
-              </span>
-            </HudLine>
-          </div>
-        </div>
-
-        <div
-          className={[
-            'flex shrink-0 flex-col items-end gap-1.5 sm:gap-2',
-            glitchSlot === 3 ? 'animate-vhs-glitch' : '',
-          ].join(' ')}
-        >
-          {isHome && homeData && (
-            <div className="flex flex-col items-end gap-1.5 sm:gap-2">
-              <HudLine index={0} exiting={isExiting} pageOnly>
-                <LabMarqueeGallery />
-              </HudLine>
-              <HudLine index={1} exiting={isExiting} pageOnly>
-                <ScrambleMarquee
-                  text={m.availability_marquee()}
-                  ariaLabel={m.availability_marquee()}
-                  className="w-32 text-3xs uppercase tracking-wider text-ink sm:w-44 sm:text-2xs"
-                />
-              </HudLine>
-              <div className="animate-boil flex flex-col items-end gap-0.5 text-right text-3xs uppercase tracking-wider sm:gap-1 sm:text-2xs">
-                <HudLine index={2} exiting={isExiting} pageOnly>
-                  <span className="block whitespace-nowrap tabular-nums text-foreground/85">
-                    {getConditionLabel(homeData.weather?.condition ?? null)} ·{' '}
-                    {homeData.weather
-                      ? `${homeData.weather.temperature}°C`
-                      : '--°C'}
-                  </span>
-                </HudLine>
-                <HudLine index={3} exiting={isExiting} pageOnly>
-                  <LiveClock />
-                </HudLine>
-                <HudLine
-                  index={4}
-                  exiting={isExiting}
-                  pageOnly
-                  className="hidden sm:block"
-                >
-                  <span className="block whitespace-nowrap tabular-nums text-foreground/45">
-                    {TIMEZONE_LABEL}
-                  </span>
-                </HudLine>
-                <HudLine index={5} exiting={isExiting} pageOnly>
+            <div
+              className={[
+                'min-w-0',
+                glitchSlot === 2 ? 'animate-vhs-glitch' : '',
+              ].join(' ')}
+            >
+              <div className="flex flex-col items-start gap-0.5 sm:gap-1">
+                <div className="animate-boil flex flex-col items-start gap-0.5 sm:gap-1">
+                  <HudLine index={0} className="sm:hidden">
+                    <AudioMeterButton />
+                  </HudLine>
+                  {isHome && (
+                    <HudLine index={0} exiting={isExiting} pageOnly>
+                      <MagnetChargeHint />
+                    </HudLine>
+                  )}
+                  <div className="mt-0.5 flex flex-col items-start gap-0.5 sm:mt-1 sm:gap-1">
+                    <HudLine index={1}>
+                      <LocaleToggle />
+                    </HudLine>
+                    <HudLine index={2}>
+                      <ThemeToggle />
+                    </HudLine>
+                    <HudLine index={3}>
+                      <PaletteToggle />
+                    </HudLine>
+                    <HudLine index={4}>
+                      <RasterToggle />
+                    </HudLine>
+                  </div>
+                </div>
+                <HudLine index={5}>
                   <span
-                    aria-label={`${m.hud_visits()}: ${homeData.visits}`}
-                    className="block whitespace-nowrap tabular-nums text-foreground/45"
+                    aria-hidden="true"
+                    className="mt-1 inline-flex h-2 w-16 shrink-0 overflow-hidden text-foreground/35 [mask-image:linear-gradient(90deg,transparent,black_12%,black_88%,transparent)] sm:mt-1.5 sm:h-2.5 sm:w-20"
                   >
-                    <span className="mr-1.5 text-foreground/30">
-                      {m.hud_visits()}
-                    </span>
-                    {String(homeData.visits).padStart(5, '0')}
+                    <svg
+                      viewBox="0 0 80 10"
+                      className="animate-vhs-chevrons h-full w-[200%] shrink-0 will-change-transform"
+                      preserveAspectRatio="none"
+                      fill="currentColor"
+                    >
+                      {CHEVRON_SLOTS.map((i) => {
+                        const x = i * 5
+                        return (
+                          <polygon
+                            key={i}
+                            points={`${x + 2.6},1 ${x + 5.6},1 ${x + 3},9 ${x},9`}
+                          />
+                        )
+                      })}
+                    </svg>
                   </span>
-                </HudLine>
-                <HudLine index={6} exiting={isExiting} pageOnly>
-                  <a
-                    href="/llms.txt"
-                    className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch whitespace-nowrap text-foreground/45 transition-colors hover:text-foreground"
-                  >
-                    LLMS.TXT
-                  </a>
-                </HudLine>
-                <HudLine index={7} exiting={isExiting} pageOnly>
-                  <Link
-                    to="/play"
-                    onClick={(e) => handleNavClick(e, '/play', isPlay)}
-                    className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch inline-flex items-center gap-1.5 whitespace-nowrap uppercase transition-opacity hover:opacity-100"
-                  >
-                    <AsteriskIcon shine className="h-2.5 w-2.5 shrink-0" />
-                    <span className="animate-play-shine font-medium">
-                      GALAGAXX
-                    </span>
-                  </Link>
                 </HudLine>
               </div>
             </div>
-          )}
-        </div>
+
+            <div
+              className={[
+                'flex shrink-0 flex-col items-end gap-1.5 sm:gap-2',
+                glitchSlot === 3 ? 'animate-vhs-glitch' : '',
+              ].join(' ')}
+            >
+              {isHome && homeData && (
+                <div className="flex flex-col items-end gap-1.5 sm:gap-2">
+                  <HudLine index={0} exiting={isExiting} pageOnly>
+                    <LabMarqueeGallery />
+                  </HudLine>
+                  <HudLine index={1} exiting={isExiting} pageOnly>
+                    <ScrambleMarquee
+                      text={m.availability_marquee()}
+                      ariaLabel={m.availability_marquee()}
+                      className="w-32 text-3xs uppercase tracking-wider text-ink sm:w-44 sm:text-2xs"
+                    />
+                  </HudLine>
+                  <div className="animate-boil flex flex-col items-end gap-0.5 text-right text-3xs uppercase tracking-wider sm:gap-1 sm:text-2xs">
+                    <HudLine index={2} exiting={isExiting} pageOnly>
+                      <span className="block whitespace-nowrap tabular-nums text-foreground/85">
+                        {getConditionLabel(homeData.weather?.condition ?? null)}{' '}
+                        ·{' '}
+                        {homeData.weather
+                          ? `${homeData.weather.temperature}°C`
+                          : '--°C'}
+                      </span>
+                    </HudLine>
+                    <HudLine index={3} exiting={isExiting} pageOnly>
+                      <LiveClock />
+                    </HudLine>
+                    <HudLine
+                      index={4}
+                      exiting={isExiting}
+                      pageOnly
+                      className="hidden sm:block"
+                    >
+                      <span className="block whitespace-nowrap tabular-nums text-foreground/45">
+                        {TIMEZONE_LABEL}
+                      </span>
+                    </HudLine>
+                    <HudLine index={5} exiting={isExiting} pageOnly>
+                      <span
+                        aria-label={`${m.hud_visits()}: ${homeData.visits}`}
+                        className="block whitespace-nowrap tabular-nums text-foreground/45"
+                      >
+                        <span className="mr-1.5 text-foreground/30">
+                          {m.hud_visits()}
+                        </span>
+                        {String(homeData.visits).padStart(5, '0')}
+                      </span>
+                    </HudLine>
+                    <HudLine index={6} exiting={isExiting} pageOnly>
+                      <a
+                        href="/llms.txt"
+                        className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch whitespace-nowrap text-foreground/45 transition-colors hover:text-foreground"
+                      >
+                        LLMS.TXT
+                      </a>
+                    </HudLine>
+                    <HudLine index={7} exiting={isExiting} pageOnly>
+                      <Link
+                        to="/play"
+                        onClick={(e) => handleNavClick(e, '/play', isPlay)}
+                        className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch inline-flex items-center gap-1.5 whitespace-nowrap uppercase transition-opacity hover:opacity-100"
+                      >
+                        <AsteriskIcon shine className="h-2.5 w-2.5 shrink-0" />
+                        <span className="animate-play-shine font-medium">
+                          GALAGAXX
+                        </span>
+                      </Link>
+                    </HudLine>
+                  </div>
+                </div>
+              )}
+            </div>
           </footer>
         </div>
       )}
