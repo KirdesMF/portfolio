@@ -13,4 +13,4 @@
 - [x] **SEO, OG images & sitemap** — dynamically generated `/lab/$slug` (`en` + `fr` with `hreflang`) in `src/routes/sitemap[.]xml.ts` from `LAB_EXPERIMENTS`
 - [ ] **Overall animation polish** — refine route transitions and micro-interactions across pages
 - [x] **Security headers & CSP** — configured `Content-Security-Policy`, `Referrer-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, and `Permissions-Policy` in `src/server.ts`
-- [ ] **Analytics & error monitoring** — lightweight privacy-friendly analytics (e.g. Cloudflare Web Analytics) and Workers error logs/alerts
+- [x] **Analytics & error monitoring** — enabled Workers Observability in `wrangler.jsonc` and whitelisted Cloudflare Web Analytics (`cloudflareinsights.com`) in CSP (`src/server.ts`)
