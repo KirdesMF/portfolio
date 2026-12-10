@@ -87,7 +87,12 @@ const GRAPHIC_FRAMES: ReadonlyArray<GraphicFrame> = [
     id: 'asterisk',
     inverted: true,
     render: () => (
-      <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden="true">
+      <svg
+        viewBox="0 0 100 100"
+        shapeRendering="crispEdges"
+        className="h-full w-full"
+        aria-hidden="true"
+      >
         <g transform="translate(50 50)" fill="currentColor">
           <rect x="-8" y="-38" width="16" height="76" />
           <rect x="-8" y="-38" width="16" height="76" transform="rotate(60)" />
@@ -99,7 +104,12 @@ const GRAPHIC_FRAMES: ReadonlyArray<GraphicFrame> = [
   {
     id: 'diagbars',
     render: () => (
-      <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden="true">
+      <svg
+        viewBox="0 0 100 100"
+        shapeRendering="crispEdges"
+        className="h-full w-full"
+        aria-hidden="true"
+      >
         <g stroke="currentColor" strokeWidth="10">
           <line x1="-10" y1="30" x2="30" y2="-10" />
           <line x1="-10" y1="60" x2="60" y2="-10" />
@@ -114,7 +124,12 @@ const GRAPHIC_FRAMES: ReadonlyArray<GraphicFrame> = [
   {
     id: 'crosshair',
     render: () => (
-      <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden="true">
+      <svg
+        viewBox="0 0 100 100"
+        shapeRendering="crispEdges"
+        className="h-full w-full"
+        aria-hidden="true"
+      >
         <circle
           cx="50"
           cy="50"
@@ -147,7 +162,12 @@ const GRAPHIC_FRAMES: ReadonlyArray<GraphicFrame> = [
     id: 'checker',
     inverted: true,
     render: () => (
-      <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden="true">
+      <svg
+        viewBox="0 0 100 100"
+        shapeRendering="crispEdges"
+        className="h-full w-full"
+        aria-hidden="true"
+      >
         <g fill="currentColor">
           {[0, 1, 2, 3].map((r) =>
             [0, 1, 2, 3].map((c) =>
@@ -169,7 +189,12 @@ const GRAPHIC_FRAMES: ReadonlyArray<GraphicFrame> = [
   {
     id: 'bauhaus-arc',
     render: () => (
-      <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden="true">
+      <svg
+        viewBox="0 0 100 100"
+        shapeRendering="crispEdges"
+        className="h-full w-full"
+        aria-hidden="true"
+      >
         <path d="M 10 85 A 40 40 0 0 1 90 85 Z" fill="currentColor" />
         <circle cx="50" cy="26" r="11" fill="currentColor" />
       </svg>
@@ -179,7 +204,12 @@ const GRAPHIC_FRAMES: ReadonlyArray<GraphicFrame> = [
     id: 'bars-wave',
     inverted: true,
     render: () => (
-      <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden="true">
+      <svg
+        viewBox="0 0 100 100"
+        shapeRendering="crispEdges"
+        className="h-full w-full"
+        aria-hidden="true"
+      >
         <g fill="currentColor">
           <rect x="12" y="34" width="10" height="32" />
           <rect x="28" y="18" width="10" height="64" />
@@ -193,7 +223,12 @@ const GRAPHIC_FRAMES: ReadonlyArray<GraphicFrame> = [
   {
     id: 'diamond',
     render: () => (
-      <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden="true">
+      <svg
+        viewBox="0 0 100 100"
+        shapeRendering="crispEdges"
+        className="h-full w-full"
+        aria-hidden="true"
+      >
         <polygon
           points="50,10 90,50 50,90 10,50"
           fill="none"
@@ -207,7 +242,12 @@ const GRAPHIC_FRAMES: ReadonlyArray<GraphicFrame> = [
   {
     id: 'dots',
     render: () => (
-      <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden="true">
+      <svg
+        viewBox="0 0 100 100"
+        shapeRendering="crispEdges"
+        className="h-full w-full"
+        aria-hidden="true"
+      >
         <g fill="currentColor">
           {[20, 40, 60, 80].map((y) =>
             [20, 40, 60, 80].map((x) => (
@@ -222,7 +262,12 @@ const GRAPHIC_FRAMES: ReadonlyArray<GraphicFrame> = [
     id: 'swiss-plus',
     inverted: true,
     render: () => (
-      <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden="true">
+      <svg
+        viewBox="0 0 100 100"
+        shapeRendering="crispEdges"
+        className="h-full w-full"
+        aria-hidden="true"
+      >
         <rect x="38" y="14" width="24" height="72" fill="currentColor" />
         <rect x="14" y="38" width="72" height="24" fill="currentColor" />
       </svg>
@@ -231,7 +276,12 @@ const GRAPHIC_FRAMES: ReadonlyArray<GraphicFrame> = [
   {
     id: 'scanlines',
     render: () => (
-      <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden="true">
+      <svg
+        viewBox="0 0 100 100"
+        shapeRendering="crispEdges"
+        className="h-full w-full"
+        aria-hidden="true"
+      >
         <g fill="currentColor">
           <rect x="10" y="14" width="80" height="8" />
           <rect x="10" y="30" width="80" height="8" />
@@ -246,7 +296,12 @@ const GRAPHIC_FRAMES: ReadonlyArray<GraphicFrame> = [
     id: 'brackets',
     inverted: true,
     render: () => (
-      <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden="true">
+      <svg
+        viewBox="0 0 100 100"
+        shapeRendering="crispEdges"
+        className="h-full w-full"
+        aria-hidden="true"
+      >
         <path
           d="M 32 16 H 16 V 84 H 32 M 68 16 H 84 V 84 H 68"
           fill="none"
@@ -260,7 +315,12 @@ const GRAPHIC_FRAMES: ReadonlyArray<GraphicFrame> = [
   {
     id: 'glyph-krd',
     render: () => (
-      <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden="true">
+      <svg
+        viewBox="0 0 100 100"
+        shapeRendering="crispEdges"
+        className="h-full w-full"
+        aria-hidden="true"
+      >
         <text
           x="50"
           y="64"
@@ -302,8 +362,8 @@ const COL_SEQUENCES: readonly [
   [4, 14, 9, 1, 12, 6, 3, 13, 11, 0, 7, 2],
 ]
 
-// Distinct head.png rotation frames (out of 8): 3/4 left, straight front, 3/4 right
-const HEAD_FRAME_INDICES = [1, 0, 7] as const
+// Distinct head.png rotation frames (out of 8): full side, semi side (3/4), facing front
+const HEAD_FRAME_INDICES = [2, 1, 0] as const
 
 function HeadRotationFrame({
   frameIdx,
@@ -330,7 +390,7 @@ function HeadRotationFrame({
     <div className="flex h-full w-full items-center justify-center bg-background p-1">
       {maskUrl && (
         <div
-          style={maskStyle}
+          style={{ ...maskStyle, imageRendering: 'pixelated' }}
           className="pointer-events-none h-full w-full bg-foreground"
         />
       )}
@@ -453,6 +513,10 @@ export function IntroSequence({
           return (
             <div
               key={col}
+              style={{
+                boxShadow:
+                  'inset 0 0 6px color-mix(in oklch, var(--foreground) 14%, transparent)',
+              }}
               className={[
                 'relative h-11 w-11 shrink-0 overflow-hidden border sm:h-12 sm:w-12',
                 locked
@@ -462,6 +526,7 @@ export function IntroSequence({
                     : 'border-foreground/35 bg-background text-foreground',
               ].join(' ')}
             >
+              {/* Separate wrappers so animate-vhs-glitch and animate-boil never collide */}
               <div
                 className={
                   isGlitching
@@ -469,15 +534,34 @@ export function IntroSequence({
                     : 'h-full w-full'
                 }
               >
-                {locked ? (
-                  <HeadRotationFrame
-                    frameIdx={HEAD_FRAME_INDICES[col]}
-                    maskUrl={maskUrl}
-                  />
-                ) : (
-                  frame.render()
-                )}
+                <div
+                  className="animate-boil h-full w-full"
+                  style={{
+                    filter: isGlitching
+                      ? 'drop-shadow(1.5px 0 0 oklch(0.82 0.16 205 / 0.65)) drop-shadow(-1.5px 0 0 oklch(0.68 0.22 355 / 0.6)) contrast(1.18)'
+                      : 'drop-shadow(0.9px 0 0 oklch(0.82 0.16 205 / 0.36)) drop-shadow(-0.9px 0 0 oklch(0.68 0.22 355 / 0.32)) contrast(1.08)',
+                  }}
+                >
+                  {locked ? (
+                    <HeadRotationFrame
+                      frameIdx={HEAD_FRAME_INDICES[col]}
+                      maskUrl={maskUrl}
+                    />
+                  ) : (
+                    frame.render()
+                  )}
+                </div>
               </div>
+
+              {/* Micro-CRT phosphor scanline grille strictly inside each square */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  backgroundImage:
+                    'repeating-linear-gradient(0deg, color-mix(in oklch, var(--background) 28%, transparent) 0 1px, transparent 1px 2.5px)',
+                }}
+              />
             </div>
           )
         })}

@@ -74,6 +74,36 @@ function Home() {
                     'repeating-linear-gradient(-45deg, currentColor 0 5px, transparent 5px 10px)',
                 }}
               />
+              <div
+                aria-hidden="true"
+                data-gpu-glyph="asterisk"
+                className="h-7 w-7 shrink-0 text-foreground sm:h-8 sm:w-8"
+              >
+                <svg
+                  viewBox="0 0 100 100"
+                  className="h-full w-full animate-[spin_5.4s_steps(12,end)_infinite] motion-reduce:animate-none"
+                >
+                  <g transform="translate(50 50)" fill="currentColor">
+                    <rect x="-11" y="-42" width="22" height="84" rx="2" />
+                    <rect
+                      x="-11"
+                      y="-42"
+                      width="22"
+                      height="84"
+                      rx="2"
+                      transform="rotate(60)"
+                    />
+                    <rect
+                      x="-11"
+                      y="-42"
+                      width="22"
+                      height="84"
+                      rx="2"
+                      transform="rotate(120)"
+                    />
+                  </g>
+                </svg>
+              </div>
             </div>
 
             <div

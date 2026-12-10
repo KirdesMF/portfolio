@@ -652,7 +652,7 @@ function drawPosterGlyph(
   if (kind === 'asterisk') {
     const rad = Math.min(w, h) * 0.44
     const stepAngle = Math.floor(simTime * 2.2) * (Math.PI / 6)
-    drawAsterisk(ctx, cx, cy, rad, Math.max(2, rad * 0.19), stepAngle)
+    drawAsterisk(ctx, cx, cy, rad, Math.max(2.6, rad * 0.28), stepAngle)
   } else if (kind === 'arrow') {
     const lineW = Math.max(2, h * 0.09)
     const headLen = Math.min(w * 0.24, h * 0.34)
