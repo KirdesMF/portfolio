@@ -2141,11 +2141,18 @@ export function GpuBackdrop({
           if (foldEnergy < 0.002) foldEnergy = 0
           tiltEnergy += (tiltTarget - tiltEnergy) * Math.min(1, dt * 4.5)
           if (tiltEnergy < 0.002) tiltEnergy = 0
-          const zoomRate = introZooming ? 2.2 : 7
-          zoom += (targetZoom - zoom) * Math.min(1, dt * zoomRate)
-          if (Math.abs(targetZoom - zoom) < 0.002) {
-            zoom = targetZoom
-            introZooming = false
+          if (document.documentElement.dataset.introActive === 'true') {
+            if (!reducedMotion.matches && !paused) {
+              introZooming = true
+              zoom = Math.min(0.4, targetZoom * 0.6)
+            }
+          } else {
+            const zoomRate = introZooming ? 2.2 : 7
+            zoom += (targetZoom - zoom) * Math.min(1, dt * zoomRate)
+            if (Math.abs(targetZoom - zoom) < 0.002) {
+              zoom = targetZoom
+              introZooming = false
+            }
           }
           wakeStrength = Math.max(0, wakeStrength - dt * 2.1)
           if (glitchStrength > 0) {
@@ -2926,6 +2933,13 @@ export function GpuBackdrop({
             gameFlash = Math.min(1, Math.max(gameFlash, detail.flash))
           }
         }
+        const onIntroDone = () => {
+          if (!reducedMotion.matches && !paused) {
+            introZooming = true
+            zoom = Math.min(0.4, targetZoom * 0.6)
+          }
+        }
+        window.addEventListener('vhs:intro-done', onIntroDone)
         window.addEventListener('vhs:burst', onBurst)
         window.addEventListener('vhs:theme-wave', onThemeWave)
         window.addEventListener('vhs:signal', onSignal)
@@ -2947,6 +2961,7 @@ export function GpuBackdrop({
             slot.video.src = ''
           }
           labMediaSlots = []
+          window.removeEventListener('vhs:intro-done', onIntroDone)
           window.removeEventListener('vhs:burst', onBurst)
           window.removeEventListener('vhs:theme-wave', onThemeWave)
           window.removeEventListener('vhs:signal', onSignal)

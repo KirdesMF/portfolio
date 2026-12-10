@@ -1,8 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
-import headSpriteUrl from '../assets/head.png'
+import headAfroUrl from '../assets/head-afro.png'
+import headTiedAfroUrl from '../assets/head-tied-afro.png'
+import headCornrowsUrl from '../assets/head.png'
 import type { CSSProperties } from 'react'
 
+export type HeadSpriteVariant = 'cornrows' | 'afro' | 'tied-afro'
+
+const SPRITE_URLS: Record<HeadSpriteVariant, string> = {
+  cornrows: headCornrowsUrl,
+  afro: headAfroUrl,
+  'tied-afro': headTiedAfroUrl,
+}
+
 interface HeadSpriteProps {
+  variant?: HeadSpriteVariant
   size?: number
   frames?: number
   durationSeconds?: number
@@ -11,17 +22,22 @@ interface HeadSpriteProps {
   className?: string
 }
 
-// Convert black-ink sprite sheet into a pure alpha mask once so CSS mask-image
+// Convert black-ink sprite sheet into a pure alpha mask once per variant so CSS mask-image
 // + background-color: var(--foreground) works reliably in Safari (which fails
 // to resolve oklch()/light-dark() CSS vars inside SVG <feFlood>).
-let cachedMaskUrl: string | null = null
-let pendingMaskPromise: Promise<string> | null = null
+const cachedMaskUrls = new Map<HeadSpriteVariant, string>()
+const pendingMaskPromises = new Map<HeadSpriteVariant, Promise<string>>()
 
-function getHeadMaskUrl(): Promise<string> {
-  if (cachedMaskUrl) return Promise.resolve(cachedMaskUrl)
-  if (pendingMaskPromise) return pendingMaskPromise
+export function getHeadMaskUrl(
+  variant: HeadSpriteVariant = 'cornrows',
+): Promise<string> {
+  const cached = cachedMaskUrls.get(variant)
+  if (cached) return Promise.resolve(cached)
+  const pending = pendingMaskPromises.get(variant)
+  if (pending) return pending
 
-  pendingMaskPromise = new Promise((resolve) => {
+  const spriteUrl = SPRITE_URLS[variant]
+  const promise = new Promise<string>((resolve) => {
     const img = new Image()
     img.decoding = 'async'
     img.onload = () => {
@@ -31,7 +47,7 @@ function getHeadMaskUrl(): Promise<string> {
         canvas.height = img.naturalHeight
         const ctx = canvas.getContext('2d')
         if (!ctx) {
-          resolve(headSpriteUrl)
+          resolve(spriteUrl)
           return
         }
         ctx.drawImage(img, 0, 0)
@@ -46,20 +62,23 @@ function getHeadMaskUrl(): Promise<string> {
           data[i + 3] = inkAlpha
         }
         ctx.putImageData(imageData, 0, 0)
-        cachedMaskUrl = canvas.toDataURL('image/png')
-        resolve(cachedMaskUrl)
+        const mask = canvas.toDataURL('image/png')
+        cachedMaskUrls.set(variant, mask)
+        resolve(mask)
       } catch {
-        resolve(headSpriteUrl)
+        resolve(spriteUrl)
       }
     }
-    img.onerror = () => resolve(headSpriteUrl)
-    img.src = headSpriteUrl
+    img.onerror = () => resolve(spriteUrl)
+    img.src = spriteUrl
   })
 
-  return pendingMaskPromise
+  pendingMaskPromises.set(variant, promise)
+  return promise
 }
 
 export function HeadSprite({
+  variant = 'cornrows',
   size,
   frames = 8,
   durationSeconds = 1.8,
@@ -67,20 +86,26 @@ export function HeadSprite({
   glitch = true,
   className,
 }: HeadSpriteProps) {
-  const [maskUrl, setMaskUrl] = useState<string | null>(() => cachedMaskUrl)
+  const [maskUrl, setMaskUrl] = useState<string | null>(
+    () => cachedMaskUrls.get(variant) ?? null,
+  )
   const [glitching, setGlitching] = useState(false)
   const clearTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
-    if (maskUrl) return
+    const cached = cachedMaskUrls.get(variant)
+    if (cached) {
+      setMaskUrl(cached)
+      return
+    }
     let active = true
-    void getHeadMaskUrl().then((url) => {
+    void getHeadMaskUrl(variant).then((url) => {
       if (active) setMaskUrl(url)
     })
     return () => {
       active = false
     }
-  }, [maskUrl])
+  }, [variant])
 
   const triggerGlitch = () => {
     if (!glitch) return
