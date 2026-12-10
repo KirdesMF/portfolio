@@ -1,5 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { LAB_EXPERIMENTS } from '../lib/lab-registry'
 import { REDIRECTS } from '../lib/redirects'
+
+const LAB_LIST = LAB_EXPERIMENTS.map(
+  (exp) =>
+    `- ${exp.index} ${exp.title} (https://kirdes.dev/lab/${exp.slug}) — ${exp.summaryEn}`,
+).join('\n')
 
 const LLMS_TXT = `# KIRDES.DEV — Cédric Gourville
 
@@ -25,6 +31,10 @@ const LLMS_TXT = `# KIRDES.DEV — Cédric Gourville
 - X (Twitter): ${REDIRECTS['/x']}
 - LinkedIn: ${REDIRECTS['/linkedin']}
 - Email: mailto:hello@kirdes.dev
+
+## Lab Experiments
+
+${LAB_LIST}
 
 ## Portfolio Architecture
 
