@@ -1,8 +1,12 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useStore } from '@tanstack/react-store'
+import { ActionIsland } from '../../components/lab/ActionIsland'
 import { ElasticTrailsSvg } from '../../components/lab/ElasticTrailsSvg'
+import { HolographicCard } from '../../components/lab/HolographicCard'
 import { LiquidGlassSlider } from '../../components/lab/LiquidGlassSlider'
 import { OrbitalTypeCanvas } from '../../components/lab/OrbitalTypeCanvas'
+import { ParallaxCard } from '../../components/lab/ParallaxCard'
+import { RotaryDetentDial } from '../../components/lab/RotaryDetentDial'
 import { SineTypeCanvas } from '../../components/lab/SineTypeCanvas'
 import { LAB_EXPERIMENTS, getLabExperiment } from '../../lib/lab-registry'
 import {
@@ -150,6 +154,10 @@ function LabExperimentPage() {
       {experiment.slug === 'elastic-trails' && <ElasticTrailsSvg />}
       {experiment.slug === 'liquid-glass' && <LiquidGlassSlider />}
       {experiment.slug === 'orbital-type' && <OrbitalTypeCanvas />}
+      {experiment.slug === 'holographic-card' && <HolographicCard />}
+      {experiment.slug === 'parallax-card' && <ParallaxCard />}
+      {experiment.slug === 'rotary-dial' && <RotaryDetentDial />}
+      {experiment.slug === 'action-island' && <ActionIsland />}
 
       <nav
         aria-label="Experiment navigation"
