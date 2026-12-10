@@ -137,7 +137,9 @@ export function RotaryDetentDial() {
       const dt = Math.min(0.032, Math.max(0.001, (now - lastNow) / 1000))
       lastNow = now
 
-      if (document.documentElement.dataset.vhs === 'paused') return
+      if (document.hidden || document.documentElement.dataset.vhs === 'paused') {
+        return
+      }
 
       const p = physRef.current
       const steps = stepsRef.current

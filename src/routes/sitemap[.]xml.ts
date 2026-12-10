@@ -1,60 +1,53 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { LAB_EXPERIMENTS } from '../lib/lab-registry'
+
+const SITE_URL = 'https://kirdes.dev'
+
+function buildUrlEntry(
+  path: string,
+  priorityEn: string,
+  priorityFr: string,
+  changefreq = 'monthly',
+): string {
+  const enHref = `${SITE_URL}${path}`
+  const frHref = path === '/' ? `${SITE_URL}/fr` : `${SITE_URL}/fr${path}`
+  const alternates = `    <xhtml:link rel="alternate" hreflang="en" href="${enHref}" />
+    <xhtml:link rel="alternate" hreflang="fr" href="${frHref}" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="${enHref}" />`
+
+  return `  <url>
+    <loc>${enHref}</loc>
+${alternates}
+    <changefreq>${changefreq}</changefreq>
+    <priority>${priorityEn}</priority>
+  </url>
+  <url>
+    <loc>${frHref}</loc>
+${alternates}
+    <changefreq>${changefreq}</changefreq>
+    <priority>${priorityFr}</priority>
+  </url>`
+}
+
+const STATIC_ENTRIES = [
+  buildUrlEntry('/', '1.0', '0.9'),
+  buildUrlEntry('/lab', '0.8', '0.7'),
+  buildUrlEntry('/play', '0.7', '0.6'),
+]
+
+const LAB_ENTRIES = LAB_EXPERIMENTS.map((exp) =>
+  buildUrlEntry(`/lab/${exp.slug}`, '0.7', '0.6'),
+)
 
 const SITEMAP_XML = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset
   xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
   xmlns:xhtml="http://www.w3.org/1999/xhtml"
 >
+${STATIC_ENTRIES.join('\n')}
+${LAB_ENTRIES.join('\n')}
   <url>
-    <loc>https://kirdes.dev/</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="https://kirdes.dev/" />
-    <xhtml:link rel="alternate" hreflang="fr" href="https://kirdes.dev/fr" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://kirdes.dev/" />
-    <changefreq>monthly</changefreq>
-    <priority>1.0</priority>
-  </url>
-  <url>
-    <loc>https://kirdes.dev/fr</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="https://kirdes.dev/" />
-    <xhtml:link rel="alternate" hreflang="fr" href="https://kirdes.dev/fr" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://kirdes.dev/" />
-    <changefreq>monthly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>https://kirdes.dev/lab</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="https://kirdes.dev/lab" />
-    <xhtml:link rel="alternate" hreflang="fr" href="https://kirdes.dev/fr/lab" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://kirdes.dev/lab" />
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://kirdes.dev/fr/lab</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="https://kirdes.dev/lab" />
-    <xhtml:link rel="alternate" hreflang="fr" href="https://kirdes.dev/fr/lab" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://kirdes.dev/lab" />
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://kirdes.dev/play</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="https://kirdes.dev/play" />
-    <xhtml:link rel="alternate" hreflang="fr" href="https://kirdes.dev/fr/play" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://kirdes.dev/play" />
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://kirdes.dev/fr/play</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="https://kirdes.dev/play" />
-    <xhtml:link rel="alternate" hreflang="fr" href="https://kirdes.dev/fr/play" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://kirdes.dev/play" />
-    <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
-  </url>
-  <url>
-    <loc>https://kirdes.dev/llms.txt</loc>
+    <loc>${SITE_URL}/llms.txt</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>

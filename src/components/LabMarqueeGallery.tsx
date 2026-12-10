@@ -63,17 +63,26 @@ export function LabMarqueeGallery() {
     }
   }, [])
 
-  // Sync video playback with VHS pause state and prefers-reduced-motion
+  // Sync video playback with VHS pause state, tab visibility, and prefers-reduced-motion
   useEffect(() => {
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const shouldPlay = !paused && !reduced
-    for (const vid of videoRefs.current) {
-      if (!vid) continue
-      if (shouldPlay) {
-        void vid.play().catch(() => {})
-      } else {
-        vid.pause()
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const syncPlayback = () => {
+      const shouldPlay = !paused && !reduced.matches && !document.hidden
+      for (const vid of videoRefs.current) {
+        if (!vid) continue
+        if (shouldPlay) {
+          void vid.play().catch(() => {})
+        } else {
+          vid.pause()
+        }
       }
+    }
+    syncPlayback()
+    document.addEventListener('visibilitychange', syncPlayback)
+    reduced.addEventListener('change', syncPlayback)
+    return () => {
+      document.removeEventListener('visibilitychange', syncPlayback)
+      reduced.removeEventListener('change', syncPlayback)
     }
   }, [paused])
 

@@ -116,7 +116,9 @@ export function ActionIsland() {
       const dt = Math.min(0.032, Math.max(0.001, (now - lastNow) / 1000))
       lastNow = now
 
-      if (document.documentElement.dataset.vhs === 'paused') return
+      if (document.hidden || document.documentElement.dataset.vhs === 'paused') {
+        return
+      }
 
       const target = STATE_GEOMETRY[stateRef.current]
       const g = geomRef.current
@@ -143,7 +145,8 @@ export function ActionIsland() {
 
       const el = pillRef.current
       if (el) {
-        el.style.width = `${Math.max(180, g.w).toFixed(2)}px`
+        const maxW = Math.max(220, window.innerWidth - 48)
+        el.style.width = `${Math.min(maxW, Math.max(180, g.w)).toFixed(2)}px`
         el.style.height = `${Math.max(42, g.h).toFixed(2)}px`
         el.style.borderRadius = `${Math.max(12, g.r).toFixed(2)}px`
       }
@@ -217,7 +220,9 @@ export function ActionIsland() {
   useEffect(() => {
     if (islandState !== 'recording' || recPaused) return
     const id = window.setInterval(() => {
-      if (document.documentElement.dataset.vhs === 'paused') return
+      if (document.hidden || document.documentElement.dataset.vhs === 'paused') {
+        return
+      }
       setRecSec((s) => s + 0.1)
       setWaveTick((w) => w + 1)
     }, 100)

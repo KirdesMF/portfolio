@@ -1345,6 +1345,7 @@ export function HolographicCard() {
       const frame = (now: number) => {
         if (disposed) return
         rafId = window.requestAnimationFrame(frame)
+        if (document.hidden && !isLabCaptureActive()) return
 
         const dt = Math.min(0.032, Math.max(0.001, (now - lastNow) / 1000))
         lastNow = now
