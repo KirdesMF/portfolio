@@ -11,6 +11,7 @@
 - [ ] **Performance** — profile CPU/GPU/memory across desktop & mobile, keep fans quiet, optimize bundle size, video decoding, and initial load
 - [ ] **Mobile & touch UX pass** — test touch drag/inertia on `/lab`, magnet hold, experiment canvas touch input, and HUD spacing on small viewports
 - [x] **SEO, OG images & sitemap** — dynamically generated `/lab/$slug` (`en` + `fr` with `hreflang`) in `src/routes/sitemap[.]xml.ts` from `LAB_EXPERIMENTS`
+- [ ] **Redesign OG image (`public/og.jpg`)** — replace current Open Graph / Twitter social preview image with a sharper, on-brand CRT/editorial design and verify previews per route
 - [ ] **Overall animation polish** — refine route transitions and micro-interactions across pages
 - [x] **Security headers & CSP** — configured `Content-Security-Policy`, `Referrer-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, and `Permissions-Policy` in `src/server.ts`
 - [x] **Analytics & error monitoring** — enabled Workers Observability in `wrangler.jsonc` and whitelisted Cloudflare Web Analytics (`cloudflareinsights.com`) in CSP (`src/server.ts`)
