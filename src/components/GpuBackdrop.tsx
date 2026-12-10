@@ -624,11 +624,10 @@ fn fsBg(in: VertexOut) -> @location(0) vec4f {
   let smokeWithScatter = (smokePair.x * lightBoost + smokePair.y * (0.35 + gameSample.g * 0.65)) * u.signal.y + waveMask * 0.34 + magGlow + gameCloudMist + gameFlash * 0.22;
   let rawSmokeLum = clamp(smokeWithScatter, 0.0, 1.0);
   let baseLum = clamp(smokeWithScatter * wakeAtten, 0.0, 1.0);
-  // Subtle directional rim light on smoke density edges + smooth cursor flashlight lift (pre-dither)
-  let lumGrad = vec2f(dpdx(rawSmokeLum), dpdy(rawSmokeLum));
-  let lightDir = normalize(vec2f(-0.65, -0.75) - cursorCentered * 0.45);
-  let rimLight = clamp(dot(lumGrad, lightDir) * 34.0, 0.0, 1.0) * smoothstep(0.06, 0.35, rawSmokeLum) * mix(0.085, 0.065, isLight);
-  let cursorGlow = exp(-cursorDist * cursorDist * 9.5) * smoothstep(0.04, 0.32, rawSmokeLum) * mix(0.11, 0.08, isLight);
+  // Zero-derivative rim contrast (near vs far smoke slice) + cheap rational cursor glow
+  let rimLight = max(0.0, smokePair.y - smokePair.x * 0.65) * mix(0.11, 0.08, isLight);
+  let cFalloff = max(0.0, 1.0 - cursorDist * 2.4);
+  let cursorGlow = cFalloff * cFalloff * rawSmokeLum * mix(0.14, 0.1, isLight);
   let luminance = clamp(baseLum + rimLight + cursorGlow, 0.0, 1.0);
   var bit = rasterize(ditherPix / ditherScale, luminance, rasterMode);
 
@@ -660,7 +659,7 @@ fn fsBg(in: VertexOut) -> @location(0) vec4f {
   let lightAlpha = clamp(0.065 + luminance * 0.24, 0.0, 0.30);
   let rasterAlpha = bit * min(0.42, mix(darkAlpha, lightAlpha, isLight) * asciiBoost);
   // Discreet CRT phosphor bleed beneath dense dither peaks + subtle rim/cursor specular lift
-  let phosphorBleed = pow(luminance, 2.3) * mix(0.055, 0.032, isLight);
+  let phosphorBleed = luminance * luminance * mix(0.055, 0.032, isLight);
   var alpha = min(0.45, max(rasterAlpha, phosphorBleed) + bit * (rimLight * 0.45 + cursorGlow * 0.35));
   let isPrism = u.opts.x;
   var rgb = u.fgColor.rgb;

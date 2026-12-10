@@ -1,7 +1,5 @@
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useStore } from '@tanstack/react-store'
 import { useEffect, useRef, useState } from 'react'
-import { desktopStore } from '../lib/desktop-store'
 import { LAB_EXPERIMENTS } from '../lib/lab-registry'
 import { triggerRouteTransition } from '../lib/route-transition'
 import { m } from '../paraglide/messages.js'
@@ -9,10 +7,8 @@ import type { MouseEvent, PointerEvent } from 'react'
 
 export function LabMarqueeGallery() {
   const navigate = useNavigate()
-  const paused = useStore(desktopStore, (s) => s.paused)
   const linkRef = useRef<HTMLAnchorElement | null>(null)
   const tooltipRef = useRef<HTMLSpanElement | null>(null)
-  const videoRefs = useRef<Array<HTMLVideoElement | null>>([])
   const [visible, setVisible] = useState(false)
 
   const targetRef = useRef({ x: 0, y: 0 })
@@ -64,29 +60,6 @@ export function LabMarqueeGallery() {
       }
     }
   }, [])
-
-  // Sync video playback with VHS pause state, tab visibility, and prefers-reduced-motion
-  useEffect(() => {
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const syncPlayback = () => {
-      const shouldPlay = !paused && !reduced.matches && !document.hidden
-      for (const vid of videoRefs.current) {
-        if (!vid) continue
-        if (shouldPlay) {
-          void vid.play().catch(() => {})
-        } else {
-          vid.pause()
-        }
-      }
-    }
-    syncPlayback()
-    document.addEventListener('visibilitychange', syncPlayback)
-    reduced.addEventListener('change', syncPlayback)
-    return () => {
-      document.removeEventListener('visibilitychange', syncPlayback)
-      reduced.removeEventListener('change', syncPlayback)
-    }
-  }, [paused])
 
   const updatePointerTarget = (
     e: PointerEvent<HTMLAnchorElement>,
@@ -162,30 +135,21 @@ export function LabMarqueeGallery() {
       aria-hidden={ariaHidden}
       className="flex shrink-0 items-center gap-1.5 pr-1.5"
     >
-      {LAB_EXPERIMENTS.map((item, itemIdx) => {
-        const refIdx = stripIdx * LAB_EXPERIMENTS.length + itemIdx
-        return (
-          <span
-            key={`${stripIdx}-${item.slug}`}
-            className="relative block h-9 w-14 shrink-0 overflow-hidden border border-foreground/20 bg-background/40 transition-colors duration-200 group-hover/lab:border-foreground/50 group-focus-visible/lab:border-foreground/60 sm:h-10 sm:w-16"
-          >
-            <video
-              ref={(el) => {
-                videoRefs.current[refIdx] = el
-              }}
-              src={item.videoUrl}
-              poster={item.posterUrl}
-              autoPlay
-              loop
-              muted
-              playsInline
-              preload="metadata"
-              aria-hidden="true"
-              className="h-full w-full object-cover opacity-75 grayscale transition-[opacity,filter,transform] duration-200 group-hover/lab:opacity-100 group-hover/lab:grayscale-0 group-focus-visible/lab:opacity-100 group-focus-visible/lab:grayscale-0 motion-reduce:transition-none"
-            />
-          </span>
-        )
-      })}
+      {LAB_EXPERIMENTS.map((item) => (
+        <span
+          key={`${stripIdx}-${item.slug}`}
+          className="relative block h-9 w-14 shrink-0 overflow-hidden border border-foreground/20 bg-background/40 transition-colors duration-200 group-hover/lab:border-foreground/50 group-focus-visible/lab:border-foreground/60 sm:h-10 sm:w-16"
+        >
+          <img
+            src={item.posterUrl}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            aria-hidden="true"
+            className="h-full w-full object-cover opacity-75 grayscale transition-[opacity,filter,transform] duration-200 group-hover/lab:opacity-100 group-hover/lab:grayscale-0 group-focus-visible/lab:opacity-100 group-focus-visible/lab:grayscale-0 motion-reduce:transition-none"
+          />
+        </span>
+      ))}
     </div>
   )
 
