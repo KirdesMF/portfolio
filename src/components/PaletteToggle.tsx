@@ -1,7 +1,7 @@
 import { useHotkey } from '@tanstack/react-hotkeys'
-import { useLoaderData, useRouter } from '@tanstack/react-router'
+import { useLoaderData } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import { DEFAULT_PALETTE, PALETTES, setPalette } from '../lib/theme'
+import { DEFAULT_PALETTE, PALETTES } from '../lib/theme'
 import { runThemeTransition } from '../lib/theme-transition'
 import { m } from '../paraglide/messages.js'
 import type { Palette } from '../lib/theme'
@@ -9,21 +9,22 @@ import type { Palette } from '../lib/theme'
 function applyPaletteToDocument(palette: Palette) {
   if (palette === DEFAULT_PALETTE) {
     delete document.documentElement.dataset.palette
+    document.cookie = 'palette=; path=/; SameSite=Lax; Max-Age=0'
   } else {
     document.documentElement.dataset.palette = palette
+    document.cookie = `palette=${palette}; path=/; SameSite=Lax; Max-Age=31536000`
   }
 }
 
 export function PaletteToggle() {
   const { palette: initialPalette } = useLoaderData({ from: '__root__' })
-  const router = useRouter()
   const [activePalette, setActivePalette] = useState<Palette>(initialPalette)
 
   useEffect(() => {
     setActivePalette(initialPalette)
   }, [initialPalette])
 
-  async function handleCycle() {
+  function handleCycle() {
     const currentIndex = PALETTES.indexOf(activePalette)
     const next = PALETTES[(currentIndex + 1) % PALETTES.length]
 
@@ -31,19 +32,16 @@ export function PaletteToggle() {
       setActivePalette(next)
       applyPaletteToDocument(next)
     })
-
-    await setPalette({ data: next })
-    await router.invalidate()
   }
 
   useHotkey('T', () => {
-    void handleCycle()
+    handleCycle()
   })
 
   return (
     <button
       type="button"
-      onClick={() => void handleCycle()}
+      onClick={handleCycle}
       aria-label={`${m.theme_label()}: ${activePalette}`}
       aria-keyshortcuts="t"
       className="group hover:animate-vhs-glitch focus-visible:animate-vhs-glitch flex cursor-pointer items-center gap-1.5 text-2xs uppercase tracking-wider text-foreground/75 transition-colors hover:text-foreground sm:gap-2"

@@ -1,16 +1,22 @@
 import { useHotkey } from '@tanstack/react-hotkeys'
-import { useLoaderData, useRouter } from '@tanstack/react-router'
+import { useLoaderData } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import { setTheme } from '../lib/theme'
 import { runThemeTransition } from '../lib/theme-transition'
 import { m } from '../paraglide/messages.js'
 import type { Theme } from '../lib/theme'
 
 const THEME_ORDER: ReadonlyArray<Theme> = ['light', 'dark', 'system']
 
+function persistThemeCookie(next: Theme) {
+  if (next === 'system') {
+    document.cookie = 'theme=; path=/; SameSite=Lax; Max-Age=0'
+  } else {
+    document.cookie = `theme=${next}; path=/; SameSite=Lax; Max-Age=31536000`
+  }
+}
+
 export function ThemeToggle() {
   const { theme: initialTheme } = useLoaderData({ from: '__root__' })
-  const router = useRouter()
   const [activeTheme, setActiveTheme] = useState<Theme>(initialTheme)
 
   useEffect(() => {
@@ -23,8 +29,10 @@ export function ThemeToggle() {
     { value: 'system', label: m.theme_system() },
   ]
 
-  async function handleSelect(next: Theme) {
+  function handleSelect(next: Theme) {
     if (next === activeTheme) return
+
+    persistThemeCookie(next)
 
     runThemeTransition(() => {
       setActiveTheme(next)
@@ -35,15 +43,12 @@ export function ThemeToggle() {
         document.documentElement.dataset.theme = next
       }
     })
-
-    await setTheme({ data: next })
-    await router.invalidate()
   }
 
   useHotkey('M', () => {
     const next =
       THEME_ORDER[(THEME_ORDER.indexOf(activeTheme) + 1) % THEME_ORDER.length]
-    void handleSelect(next)
+    handleSelect(next)
   })
 
   return (
@@ -61,7 +66,7 @@ export function ThemeToggle() {
             type="button"
             aria-pressed={isActive}
             data-selected={isActive || undefined}
-            onClick={() => void handleSelect(value)}
+            onClick={() => handleSelect(value)}
             className={
               isActive
                 ? 'vhs-strike hover:animate-vhs-glitch focus-visible:animate-vhs-glitch cursor-pointer uppercase text-foreground'
