@@ -33,6 +33,9 @@ function isAllowedHostname(hostname: string): boolean {
 }
 
 export function isAllowedMutationOrigin(): boolean {
+  const secFetchSite = getRequestHeader('sec-fetch-site')?.toLowerCase()
+  if (secFetchSite === 'same-origin') return true
+
   const origin = getRequestHeader('origin')
   if (origin) {
     try {

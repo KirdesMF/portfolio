@@ -16,20 +16,11 @@ const MAX_SCORE = 500_000
 const RATE_WINDOW_MS = 10 * 60 * 1000 // 10 minutes
 const MAX_SUBMISSIONS_PER_WINDOW = 5
 
-const INIT_TABLES_SQL = `
-CREATE TABLE IF NOT EXISTS arcade_scores (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  initials TEXT NOT NULL,
-  score INTEGER NOT NULL,
-  stage INTEGER NOT NULL DEFAULT 1,
-  created_at INTEGER NOT NULL
-);
-CREATE TABLE IF NOT EXISTS arcade_rate_limits (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  ip_hash TEXT NOT NULL,
-  created_at INTEGER NOT NULL
-);
-`
+const INIT_SCORES_TABLE_SQL =
+  'CREATE TABLE IF NOT EXISTS arcade_scores (id INTEGER PRIMARY KEY AUTOINCREMENT, initials TEXT NOT NULL, score INTEGER NOT NULL, stage INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL)'
+
+const INIT_RATE_TABLE_SQL =
+  'CREATE TABLE IF NOT EXISTS arcade_rate_limits (id INTEGER PRIMARY KEY AUTOINCREMENT, ip_hash TEXT NOT NULL, created_at INTEGER NOT NULL)'
 
 const TOP_SCORES_SQL =
   'SELECT initials, score, stage FROM arcade_scores ORDER BY score DESC, id ASC LIMIT 5'
@@ -92,15 +83,19 @@ async function fetchTopScores(
   return [...memoryScores].sort((a, b) => b.score - a.score).slice(0, 5)
 }
 
+async function ensureTables(db: D1DatabaseLike): Promise<void> {
+  if (tablesReady) return
+  await db.prepare(INIT_SCORES_TABLE_SQL).run()
+  await db.prepare(INIT_RATE_TABLE_SQL).run()
+  tablesReady = true
+}
+
 export const getArcadeScores = createServerFn({ method: 'GET' }).handler(
   async (): Promise<Array<ArcadeScoreEntry>> => {
     const db = await getDb()
     if (db) {
       try {
-        if (!tablesReady) {
-          await db.exec(INIT_TABLES_SQL)
-          tablesReady = true
-        }
+        await ensureTables(db)
         return await fetchTopScores(db)
       } catch {
         // Fall through to in-memory fallback
@@ -138,9 +133,8 @@ export const submitArcadeScore = createServerFn({ method: 'POST' })
     // Reject cross-origin or zero-score submissions silently by returning current board
     if (!isAllowedMutationOrigin() || data.score <= 0) {
       try {
-        if (db && !tablesReady) {
-          await db.exec(INIT_TABLES_SQL)
-          tablesReady = true
+        if (db) {
+          await ensureTables(db)
         }
         return await fetchTopScores(db)
       } catch {
@@ -154,10 +148,7 @@ export const submitArcadeScore = createServerFn({ method: 'POST' })
 
     if (db) {
       try {
-        if (!tablesReady) {
-          await db.exec(INIT_TABLES_SQL)
-          tablesReady = true
-        }
+        await ensureTables(db)
 
         await db.prepare(PRUNE_RATE_SQL).bind(cutoff).run()
         const recent = await db
