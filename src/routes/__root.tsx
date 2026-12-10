@@ -12,28 +12,28 @@ import { getLocale } from '../paraglide/runtime.js'
 import styleCss from '../styles.css?url'
 import type { ReactNode } from 'react'
 
-const SITE_URL = 'https://kirdes.me'
+const SITE_URL = 'https://kirdes.dev'
 const OG_IMAGE_URL = `${SITE_URL}/og.jpg`
 
 const SEO_COPY = {
   en: {
-    title: 'KIRDES.ME — Cédric Gourville | Software & Design Engineer',
+    title: 'KIRDES.DEV — Cédric Gourville | Software & Design Engineer',
     description:
       'Cédric Gourville (kirdes) — Design-minded software engineer based in France crafting fullstack web & mobile apps, interactive motion, and AI agent workflows.',
     ogLocale: 'en_US',
     ogLocaleAlternate: 'fr_FR',
     ogImageAlt:
-      'KIRDES.ME — Cédric Gourville, Software & Design Engineer CRT portfolio',
+      'KIRDES.DEV — Cédric Gourville, Software & Design Engineer CRT portfolio',
     canonical: `${SITE_URL}/`,
   },
   fr: {
-    title: 'KIRDES.ME — Cédric Gourville | Ingénieur Software & Design',
+    title: 'KIRDES.DEV — Cédric Gourville | Ingénieur Software & Design',
     description:
       'Cédric Gourville (kirdes) — Ingénieur logiciel à sensibilité design basé en France, concevant des apps web & mobiles fullstack, du motion interactif et des workflows d’agents IA.',
     ogLocale: 'fr_FR',
     ogLocaleAlternate: 'en_US',
     ogImageAlt:
-      'KIRDES.ME — Cédric Gourville, portfolio CRT Ingénieur Software & Design',
+      'KIRDES.DEV — Cédric Gourville, portfolio CRT Ingénieur Software & Design',
     canonical: `${SITE_URL}/fr`,
   },
 } as const
@@ -48,7 +48,7 @@ const STRUCTURED_DATA = JSON.stringify({
       alternateName: 'kirdes',
       url: SITE_URL,
       image: OG_IMAGE_URL,
-      email: 'mailto:hello@kirdes.me',
+      email: 'mailto:hello@kirdes.dev',
       jobTitle: 'Software & Design Engineer',
       description: SEO_COPY.en.description,
       address: {
@@ -72,7 +72,7 @@ const STRUCTURED_DATA = JSON.stringify({
     {
       '@type': 'WebSite',
       '@id': `${SITE_URL}/#website`,
-      name: 'KIRDES.ME',
+      name: 'KIRDES.DEV',
       url: SITE_URL,
       author: { '@id': `${SITE_URL}/#person` },
       inLanguage: ['en', 'fr'],
@@ -115,7 +115,7 @@ export const Route = createRootRoute({
         },
         // Open Graph
         { property: 'og:type', content: 'website' },
-        { property: 'og:site_name', content: 'KIRDES.ME' },
+        { property: 'og:site_name', content: 'KIRDES.DEV' },
         { property: 'og:title', content: seo.title },
         { property: 'og:description', content: seo.description },
         { property: 'og:url', content: seo.canonical },

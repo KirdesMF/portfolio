@@ -2,15 +2,15 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { LAB_EXPERIMENTS } from '../../lib/lab-registry'
 import { getLocale } from '../../paraglide/runtime.js'
 
-const SITE_URL = 'https://kirdes.me'
+const SITE_URL = 'https://kirdes.dev'
 
 export const Route = createFileRoute('/_crt/lab/')({
   head: () => {
     const locale = getLocale() === 'fr' ? 'fr' : 'en'
     const isFr = locale === 'fr'
     const title = isFr
-      ? 'LAB — KIRDES.ME | Expériences & Démos'
-      : 'LAB — KIRDES.ME | Experiments & Demos'
+      ? 'LAB — KIRDES.DEV | Expériences & Démos'
+      : 'LAB — KIRDES.DEV | Experiments & Demos'
     const description = isFr
       ? 'Expériences interactives, shaders WebGPU, SVG et études de motion par Cédric Gourville (kirdes).'
       : 'Interactive experiments, WebGPU shaders, SVG, and motion studies by Cédric Gourville (kirdes).'

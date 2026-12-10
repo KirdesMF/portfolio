@@ -235,7 +235,7 @@ export function StatusScramble() {
   return (
     <div className={gpuActive ? 'opacity-0' : 'animate-boil'}>
       <a
-        href="mailto:hello@kirdes.me"
+        href="mailto:hello@kirdes.dev"
         data-gpu-text="status"
         data-gpu-opacity={isVisible ? '1' : '0'}
         aria-label={`${m.status_open()} — ${m.status_contract()}, ${m.status_remote()}`}

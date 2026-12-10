@@ -294,7 +294,7 @@ function CrtLayout() {
                     </span>
                     <RedactedScramble
                       idleText="CÉDRIC GOURVILLE"
-                      hoverText="KIRDES.ME"
+                      hoverText="KIRDES.DEV"
                       revealed={brandHovered}
                       className="animate-boil whitespace-nowrap text-ink"
                     />

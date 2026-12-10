@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { m } from '../paraglide/messages.js'
 
-const EMAIL = 'hello@kirdes.me'
+const EMAIL = 'hello@kirdes.dev'
 const SCRAMBLE_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ/:·-@.'
 const FRAME_MS = 28
 const HOLD_MS = 1800

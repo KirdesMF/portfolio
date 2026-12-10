@@ -7,15 +7,15 @@ import { spaceInvaders } from '../../lib/space-invaders'
 import { vhsAudio } from '../../lib/vhs-audio'
 import { getLocale } from '../../paraglide/runtime.js'
 
-const SITE_URL = 'https://kirdes.me'
+const SITE_URL = 'https://kirdes.dev'
 
 export const Route = createFileRoute('/_crt/play')({
   head: () => {
     const isFr = getLocale() === 'fr'
-    const title = 'SIGNAL GALAGA — KIRDES.ME'
+    const title = 'SIGNAL GALAGA — KIRDES.DEV'
     const description = isFr
-      ? 'Mini-jeu Galaga plein écran sur fond WebGPU tramé Bayer sur KIRDES.ME.'
-      : 'Fullscreen Galaga arcade game rendered inside the Bayer-dithered WebGPU cloud backdrop on KIRDES.ME.'
+      ? 'Mini-jeu Galaga plein écran sur fond WebGPU tramé Bayer sur KIRDES.DEV.'
+      : 'Fullscreen Galaga arcade game rendered inside the Bayer-dithered WebGPU cloud backdrop on KIRDES.DEV.'
     const canonical = isFr ? `${SITE_URL}/fr/play` : `${SITE_URL}/play`
 
     return {

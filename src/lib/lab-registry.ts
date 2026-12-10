@@ -1,4 +1,4 @@
-// Swap to your Cloudflare R2 custom domain (e.g. 'https://media.kirdes.me/lab') once ready
+// Swap to your Cloudflare R2 custom domain (e.g. 'https://media.kirdes.dev/lab') once ready
 export const LAB_MEDIA_BASE = '/lab'
 
 export interface LabExperiment {

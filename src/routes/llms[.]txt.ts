@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { REDIRECTS } from '../lib/redirects'
 
-const LLMS_TXT = `# KIRDES.ME — Cédric Gourville
+const LLMS_TXT = `# KIRDES.DEV — Cédric Gourville
 
 > Design-minded software engineer based in France. Crafting fullstack web & mobile apps, interactive motion, and AI agent workflows.
 
@@ -18,17 +18,17 @@ const LLMS_TXT = `# KIRDES.ME — Cédric Gourville
 
 ## Links
 
-- Website: https://kirdes.me
-- Lab (Interactive Experiments): https://kirdes.me/lab
-- Signal Galaga (Arcade): https://kirdes.me/play
+- Website: https://kirdes.dev
+- Lab (Interactive Experiments): https://kirdes.dev/lab
+- Signal Galaga (Arcade): https://kirdes.dev/play
 - GitHub: ${REDIRECTS['/github']}
 - X (Twitter): ${REDIRECTS['/x']}
 - LinkedIn: ${REDIRECTS['/linkedin']}
-- Email: mailto:hello@kirdes.me
+- Email: mailto:hello@kirdes.dev
 
 ## Portfolio Architecture
 
-KIRDES.ME is a minimalist retro CRT / VHS interactive portfolio built with:
+KIRDES.DEV is a minimalist retro CRT / VHS interactive portfolio built with:
 - TanStack Start (React 19, SSR) deployed on Cloudflare Workers & D1
 - TypeGPU / WebGPU custom 3D artifacts, depth-parallax smoke, velocity refractive lens, CRT magnet & degauss, and 4 live raster modes (Bayer, Halftone, ASCII, Contour)
 - GPU-warped center-stage text layer with semantic DOM fallback

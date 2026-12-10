@@ -13,18 +13,18 @@ import { vhsAudio } from '../../lib/vhs-audio'
 import { m } from '../../paraglide/messages.js'
 import { getLocale } from '../../paraglide/runtime.js'
 
-const SITE_URL = 'https://kirdes.me'
+const SITE_URL = 'https://kirdes.dev'
 
 export const Route = createFileRoute('/_crt/lab/$slug')({
   head: ({ params }) => {
     const exp = getLabExperiment(params.slug)
     const isFr = getLocale() === 'fr'
-    const title = exp ? `${exp.title} — LAB | KIRDES.ME` : 'LAB — KIRDES.ME'
+    const title = exp ? `${exp.title} — LAB | KIRDES.DEV` : 'LAB — KIRDES.DEV'
     const description = exp
       ? isFr
         ? exp.summaryFr
         : exp.summaryEn
-      : 'Interactive WebGPU lab experiment on KIRDES.ME.'
+      : 'Interactive WebGPU lab experiment on KIRDES.DEV.'
     const path = `/lab/${params.slug}`
     const canonical = isFr ? `${SITE_URL}/fr${path}` : `${SITE_URL}${path}`
 

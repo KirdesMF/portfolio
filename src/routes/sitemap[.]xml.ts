@@ -6,55 +6,55 @@ const SITEMAP_XML = `<?xml version="1.0" encoding="UTF-8"?>
   xmlns:xhtml="http://www.w3.org/1999/xhtml"
 >
   <url>
-    <loc>https://kirdes.me/</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="https://kirdes.me/" />
-    <xhtml:link rel="alternate" hreflang="fr" href="https://kirdes.me/fr" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://kirdes.me/" />
+    <loc>https://kirdes.dev/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kirdes.dev/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://kirdes.dev/fr" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kirdes.dev/" />
     <changefreq>monthly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://kirdes.me/fr</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="https://kirdes.me/" />
-    <xhtml:link rel="alternate" hreflang="fr" href="https://kirdes.me/fr" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://kirdes.me/" />
+    <loc>https://kirdes.dev/fr</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kirdes.dev/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://kirdes.dev/fr" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kirdes.dev/" />
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://kirdes.me/lab</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="https://kirdes.me/lab" />
-    <xhtml:link rel="alternate" hreflang="fr" href="https://kirdes.me/fr/lab" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://kirdes.me/lab" />
+    <loc>https://kirdes.dev/lab</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kirdes.dev/lab" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://kirdes.dev/fr/lab" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kirdes.dev/lab" />
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://kirdes.me/fr/lab</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="https://kirdes.me/lab" />
-    <xhtml:link rel="alternate" hreflang="fr" href="https://kirdes.me/fr/lab" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://kirdes.me/lab" />
+    <loc>https://kirdes.dev/fr/lab</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kirdes.dev/lab" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://kirdes.dev/fr/lab" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kirdes.dev/lab" />
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://kirdes.me/play</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="https://kirdes.me/play" />
-    <xhtml:link rel="alternate" hreflang="fr" href="https://kirdes.me/fr/play" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://kirdes.me/play" />
+    <loc>https://kirdes.dev/play</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kirdes.dev/play" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://kirdes.dev/fr/play" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kirdes.dev/play" />
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://kirdes.me/fr/play</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="https://kirdes.me/play" />
-    <xhtml:link rel="alternate" hreflang="fr" href="https://kirdes.me/fr/play" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://kirdes.me/play" />
+    <loc>https://kirdes.dev/fr/play</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kirdes.dev/play" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://kirdes.dev/fr/play" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kirdes.dev/play" />
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://kirdes.me/llms.txt</loc>
+    <loc>https://kirdes.dev/llms.txt</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>

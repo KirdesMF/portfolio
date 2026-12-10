@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 const ROBOTS_TXT = `User-agent: *
 Allow: /
 
-Sitemap: https://kirdes.me/sitemap.xml
+Sitemap: https://kirdes.dev/sitemap.xml
 `
 
 export const Route = createFileRoute('/robots.txt')({

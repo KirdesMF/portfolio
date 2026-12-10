@@ -1,7 +1,7 @@
 # TODO
 
 - [ ] **Sounds** — subtle CRT/VHS sound design (mute toggle, degauss/magnet hum, hover/click ticks, respect user interaction & reduced motion)
-- [ ] **Domain** — connect custom domain (`kirdes.me`) on Cloudflare Workers & R2 media bucket (with CORS for WebGPU `copyExternalImageToTexture`), update canonical URLs & sitemap
+- [ ] **Domain** — connect custom domain (`kirdes.dev`) on Cloudflare Workers & R2 media bucket (with CORS for WebGPU `copyExternalImageToTexture`), update canonical URLs & sitemap
 - [ ] **Cache** — `Cache-Control` headers for immutable static assets, R2 lab videos/posters, and edge caching strategy
 - [ ] **Protect R2 and DB usage from abuse** — rate limiting (Cloudflare WAF / Workers Rate Limiting), server-side validation, origin/referer checks, and R2 egress/request caps
 - [ ] **Lab experiments** — build remaining experiments for `/lab` slots (3–6+), capture seamless loops with the `DEV` recorder, and migrate media to R2 (`LAB_MEDIA_BASE`)
